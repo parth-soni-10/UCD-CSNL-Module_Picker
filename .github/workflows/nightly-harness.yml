@@ -32,6 +32,10 @@ jobs:
           set -e
           node server.js &
           SERVER_PID=$!
+          # Always reap the dev server, including when the harness fails. With
+          # `set -e` a failing harness skips straight past the next lines, so the
+          # cleanup has to live in an EXIT trap.
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           # server.js only binds once the functions are required; poll it rather
           # than guessing a sleep.
           for i in $(seq 1 30); do
@@ -39,6 +43,3 @@ jobs:
             sleep 1
           done
           node tools/test-timetables.js
-          STATUS=$?
-          kill $SERVER_PID || true
-          exit $STATUS
