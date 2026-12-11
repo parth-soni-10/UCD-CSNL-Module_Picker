@@ -35,6 +35,64 @@
     <link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="pages.css" />
+    <!-- Structured data: the page, the site and who runs it, in one @graph.
+         Same values as the home page and /llms.txt; nothing invented. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://ucdcsnlmodulepicker.pages.dev/#organization",
+            "name": "CSNL Module Picker",
+            "alternateName": "UCD CSNL Module Picker",
+            "url": "https://ucdcsnlmodulepicker.pages.dev/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://ucdcsnlmodulepicker.pages.dev/icon-512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://ucdcsnlmodulepicker.pages.dev/#website",
+            "name": "CSNL Module Picker",
+            "url": "https://ucdcsnlmodulepicker.pages.dev/",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://ucdcsnlmodulepicker.pages.dev/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://ucdcsnlmodulepicker.pages.dev/privacy#webpage",
+            "url": "https://ucdcsnlmodulepicker.pages.dev/privacy",
+            "name": "Privacy - CSNL Module Picker",
+            "description": "What the CSNL Module Picker stores, where your timetable selections live, the one form that sends data to a server, and how to have it removed.",
+            "isPartOf": { "@id": "https://ucdcsnlmodulepicker.pages.dev/#website" },
+            "about": { "@id": "https://ucdcsnlmodulepicker.pages.dev/#organization" },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://ucdcsnlmodulepicker.pages.dev/privacy#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "CSNL Module Picker",
+                "item": "https://ucdcsnlmodulepicker.pages.dev/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Privacy",
+                "item": "https://ucdcsnlmodulepicker.pages.dev/privacy"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
