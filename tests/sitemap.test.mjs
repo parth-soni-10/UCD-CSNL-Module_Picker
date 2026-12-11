@@ -3,10 +3,11 @@
  *
  *   node --test tests/sitemap.test.mjs
  *
- * The sitemap's <lastmod> must be the date of the last commit that changed the
- * page's own source file. These tests read the dates back from git and compare
- * them with the committed file, so a hand-typed date, a deploy date or a
- * timetable date that sneaks in fails here instead of in Google Search Console.
+ * The sitemap's <lastmod> must be the newest commit date among the files a page
+ * loads (its HTML plus the assets in its list). These tests read the dates back
+ * from git and compare them with the committed file, so a hand-typed date, a
+ * deploy date, a timetable date or a missed app.js/styles.css edit fails here
+ * instead of in Google Search Console.
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -20,6 +21,7 @@ import {
   ROOT,
   collectDates,
   renderSitemap,
+  sourcesOf,
   todayIso,
 } from "../tools/build-sitemap.mjs";
 
@@ -39,16 +41,70 @@ function gitDate(file, cwd = ROOT) {
   }).trim();
 }
 
-test("every page's lastmod equals the date git gives for that page", () => {
+test("every page's lastmod equals the newest git date among its sources", () => {
   const xml = sitemap();
   for (const page of PAGES) {
-    const date = gitDate(page.source);
-    assert.ok(date, `${page.source} has no commit in git`);
+    const dated = sourcesOf(page)
+      .map((file) => ({ file, date: gitDate(file) }))
+      .filter((entry) => entry.date);
+    assert.ok(dated.length, `${page.loc} has no commit in git for any of its sources`);
+    const newest = dated.sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     assert.equal(
       lastmodFor(xml, page.loc),
-      date,
-      `${page.loc} lastmod should be ${date} (last commit that changed ${page.source})`
+      newest.date,
+      `${page.loc} lastmod should be ${newest.date} (newest of ${dated.length} source files, from ${newest.file})`
     );
+  }
+});
+
+test("each page lists every stylesheet and script its HTML loads", () => {
+  for (const page of PAGES) {
+    const html = readFileSync(join(ROOT, page.source), "utf8");
+    const listed = new Set(sourcesOf(page));
+    for (const [, ref] of html.matchAll(/(?:href|src)\s*=\s*"([^"]+\.(?:css|js))(?:\?[^"]*)?"/gi)) {
+      if (/^(?:https?:)?\/\//.test(ref)) continue; // third-party, e.g. Cloudflare beacon
+      const file = ref.replace(/^\.?\//, "");
+      assert.ok(
+        listed.has(file),
+        `${page.source} loads ${file}, so add it to the assets of ${page.loc} in tools/build-sitemap.mjs`
+      );
+    }
+  }
+});
+
+test("a commit that touches only app.js moves the date of every page that loads it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-asset-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "app.js"), "// v1");
+    writeFileSync(join(dir, "styles.css"), "body {}");
+    commit(dir, "app.js", "2026-01-05T12:00:00Z");
+    commit(dir, "styles.css", "2026-02-09T12:00:00Z");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    commit(dir, "home.html", "2026-03-01T12:00:00Z");
+    writeFileSync(join(dir, "about.html"), "<h1>about</h1>");
+    commit(dir, "about.html", "2026-03-01T12:00:00Z");
+
+    const pages = [
+      { loc: "https://example.test/", source: "home.html", assets: ["styles.css", "app.js"], priority: "1.0" },
+      { loc: "https://example.test/about", source: "about.html", assets: ["styles.css"], priority: "0.6" },
+    ];
+    assert.deepEqual(
+      collectDates({ root: dir, pages, today: "2026-12-11" }).map((page) => page.date),
+      ["2026-03-01", "2026-03-01"],
+      "before the asset-only commit"
+    );
+
+    // Only app.js changes: no page markup, no stylesheet.
+    writeFileSync(join(dir, "app.js"), "// v2");
+    commit(dir, "app.js", "2026-04-07T12:00:00Z");
+    const dates = collectDates({ root: dir, pages, today: "2026-12-11" });
+
+    assert.equal(dates[0].date, "2026-04-07", "home loads app.js, so its date moves");
+    assert.equal(dates[0].from, "app.js");
+    assert.equal(dates[1].date, "2026-03-01", "about does not load app.js, so its date stays");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -73,6 +129,7 @@ test("lastmod is an ISO 8601 date, in the past, and never in the future", () => 
 });
 
 test("a page with no commit of its own takes the newest page date", () => {
+  // Each page here lists only its HTML, so the fallback is the newest HTML date.
   const dir = mkdtempSync(join(tmpdir(), "sitemap-fallback-"));
   try {
     git(dir, "init", "-q");

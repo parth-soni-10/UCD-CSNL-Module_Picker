@@ -6,14 +6,15 @@
  *   node tools/build-sitemap.mjs --check   exit 1 if sitemap.xml is out of date
  *   node tools/build-sitemap.mjs --print   print the date computed for each page
  *
- * Each <lastmod> is the committer date of the last commit that changed that
- * page's own source file (`git log -1 --format=%cs -- <file>`). It is never
- * typed by hand, so a deploy, a catalogue refresh or a timetable refresh cannot
- * move a date that the page's own content did not move.
+ * Each <lastmod> is the newest committer date among the files that page really
+ * loads: its own HTML file, then the stylesheets, scripts and page-only JSON in
+ * that page's `assets` list (`git log -1 --format=%cs -- <file>`). It is never
+ * typed by hand, so a deploy or a timetable refresh cannot move a date, but a
+ * change to app.js or styles.css moves every page that loads it.
  *
  * A page with no commit of its own (a new page, or a shallow clone that has no
  * history for it) takes the newest date among the page files: the last commit
- * that changed any page template. Pages that fall back share that one date.
+ * that changed any page or its assets. Pages that fall back share that one date.
  *
  * The date is an ISO 8601 calendar date (YYYY-MM-DD) and is never in the
  * future; a commit dated ahead of today's UTC date is clamped to today.
@@ -30,13 +31,76 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const SITE = "https://ucdcsnlmodulepicker.pages.dev";
 
-/** The published pages, in sitemap order: URL, its own source file, priority. */
+/**
+ * The published pages, in sitemap order: URL, its own HTML file, the assets the
+ * page loads, priority. Data feeds (modules.json) are deliberately absent: a
+ * catalogue or timetable refresh is not an edit to the page.
+ * `tests/sitemap.test.mjs` checks that every stylesheet and script a page's HTML
+ * references is in its list, so this cannot drift from the markup.
+ */
 export const PAGES = [
-  { loc: `${SITE}/`, source: "index.html", priority: "1.0" },
-  { loc: `${SITE}/about`, source: "about.html", priority: "0.6" },
-  { loc: `${SITE}/contact`, source: "contact.html", priority: "0.6" },
-  { loc: `${SITE}/privacy`, source: "privacy.html", priority: "0.5" },
+  {
+    loc: `${SITE}/`,
+    source: "index.html",
+    assets: [
+      "glide-select.css",
+      "jelly-radio.css",
+      "analytics-chart.css",
+      "rubber-segment.css",
+      "squish-switch.css",
+      "slide-commit.css",
+      "swipe-row.css",
+      "animated-counter.css",
+      "comet-dial.css",
+      "number-input.css",
+      "time-undo.css",
+      "stepper.css",
+      "inline-menu.css",
+      "switch-mode.css",
+      "styles.css",
+      "glide-select.js",
+      "jelly-radio.js",
+      "rubber-segment.js",
+      "squish-switch.js",
+      "slide-commit.js",
+      "swipe-row.js",
+      "animated-counter.js",
+      "comet-dial.js",
+      "number-input.js",
+      "analytics-chart.js",
+      "time-undo.js",
+      "stepper.js",
+      "inline-menu.js",
+      "switch-mode.js",
+      "state-machine.js",
+      "app-machines.js",
+      "best-plan.js",
+      "app.js",
+    ],
+    priority: "1.0",
+  },
+  {
+    loc: `${SITE}/about`,
+    source: "about.html",
+    assets: ["styles.css", "pages.css"],
+    priority: "0.6",
+  },
+  {
+    loc: `${SITE}/contact`,
+    source: "contact.html",
+    assets: ["styles.css", "pages.css"],
+    priority: "0.6",
+  },
+  {
+    loc: `${SITE}/privacy`,
+    source: "privacy.html",
+    assets: ["styles.css", "pages.css"],
+    priority: "0.5",
+  },
 ];
+
+/** Every file a page depends on: its own HTML first, then its assets. */
+export const sourcesOf = (page) => [page.source, ...(page.assets ?? [])];
 
 /** Today as YYYY-MM-DD in UTC, so the clamp cannot depend on the machine's zone. */
 export function todayIso(now = new Date()) {
@@ -56,12 +120,25 @@ export function lastCommitDate(root, file) {
   }
 }
 
+/** The newest commit among a page's sources: `{date, file}`, or null if none. */
+export function newestSource(root, page) {
+  let newest = null;
+  for (const file of sourcesOf(page)) {
+    const date = lastCommitDate(root, file);
+    if (date && (!newest || date > newest.date)) newest = { date, file };
+  }
+  return newest;
+}
+
 /**
- * One date per page, newest commit first. Pages without a commit of their own
- * take the newest page date, so they share it.
+ * One date per page: the newest commit across the page's own files. Pages with
+ * no commit at all take the newest page date, so they share it.
  */
 export function collectDates({ root = ROOT, pages = PAGES, today = todayIso() } = {}) {
-  const dates = pages.map((page) => ({ ...page, date: lastCommitDate(root, page.source), shared: false }));
+  const dates = pages.map((page) => {
+    const newest = newestSource(root, page);
+    return { ...page, date: newest?.date ?? "", from: newest?.file ?? "", shared: false };
+  });
   const newest = dates
     .map((page) => page.date)
     .filter(Boolean)
@@ -92,9 +169,10 @@ export function renderSitemap(pages) {
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated by tools/build-sitemap.mjs. Do not type these dates by hand: each
-     <lastmod> is the date of the last commit that changed that page's own source
-     file, so a data or deploy date cannot move it. Pages without a commit of
-     their own take the newest page date and share it. The .md aliases are
+     <lastmod> is the newest commit date among the files that page loads (its
+     HTML plus its stylesheets and scripts), so a change to app.js or styles.css
+     moves every page that loads it. Pages without a commit of their own take the
+     newest page date and share it. The .md aliases are
      deliberately absent - they are alternates of these URLs, advertised by Link
      headers and <link rel="alternate">, not separate destinations. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -118,8 +196,9 @@ function main(argv) {
         new RegExp(`<loc>${page.loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>\\s*<lastmod>([^<]*)</lastmod>`)
       )?.[1];
       const mark = before === page.date ? "ok  " : "DIFF";
+      const sources = sourcesOf(page).length;
       console.log(
-        `${mark} ${page.loc}  ${before ?? "(none)"} -> ${page.date}  <- ${page.source}` +
+        `${mark} ${page.loc}  ${before ?? "(none)"} -> ${page.date}  <- ${page.from} (newest of ${sources} file(s))` +
           (page.shared ? " (shared fallback)" : "")
       );
     }
