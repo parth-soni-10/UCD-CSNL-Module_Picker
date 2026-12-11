@@ -26,7 +26,9 @@
  */
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const flags = { assets: null, out: null };
 const argv = process.argv.slice(2);
@@ -46,6 +48,14 @@ if (!flags.assets || !flags.out) {
 
 const assets = resolve(flags.assets);
 const out = resolve(flags.out);
+
+// The sitemap's dates come from this repository's git history, so they are
+// generated here - the build - and never typed by hand. A date that does not
+// move when the page's own content moves is a date Google is told wrongly.
+execFileSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "build-sitemap.mjs")], {
+  cwd: dirname(fileURLToPath(import.meta.url)),
+  stdio: "inherit",
+});
 
 // Directives the platform reads from the upload rather than serving as files.
 const HONOURED_FILES = new Set(["_headers", "_redirects", "_routes.json"]);

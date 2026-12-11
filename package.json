@@ -4,7 +4,8 @@
   "description": "UCD CS module picker with live timings fetched from UCD on every page load",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build": "node tools/build-sitemap.mjs"
   },
   "engines": {
     "node": ">=18"
