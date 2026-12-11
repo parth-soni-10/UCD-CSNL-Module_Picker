@@ -802,6 +802,16 @@ body {
   flex-wrap: wrap;
   gap: 6px;
   margin: 0 0 12px;
+  /* One chip row is 22px; the counts make some chips wider, which takes the
+     row to two lines on a phone. Reserved at both sizes so the list under it
+     does not move when the first render fills the counts in. */
+  min-height: 22px;
+}
+
+@media (max-width: 560px) {
+  .timing-summary {
+    min-height: 64px;
+  }
 }
 
 .ts-chip,
@@ -1046,10 +1056,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-}
-
-.sk-theme:last-child {
-  margin-bottom: 0;
 }
 
 .sk-line {
@@ -2262,6 +2268,17 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Three empty compare slots, rendered from local data after the first paint.
+     Reserved at the height they take with nothing parked (185px beside the
+     timetable, 302px when the sidebar stacks under it on a phone), so the
+     timetable below does not move when they arrive. */
+  min-height: 185px;
+}
+
+@media (max-width: 560px) {
+  .compare-panel {
+    min-height: 302px;
+  }
 }
 .cmp-head {
   font-size: 12px;
