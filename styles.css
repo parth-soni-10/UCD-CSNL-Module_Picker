@@ -2409,7 +2409,8 @@ body {
 /* Data freshness stamp in the footnote */
 .data-freshness {
   color: var(--text-3);
-  opacity: 0.9;
+  /* No 90% fade: it measured 4.43:1 on white at 12px. */
+  opacity: 1;
 }
 .data-freshness::before {
   content: "- ";

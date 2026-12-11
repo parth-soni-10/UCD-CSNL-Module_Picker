@@ -159,8 +159,11 @@
   margin: 0;
   padding: 18px 0;
   font-size: 12.5px;
-  color: var(--ac-ink, currentColor);
-  opacity: .55;
+  /* Was --ac-ink at 55% opacity, which measured 2.25:1 on white. The empty
+     state is a sentence a reader has to read, so it takes the muted grey at
+     full strength (5.5:1). */
+  color: var(--text-3, currentColor);
+  opacity: 1;
 }
 
 @media (max-width: 560px) {
