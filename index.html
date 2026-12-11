@@ -238,7 +238,6 @@
         href="https://discord.gg/6Jp2hVFYdt"
         target="_blank"
         rel="noopener"
-        aria-label="Join the UCD CS NL Discord server (opens in a new tab)"
       >
         <span class="discord-cta-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -248,6 +247,7 @@
         <span class="discord-cta-copy">
           <strong>Join the UCD CS NL Discord</strong>
           <span>Module channels for every CSNL module, study rooms &amp; team-finding - pick your modules here, then say hi in #lounge.</span>
+          <span class="sr-only"> (opens in a new tab)</span>
         </span>
         <span class="discord-cta-pill" aria-hidden="true">Free to join</span>
         <span class="discord-cta-arrow" aria-hidden="true">
@@ -550,7 +550,9 @@
           </div>
           <div id="policy-warning" class="policy-warning hidden" role="alert" aria-live="polite"></div>
           <div id="total-warning" class="total-warning hidden" role="alert" aria-live="polite"></div>
-          <div class="timetable-wrap">
+          <!-- tabindex: the grid scrolls sideways on a phone, so the keyboard
+               needs to be able to reach the scroller. -->
+          <div class="timetable-wrap" tabindex="0">
             <div id="timetable-grid" class="timetable-grid">
               <div id="timetable-events" class="timetable-events"></div>
             </div>

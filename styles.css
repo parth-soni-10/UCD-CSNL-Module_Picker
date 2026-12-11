@@ -74,7 +74,10 @@
   --border-strong: #c8ccd6;
   --text: #17181c;
   --text-2: #555c66;
-  --text-3: #7a828e;
+  /* Muted text. #7a828e measured 3.25:1 on --surface-3 and 3.88:1 on white,
+     under the 4.5:1 a body-size line needs; this value is 4.63:1 on
+     --surface-3 and 5.5:1 on white, and still reads as the quiet grey. */
+  --text-3: #626975;
   --placeholder: #6f7783;
 
   --accent: #1d4ed8;
@@ -584,6 +587,20 @@ body {
      on the page background, under the 4.5:1 a body-size line needs. */
   color: var(--text-2);
   font-family: var(--font-mono);
+}
+
+/* Text for screen readers only: keeps the words in the accessible name
+   without adding anything to the page. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---------------------------------------------------------------- layout */
