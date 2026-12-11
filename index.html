@@ -259,6 +259,51 @@
         </span>
       </a>
 
+      <!-- Best plan: one click, built from what this page already knows. The
+           rules are written out here so that without script the panel still
+           says what the button does and which rules a plan must meet. -->
+      <section id="best-plan" class="panel best-plan" aria-labelledby="best-plan-title">
+        <div class="panel-head">
+          <h2 id="best-plan-title">Find my best plan</h2>
+          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning)</span>
+        </div>
+        <p class="plan-hint">
+          Builds the plan for you from the modules you have ticked, your semester and the
+          modules you have already passed. Nothing is typed twice. It meets the CSNL rules
+          first, then fills what you still need, then keeps the fewest timetable clashes and
+          the fewest class hours.
+        </p>
+        <ul class="best-plan-rules" aria-label="Rules every plan meets">
+          <li>60 taught credits in the year, plus the 30-credit thesis</li>
+          <li>at most 20 credits at Level 3 or below</li>
+          <li>at most 15 credits from non-COMP modules</li>
+        </ul>
+        <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
+        <details class="best-plan-passed">
+          <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
+          <div class="row">
+            <select id="best-plan-passed-select" class="input grow" aria-label="Add a module you have already passed">
+              <option value="">Pick a module&hellip;</option>
+            </select>
+            <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add</button>
+          </div>
+          <div id="best-plan-passed-list" class="best-plan-chips"></div>
+        </details>
+        <div class="row best-plan-actions">
+          <button id="best-plan-btn" class="btn btn-primary grow" type="button">Find my best plan</button>
+        </div>
+        <noscript>
+          <p class="plan-hint">The planner needs JavaScript. The rules it follows are listed above.</p>
+        </noscript>
+        <div
+          id="best-plan-results"
+          class="best-plan-results"
+          role="region"
+          aria-label="Your best plan"
+          tabindex="-1"
+        ></div>
+      </section>
+
       <div class="layout-top">
       <!-- Module comparison staging bar (appears when 1+ modules ticked) -->
       <div id="compare-bar" class="compare-bar hidden" role="status"></div>
@@ -604,6 +649,7 @@
     <script src="stepper.js"></script>
     <script src="inline-menu.js"></script>
     <script src="switch-mode.js" defer></script>
-    <script src="app.js?v=11"></script>
+    <script src="best-plan.js"></script>
+    <script src="app.js?v=12"></script>
   </body>
 </html>

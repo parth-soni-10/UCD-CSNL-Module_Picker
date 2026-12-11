@@ -1,0 +1,570 @@
+// CSNL best-plan engine - one click, the best plan for the student.
+//
+// Pure and dependency-free: it takes the student's situation as data and
+// returns the best plan, a second plan when two are equally good, and the one
+// rule that blocks a complete plan when none exists. app.js reads the page and
+// feeds it here; tests/best-plan.test.mjs feeds it fixtures.
+//
+// Order of what "best" means, highest first:
+//   1. it meets every CSNL programme rule (20 credits at level 3 or below,
+//      15 credits from non-COMP modules, exactly the credits still needed)
+//   2. it includes every module the student still needs
+//   3. it has the fewest timetable clashes
+//   4. it keeps the fewest class hours
+//   5. it avoids modules that are full or not running this semester
+//      (5 is a hard filter: such modules are never in a plan)
+//
+// Input:
+//   { programme, semester: "1"|"2"|"all", targetCredits,
+//     needed: [code], passed: [code],
+//     modules: [{ code, title, credits, level, sems: ["1","2"], core,
+//                 full: bool, running: bool, classes: [{ day, startTime,
+//                 endTime, type, weeks, term }] }] }
+//
+// Output:
+//   { ok, complete, plan, alternate, tie, missing: [{code, reason}],
+//     blockingRule, required: [...], target, availableCredits,
+//     stats: { credits, hours, minutes, clashes, days, modules } }
+
+(function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.CSNLBestPlan = api;
+})(typeof window !== "undefined" ? window : null, function () {
+  "use strict";
+
+  var MAX_LEVEL3 = 20;
+  var MAX_NON_COMP = 15;
+  var TAUGHT_TARGET = 60;
+  var NODE_BUDGET = 120000;
+  var TIME_BUDGET_MS = 300;
+  var MAX_CLASHES = 3;
+  var DATA_VERSION = 3;
+  var EXAM_TYPES = { EXAM: true, EXM: true };
+
+  function upCode(code) {
+    return String(code || "").trim().toUpperCase();
+  }
+
+  function minutes(time) {
+    var parts = String(time || "").split(":");
+    var h = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    if (!isFinite(h) || !isFinite(m)) return NaN;
+    return h * 60 + m;
+  }
+
+  // The trimester(s) a class runs in. UCD uses weeks 1-12 for Autumn and
+  // 20-33 for Spring; a class may publish an explicit term instead.
+  function classTerms(cls) {
+    if (!cls) return [];
+    if (cls.term) {
+      return String(cls.term)
+        .split(",")
+        .map(function (s) {
+          return s.trim();
+        })
+        .filter(Boolean);
+    }
+    if (cls.weeks && cls.weeks.length) {
+      var autumn = cls.weeks.some(function (w) {
+        return w <= 12;
+      });
+      var spring = cls.weeks.some(function (w) {
+        return w >= 13;
+      });
+      if (autumn && spring) return ["1", "2"];
+      if (autumn) return ["1"];
+      if (spring) return ["2"];
+    }
+    return [];
+  }
+
+  // Same rule the weekly timetable uses: a sitting is not a teaching session,
+  // and classes in different trimesters never overlap.
+  function classesClash(a, b) {
+    if (!a || !b || a.day !== b.day) return false;
+    if (EXAM_TYPES[String(a.type || "").toUpperCase()] || EXAM_TYPES[String(b.type || "").toUpperCase()]) {
+      return false;
+    }
+    var ta = classTerms(a);
+    var tb = classTerms(b);
+    if (ta.length && tb.length && !ta.some(function (t) { return tb.indexOf(t) !== -1; })) return false;
+    var s1 = minutes(a.startTime);
+    var e1 = minutes(a.endTime);
+    var s2 = minutes(b.startTime);
+    var e2 = minutes(b.endTime);
+    if (!isFinite(s1) || !isFinite(e1) || !isFinite(s2) || !isFinite(e2)) return false;
+    if (Math.max(s1, s2) >= Math.min(e1, e2)) return false;
+    var wa = a.weeks && a.weeks.length ? a.weeks : null;
+    var wb = b.weeks && b.weeks.length ? b.weeks : null;
+    if (wa && wb) {
+      return wa.some(function (w) {
+        return wb.indexOf(w) !== -1;
+      });
+    }
+    return true;
+  }
+
+  // Two modules can be taken together when at least one class of each can.
+  function modulesCompatible(a, b) {
+    for (var i = 0; i < a.classes.length; i++) {
+      for (var j = 0; j < b.classes.length; j++) {
+        if (!classesClash(a.classes[i], b.classes[j])) return true;
+      }
+    }
+    return false;
+  }
+
+  // Weekly contact time, counting parallel groups of one session once (a
+  // student attends one of them, not both).
+  function contactMinutes(mod) {
+    var seen = {};
+    var total = 0;
+    for (var i = 0; i < mod.classes.length; i++) {
+      var cls = mod.classes[i];
+      if (EXAM_TYPES[String(cls.type || "").toUpperCase()]) continue;
+      var s = minutes(cls.startTime);
+      var e = minutes(cls.endTime);
+      if (!isFinite(s) || !isFinite(e) || e <= s) continue;
+      var key = [cls.type || "", cls.day || "", cls.startTime, cls.endTime].join("|");
+      if (seen[key]) continue;
+      seen[key] = true;
+      total += e - s;
+    }
+    return total;
+  }
+
+  function termsOf(mod) {
+    var sems = (mod.sems || []).filter(Boolean);
+    if (sems.length) return sems;
+    var set = {};
+    for (var i = 0; i < mod.classes.length; i++) {
+      classTerms(mod.classes[i]).forEach(function (t) {
+        set[t] = true;
+      });
+    }
+    return Object.keys(set).sort();
+  }
+
+  function levelOf(code) {
+    var digits = String(code).match(/\d+/);
+    return digits ? parseInt(digits[0].charAt(0), 10) : 9;
+  }
+
+  // Why a module cannot be in a full plan for this semester, in plain words.
+  function unavailableReason(mod, sem) {
+    if (mod.full) return "is full";
+    if (mod.running === false) return "is not running this year";
+    if (sem !== "all") {
+      var sems = termsOf(mod);
+      if (sems.length && sems.indexOf(sem) === -1) return "does not run in Semester " + sem;
+    }
+    if (!mod.classes.length) return "has no published timetable";
+    return null;
+  }
+
+  function normalizeModule(raw, sem) {
+    var code = upCode(raw && raw.code);
+    var mod = {
+      code: code,
+      title: (raw && raw.title) || code,
+      credits: Math.max(0, Number(raw && raw.credits) || 0),
+      level: raw && raw.level != null ? Number(raw.level) : levelOf(code),
+      core: !!(raw && raw.core),
+      sems: ((raw && raw.sems) || []).map(String),
+      classes: (raw && raw.classes) || [],
+      full: !!(raw && raw.full),
+      running: raw && raw.running === false ? false : true,
+    };
+    mod.reason = unavailableReason(mod, sem);
+    mod.terms = termsOf(mod);
+    mod.minutes = contactMinutes(mod);
+    mod.needed = false;
+    return mod;
+  }
+
+  function emptyPlan() {
+    return {
+      modules: [],
+      credits: 0,
+      minutes: 0,
+      hours: 0,
+      clashes: 0,
+      days: 0,
+      complete: false,
+    };
+  }
+
+  function statsOf(mods, clashes, complete) {
+    var minutesTotal = 0;
+    var credits = 0;
+    var days = {};
+    for (var i = 0; i < mods.length; i++) {
+      minutesTotal += mods[i].minutes;
+      credits += mods[i].credits;
+      for (var j = 0; j < mods[i].classes.length; j++) {
+        var d = mods[i].classes[j].day;
+        if (d) days[d] = true;
+      }
+    }
+    return {
+      modules: mods,
+      credits: credits,
+      minutes: minutesTotal,
+      hours: Math.round((minutesTotal / 60) * 10) / 10,
+      clashes: clashes,
+      days: Object.keys(days).length,
+      complete: !!complete,
+    };
+  }
+
+  function rulesViolation(mods) {
+    var l3 = 0;
+    var nonComp = 0;
+    for (var i = 0; i < mods.length; i++) {
+      if (mods[i].level <= 3) l3 += mods[i].credits;
+      if (mods[i].code.indexOf("COMP") !== 0) nonComp += mods[i].credits;
+    }
+    if (l3 > MAX_LEVEL3) return "Level 3";
+    if (nonComp > MAX_NON_COMP) return "Non-COMP";
+    return null;
+  }
+
+  function codeKey(mods) {
+    return mods
+      .map(function (m) {
+        return m.code;
+      })
+      .sort()
+      .join(",");
+  }
+
+  // Can one class per module be picked with no clash at all? Pairwise
+  // compatibility is not enough for this, so the picked plan is verified the
+  // same way the timetable applies it.
+  function assignmentExists(mods) {
+    var chosen = [];
+    function walk(i) {
+      if (i === mods.length) return true;
+      var classes = mods[i].classes;
+      for (var c = 0; c < classes.length; c++) {
+        var ok = true;
+        for (var k = 0; k < chosen.length; k++) {
+          if (classesClash(chosen[k], classes[c])) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        chosen.push(classes[c]);
+        if (walk(i + 1)) return true;
+        chosen.pop();
+      }
+      return false;
+    }
+    return walk(0);
+  }
+
+  function findBestPlan(input) {
+    input = input || {};
+    var started = Date.now();
+    var sem = String(input.semester || "all");
+    var target = Math.max(0, Math.round(Number(input.targetCredits)));
+    if (!isFinite(target)) target = TAUGHT_TARGET;
+
+    var passed = {};
+    (input.passed || []).forEach(function (code) {
+      passed[upCode(code)] = true;
+    });
+
+    var needed = [];
+    (input.needed || []).forEach(function (code) {
+      code = upCode(code);
+      if (code && !passed[code] && needed.indexOf(code) === -1) needed.push(code);
+    });
+
+    var missing = [];
+    var byCode = {};
+    var candidates = [];
+
+    (input.modules || []).forEach(function (raw) {
+      var mod = normalizeModule(raw, sem);
+      if (!mod.code || !mod.credits) return;
+      if (passed[mod.code] || byCode[mod.code]) return;
+      byCode[mod.code] = mod;
+      if (needed.indexOf(mod.code) !== -1) mod.needed = true;
+      if (mod.reason) return; // full / not running / no timetable: never planned
+      candidates.push(mod);
+    });
+
+    // A needed module that cannot be taken is what makes a full plan impossible.
+    needed.forEach(function (code) {
+      var mod = byCode[code];
+      if (!mod) {
+        missing.push({ code: code, reason: "is not in the CSNL module list" });
+        return;
+      }
+      if (mod.reason) missing.push({ code: code, reason: mod.reason });
+      else mod.needed = true;
+    });
+
+    var availableCredits = candidates.reduce(function (sum, m) {
+      return sum + m.credits;
+    }, 0);
+
+    var required = candidates.filter(function (m) {
+      return m.needed;
+    });
+    var optional = candidates
+      .filter(function (m) {
+        return !m.needed;
+      })
+      .sort(function (a, b) {
+        return b.credits - a.credits || a.code.localeCompare(b.code);
+      });
+
+    var baseCredits = required.reduce(function (sum, m) { return sum + m.credits; }, 0);
+
+    var baseClashes = 0;
+    for (var i = 0; i < required.length; i++) {
+      for (var j = i + 1; j < required.length; j++) {
+        if (!modulesCompatible(required[i], required[j])) baseClashes++;
+      }
+    }
+
+    // Pairwise compatibility is asked thousands of times during the search,
+    // so each pair is checked once and remembered.
+    var compatMemo = {};
+    function pairClashes(a, b) {
+      var key = a.code < b.code ? a.code + "|" + b.code : b.code + "|" + a.code;
+      var v = compatMemo[key];
+      if (v === undefined) {
+        v = modulesCompatible(a, b) ? 0 : 1;
+        compatMemo[key] = v;
+      }
+      return v;
+    }
+
+    function addedClashes(mod, chosen) {
+      var n = 0;
+      for (var i = 0; i < chosen.length; i++) {
+        if (pairClashes(mod, chosen[i])) n++;
+      }
+      return n;
+    }
+
+    function rulesOk(chosen) {
+      return rulesViolation(chosen) === null;
+    }
+
+    var best = null;
+    var ties = [];
+    var nodes = 0;
+    var timedOut = false;
+
+    function consider(mods, clashes, complete) {
+      var stats = statsOf(mods, clashes, complete);
+      if (!rulesOk(mods)) return;
+      var score = { clashes: stats.clashes, minutes: stats.minutes };
+      if (!best || score.clashes < best.stats.clashes ||
+          (score.clashes === best.stats.clashes && score.minutes < best.stats.minutes)) {
+        best = { stats: stats, key: codeKey(mods) };
+        ties = [];
+        return;
+      }
+      if (score.clashes === best.stats.clashes && score.minutes === best.stats.minutes) {
+        var key = codeKey(mods);
+        if (key !== best.key && !ties.some(function (t) { return t.key === key; })) {
+          ties.push({ stats: stats, key: key });
+        }
+      }
+    }
+
+    // Exact search at a fixed clash budget. Each clash budget is tried in
+    // turn, so the first plan found wins the "fewest clashes" criterion.
+    function searchExact(maxClashes) {
+      var suffix = new Array(optional.length + 1).fill(0);
+      for (var s = optional.length - 1; s >= 0; s--) {
+        suffix[s] = suffix[s + 1] + optional[s].credits;
+      }
+      var chosen = required.slice();
+      var baseMinutes = required.reduce(function (sum, m) { return sum + m.minutes; }, 0);
+
+      // Cheapest minutes that can cover each remaining credit total, ignoring
+      // clashes and rules (a 0/1 knapsack). Any real completion needs at least
+      // this much class time, so a branch that already exceeds the best plan
+      // can be dropped without losing the optimum.
+      var lb = new Array(target + 1).fill(Infinity);
+      lb[0] = 0;
+      for (var q = 0; q < optional.length; q++) {
+        var cm = optional[q];
+        for (var c = target; c >= cm.credits; c--) {
+          if (lb[c - cm.credits] + cm.minutes < lb[c]) lb[c] = lb[c - cm.credits] + cm.minutes;
+        }
+      }
+
+      if (baseClashes > maxClashes) return;
+      if (baseCredits > target) return;
+      if (!rulesOk(chosen)) return;
+
+      function walk(startIdx, credits, mins, clashes) {
+        if (timedOut) return;
+        if (++nodes > NODE_BUDGET || (nodes % 1024 === 0 && Date.now() - started > TIME_BUDGET_MS)) {
+          timedOut = true;
+          return;
+        }
+        if (clashes > maxClashes) return;
+        if (credits === target) {
+          consider(chosen.slice(), clashes, true);
+          return;
+        }
+        if (startIdx >= optional.length) return;
+        if (credits + suffix[startIdx] < target) return;
+        if (best && clashes === best.stats.clashes) {
+          if (mins >= best.stats.minutes) return;
+          var floorLeft = lb[target - credits];
+          if (!isFinite(floorLeft)) return; // this need cannot be covered exactly
+          // One equal plan is enough to offer the choice, so once it is in
+          // hand, equal-hours branches are dropped and only better ones run.
+          if (ties.length ? mins + floorLeft >= best.stats.minutes : mins + floorLeft > best.stats.minutes) return;
+        }
+
+        for (var i = startIdx; i < optional.length; i++) {
+          var mod = optional[i];
+          if (credits + mod.credits > target) continue;
+          if (credits + mod.credits + suffix[i + 1] < target) break;
+          var extra = addedClashes(mod, chosen);
+          if (clashes + extra > maxClashes) continue;
+          if (!rulesOk(chosen.concat([mod]))) continue;
+          chosen.push(mod);
+          walk(i + 1, credits + mod.credits, mins + mod.minutes, clashes + extra);
+          chosen.pop();
+          if (timedOut) return;
+        }
+      }
+
+      walk(0, baseCredits, baseMinutes, baseClashes);
+    }
+
+    for (var k = 0; k <= MAX_CLASHES && !best && !timedOut; k++) {
+      searchExact(k);
+    }
+
+    // No exact plan: build the closest one, adding modules while they fit and
+    // keep the rules. It is shown as incomplete, never as a working plan.
+    function closest() {
+      var chosen = required.slice();
+      var credits = baseCredits;
+      var clashes = baseClashes;
+      var pool = optional.slice().sort(function (a, b) {
+        var ca = addedClashes(a, chosen);
+        var cb = addedClashes(b, chosen);
+        return ca - cb || b.credits - a.credits || a.minutes - b.minutes ||
+          a.code.localeCompare(b.code);
+      });
+      for (var i = 0; i < pool.length; i++) {
+        var mod = pool[i];
+        if (credits + mod.credits > target) continue;
+        if (!rulesOk(chosen.concat([mod]))) continue;
+        chosen.push(mod);
+        credits += mod.credits;
+        clashes += addedClashes(mod, chosen.slice(0, -1));
+      }
+      return statsOf(chosen, clashes, false);
+    }
+
+    var planStats = best ? best.stats : closest();
+    var alternateStats = best && ties.length ? ties[0].stats : null;
+
+    // Verify the plan can really be timetabled. Two modules can be pairwise
+    // compatible yet have no single clash-free pick; that counts as a clash.
+    var assignmentOk = planStats.modules.length ? assignmentExists(planStats.modules) : true;
+    // Pairwise clash counts can miss a set with no single clash-free pick.
+    if (!assignmentOk && planStats.clashes === 0) planStats.clashes = 1;
+
+    var requiredCodes = required.map(function (m) { return m.code; });
+    var complete = missing.length === 0 && planStats.credits === target && planStats.clashes === 0;
+
+    var blockingRule = null;
+    if (!complete) {
+      if (missing.length) {
+        blockingRule = missing[0].code + " " + missing[0].reason + ", so the plan cannot be complete.";
+      } else if (availableCredits < target) {
+        blockingRule = "There are only " + availableCredits + " credits of modules available, so " +
+          target + " cannot be reached.";
+      } else {
+        // Which rule kept the plan short? Measure the same fill with the
+        // rules switched off.
+        var free = required.slice();
+        var freeCredits = baseCredits;
+        for (var f = 0; f < optional.length; f++) {
+          if (freeCredits + optional[f].credits <= target) {
+            free.push(optional[f]);
+            freeCredits += optional[f].credits;
+          }
+        }
+        var broken = rulesViolation(free);
+        if (freeCredits === target && broken) {
+          blockingRule = broken === "Level 3"
+            ? "The CSNL Level 3 limit (20 credits) leaves no way to reach " + target + " credits."
+            : "The CSNL non-COMP limit (15 credits) leaves no way to reach " + target + " credits.";
+        } else if (!assignmentOk || (best && best.stats.clashes > 0)) {
+          blockingRule = "Every combination I could build has at least one timetable clash.";
+        } else {
+          blockingRule = "No combination reaches " + target + " credits with these modules.";
+        }
+      }
+    }
+
+    // Reasons, one short line each, for the modules in every plan shown.
+    function assignReasons(mods) {
+      var minMinutesByCredit = {};
+      mods.forEach(function (m) {
+        var key = String(m.credits);
+        if (minMinutesByCredit[key] == null || m.minutes < minMinutesByCredit[key]) {
+          minMinutesByCredit[key] = m.minutes;
+        }
+      });
+      mods.forEach(function (m) {
+        if (m.needed) m.reason = "You ticked it.";
+        else if (m.core) m.reason = "Core module on the CSNL list.";
+        else if (m.minutes === minMinutesByCredit[String(m.credits)]) {
+          m.reason = "No clash, and a light " + m.credits + "-credit choice.";
+        } else m.reason = "No clash; fills " + m.credits + " credits.";
+      });
+    }
+    assignReasons(planStats.modules);
+    if (alternateStats) assignReasons(alternateStats.modules);
+
+    return {
+      version: DATA_VERSION,
+      programme: input.programme || "CSNL",
+      semester: sem,
+      target: target,
+      needed: needed,
+      required: requiredCodes,
+      availableCredits: availableCredits,
+      ok: planStats.modules.length > 0 || target === 0,
+      complete: !!complete,
+      plan: planStats,
+      alternate: alternateStats,
+      tie: !!(alternateStats && best),
+      missing: missing,
+      blockingRule: blockingRule,
+      timedOut: timedOut,
+      ms: Date.now() - started,
+    };
+  }
+
+  return {
+    findBestPlan: findBestPlan,
+    TAUGHT_TARGET: TAUGHT_TARGET,
+    MAX_LEVEL3: MAX_LEVEL3,
+    MAX_NON_COMP: MAX_NON_COMP,
+    _classesClash: classesClash,
+    _contactMinutes: contactMinutes,
+    _levelOf: levelOf,
+  };
+});

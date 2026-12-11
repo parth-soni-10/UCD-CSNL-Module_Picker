@@ -129,6 +129,12 @@ const els = {
   planBtn: document.getElementById("plan-btn"),
   planNoExamBtn: document.getElementById("plan-noexam-btn"),
   planResults: document.getElementById("plan-results"),
+  bestPlanBtn: document.getElementById("best-plan-btn"),
+  bestPlanResults: document.getElementById("best-plan-results"),
+  bestPlanSituation: document.getElementById("best-plan-situation"),
+  bestPlanPassedSelect: document.getElementById("best-plan-passed-select"),
+  bestPlanPassedAdd: document.getElementById("best-plan-passed-add"),
+  bestPlanPassedList: document.getElementById("best-plan-passed-list"),
   suggestForm: document.getElementById("suggest-form"),
   suggestSubmit: document.getElementById("suggest-submit"),
   suggestName: document.getElementById("suggest-name"),
@@ -827,6 +833,7 @@ function refreshUI() {
   renderTimingSummary();
   renderCompare();
   renderDataFreshness();
+  renderBestPlanSituation();
 }
 
 // "How live is this data?" - one quiet line under the timetable footnote:
@@ -2784,6 +2791,300 @@ els.planResults.addEventListener("click", (e) => {
 // ---------------------------------------------------------------------------
 // events
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Find my best plan
+// ---------------------------------------------------------------------------
+// Reads the student's situation from this page instead of asking for it again:
+// CSNL is the only programme the picker covers, the semester is the one chosen
+// in the Clash-Free Plans panel, the modules ticked in the current timetable are
+// the ones still needed, and the modules already passed are kept in
+// localStorage so they are entered once and read on every later visit.
+
+const LS_PASSED = "csnlPicker:passed:v1";
+const BEST_PLAN_TAUGHT = 60; // taught credits in a CSNL year (plus 30 thesis)
+
+function loadPassedModules() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_PASSED) || "[]");
+    return Array.isArray(raw) ? raw.filter((c) => typeof c === "string") : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+let passedModules = loadPassedModules();
+
+function savePassedModules() {
+  try {
+    localStorage.setItem(LS_PASSED, JSON.stringify(passedModules));
+  } catch (e) {
+    /* private mode - passing modules is still used for this visit */
+  }
+}
+
+// The plan semester is the one the student already chose for the other builder,
+// so it is read here rather than asked a second time.
+function bestPlanSemester() {
+  const choice = els.planSemester ? els.planSemester.value : "current";
+  return choice === "current" ? getCurrentSemester() || "1" : choice;
+}
+
+function bestPlanPassedCredits() {
+  let total = 0;
+  for (const code of passedModules) {
+    const info = moduleInfo(code);
+    if (info && info.credits) total += info.credits;
+  }
+  return total;
+}
+
+// The catalogue + live timings, in the shape the solver takes.
+function bestPlanModules() {
+  return curatedCodes().map((code) => {
+    const info = moduleInfo(code) || {};
+    const data = live.get(code) || {};
+    return {
+      code,
+      title: info.title || data.title || code,
+      credits: info.credits || 0,
+      level: moduleLevel(code),
+      core: info.kind === "core",
+      sems: String(info.semester || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      classes: data.found && Array.isArray(data.classes) ? data.classes : [],
+      // No capacity feed exists, so "full" is honoured only when the data
+      // carries that flag; a module with no timetable is reported as such.
+      full: data.full === true,
+      running: data.running !== false,
+    };
+  });
+}
+
+let passedOptionsKey = "";
+
+function renderPassedOptions() {
+  const sel = els.bestPlanPassedSelect;
+  if (!sel || !catalogue.length) return;
+  const have = new Set(passedModules);
+  const key = curatedCodes().length + "|" + [...have].sort().join(",");
+  if (key === passedOptionsKey) return; // keep the open list and its choice
+  passedOptionsKey = key;
+  const codes = curatedCodes()
+    .filter((code) => !have.has(code))
+    .sort();
+  sel.innerHTML =
+    '<option value="">Pick a module&hellip;</option>' +
+    codes
+      .map((code) => {
+        const info = moduleInfo(code) || {};
+        return `<option value="${esc(code)}">${esc(code)} - ${esc(info.title || code)} (${info.credits || 0} cr)</option>`;
+      })
+      .join("");
+}
+
+function renderPassedChips() {
+  const el = els.bestPlanPassedList;
+  if (!el) return;
+  if (!passedModules.length) {
+    el.innerHTML = '<p class="muted">Nothing recorded yet.</p>';
+    return;
+  }
+  el.innerHTML = passedModules
+    .slice()
+    .sort()
+    .map(
+      (code) =>
+        `<span class="bp-chip">${esc(code)} <button type="button" class="bp-chip-x" data-code="${esc(code)}" aria-label="Remove ${esc(code)} from passed modules">&times;</button></span>`
+    )
+    .join("");
+}
+
+// What the button will use, written where the student can see it.
+function renderBestPlanSituation() {
+  const el = els.bestPlanSituation;
+  if (!el) return;
+  if (!catalogue.length) {
+    el.textContent = "Reading the module list from UCD...";
+    return;
+  }
+  const semester = bestPlanSemester();
+  const ticked = new Set(currentSelection().map((s) => s.code));
+  const passedCredits = bestPlanPassedCredits();
+  const target = Math.max(0, BEST_PLAN_TAUGHT - passedCredits);
+  const parts = [
+    `CSNL`,
+    semester === "all" ? "both semesters" : `Semester ${semester}`,
+    `${ticked.size} module${ticked.size === 1 ? "" : "s"} ticked`,
+    `${passedCredits} credit${passedCredits === 1 ? "" : "s"} passed`,
+    `${target} taught credits to fill`,
+  ];
+  el.textContent = parts.join(" · ") + ".";
+  renderPassedOptions();
+  renderPassedChips();
+}
+
+function fmtHours(mins) {
+  const h = mins / 60;
+  return (Number.isInteger(h) ? h : h.toFixed(1)) + " class hour" + (h === 1 ? "" : "s");
+}
+
+function bestPlanWins(report) {
+  const wins = ["every CSNL credit rule"];
+  const ticked = report.needed.length;
+  if (ticked) {
+    const fitted = report.plan.modules.filter((m) => report.needed.includes(m.code)).length;
+    wins.push(fitted === ticked ? `all ${ticked} module${ticked === 1 ? "" : "s"} you ticked` : `${fitted} of the ${ticked} modules you ticked`);
+  }
+  wins.push(
+    report.plan.clashes === 0
+      ? "no timetable clashes"
+      : `${report.plan.clashes} timetable clash${report.plan.clashes === 1 ? "" : "es"} (the fewest I could find)`
+  );
+  wins.push(`${fmtHours(report.plan.minutes)} a week${report.plan.clashes === 0 ? " (the fewest I could find)" : ""}`);
+  wins.push("no module that is full or not running");
+  return wins;
+}
+
+function bestPlanCard(plan, label, report) {
+  const rows = plan.modules
+    .map(
+      (m) => `<li class="bp-mod">
+        <span class="bp-credits">${m.credits} cr</span>
+        <span class="bp-title">${esc(m.title || m.code)}</span>
+        <span class="bp-code mono">${esc(m.code)}</span>
+        <span class="bp-why">${esc(m.reason || "In the plan.")}</span>
+      </li>`
+    )
+    .join("");
+  return `<div class="bp-card"${label ? ` aria-label="${esc(label)}"` : ""}>
+    ${label ? `<p class="bp-plan-label">${esc(label)}</p>` : ""}
+    <ul class="bp-mods">${rows || '<li class="bp-mod"><span class="bp-why">No module fits yet.</span></li>'}</ul>
+    <p class="bp-totals">${plan.credits} credits · ${fmtHours(plan.minutes)} a week · ${plan.days} day${plan.days === 1 ? "" : "s"} on campus</p>
+    <div class="row bp-card-actions">
+      <button class="btn btn-primary bp-use" type="button" data-plan="${esc(JSON.stringify(plan.modules.map((m) => m.code)))}">Use this plan</button>
+    </div>
+  </div>`;
+}
+
+function renderBestPlan(report, ctx) {
+  const el = els.bestPlanResults;
+  if (!el) return;
+  const p = report.plan;
+  const tie = report.tie && report.alternate;
+  const notFit = report.missing.map((m) => `${m.code} ${m.reason}.`);
+  if (p.credits < report.target) {
+    notFit.push(
+      `You need ${report.target} credits; the closest plan has ${p.credits}, so ${report.target - p.credits} are missing.`
+    );
+  }
+  const stat = `${p.clashes === 0 ? "no clashes" : `${p.clashes} clash${p.clashes === 1 ? "" : "es"}`}, ${fmtHours(p.minutes)} a week`;
+  const headline = report.complete
+    ? `Best plan: ${p.credits} credits, ${stat}.`
+    : p.credits < report.target
+      ? `Closest plan: ${p.credits} of ${report.target} credits, ${stat}.`
+      : `Best plan I can build: ${p.credits} credits, ${stat}.`;
+
+  const block = report.complete
+    ? `<p class="bp-ok">This plan is complete: it meets every CSNL rule and fits every module you ticked.</p>`
+    : `<p class="bp-block"><strong>No full plan exists.</strong> ${esc(report.blockingRule || "The rules cannot all be met with these modules.")}</p>`;
+
+  el.innerHTML = `
+    <p class="bp-headline">${esc(headline)}</p>
+    <p class="bp-wins">It wins on: ${esc(bestPlanWins(report).join(" · "))}.</p>
+    ${tie ? '<p class="bp-tie">Two plans are equally good - the same clashes and the same class hours. Pick one:</p>' : ""}
+    ${bestPlanCard(p, tie ? "Plan A" : "", report)}
+    ${tie ? bestPlanCard(report.alternate, "Plan B", report) : ""}
+    ${block}
+    <p class="bp-notfit">${notFit.length ? "Could not fit: " + esc(notFit.join(" ")) : "Nothing was left out: every module you ticked fitted."}</p>
+    <p class="bp-src muted">Read from this page: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)}, ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked, ${ctx.passedCredits} credits passed. Change those above and press the button again.</p>
+  `;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function runBestPlan() {
+  const el = els.bestPlanResults;
+  if (!el) return;
+  if (!window.CSNLBestPlan) {
+    el.innerHTML = '<p class="muted">The planner did not load. Refresh the page and try again.</p>';
+    return;
+  }
+  if (live.size < curatedCodes().length) {
+    el.innerHTML = '<p class="muted">Timings are still loading. Try again in a moment.</p>';
+    return;
+  }
+  const semester = bestPlanSemester();
+  const ticked = [...new Set(currentSelection().map((s) => s.code))];
+  const passedCredits = bestPlanPassedCredits();
+  const target = Math.max(0, BEST_PLAN_TAUGHT - passedCredits);
+  const report = window.CSNLBestPlan.findBestPlan({
+    programme: "CSNL",
+    semester,
+    targetCredits: target,
+    needed: ticked,
+    passed: passedModules,
+    modules: bestPlanModules(),
+  });
+  renderBestPlan(report, { semester, ticked: ticked.length, passedCredits });
+}
+
+function applyBestPlan(codes) {
+  const mods = [];
+  for (const code of codes) {
+    const data = live.get(code);
+    if (data && data.classes) mods.push({ code, data });
+  }
+  const picked = clashFreeAssignment(mods);
+  const sel = picked ? mods.map((m, i) => ({ code: m.code, offeringKey: offeringKey(picked[i]) })) : [];
+  const snapshot = snapshotSelection();
+  selection[activeTimetable] = sel;
+  saveState();
+  refreshUI();
+  syncUrl();
+  showToast(`Plan applied - ${sel.length} class${sel.length === 1 ? "" : "es"}.`, () => restoreSelection(snapshot, "Previous selection"));
+}
+
+if (els.bestPlanBtn) els.bestPlanBtn.addEventListener("click", runBestPlan);
+if (els.bestPlanPassedAdd) {
+  els.bestPlanPassedAdd.addEventListener("click", () => {
+    const code = els.bestPlanPassedSelect.value;
+    if (!code || passedModules.includes(code)) return;
+    passedModules.push(code);
+    savePassedModules();
+    els.bestPlanPassedSelect.value = "";
+    renderBestPlanSituation();
+  });
+}
+if (els.bestPlanPassedSelect) {
+  els.bestPlanPassedSelect.addEventListener("change", () => {
+    if (!els.bestPlanPassedSelect.value) return;
+    els.bestPlanPassedAdd.click();
+  });
+}
+if (els.bestPlanPassedList) {
+  els.bestPlanPassedList.addEventListener("click", (e) => {
+    const btn = e.target.closest(".bp-chip-x");
+    if (!btn) return;
+    passedModules = passedModules.filter((c) => c !== btn.dataset.code);
+    savePassedModules();
+    renderBestPlanSituation();
+  });
+}
+if (els.bestPlanResults) {
+  els.bestPlanResults.addEventListener("click", (e) => {
+    const btn = e.target.closest(".bp-use");
+    if (!btn) return;
+    try {
+      applyBestPlan(JSON.parse(btn.dataset.plan));
+    } catch (err) {
+      /* ignore malformed plans */
+    }
+  });
+}
+if (els.planSemester) els.planSemester.addEventListener("change", renderBestPlanSituation);
 
 // Semester selector on the weekly timetable: show Autumn, Spring, or all
 // classes. Clash detection runs over the visible events only, so classes in

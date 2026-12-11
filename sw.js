@@ -31,6 +31,7 @@ const SHELL = [
   "/",
   "/index.html",
   `/app.js?v=${VERSION}`,
+  "/best-plan.js",
   "/styles.css",
   "/time-undo.css",
   "/time-undo.js",

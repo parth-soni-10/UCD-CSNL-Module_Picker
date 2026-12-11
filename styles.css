@@ -2659,6 +2659,245 @@ body {
   color: var(--accent, #2563eb);
 }
 
+/* ----------------------------------------------------- find my best plan */
+/* One panel, read top to bottom: what it uses, the rules, the button, the
+   answer. Same surfaces, borders and badges as the other plan cards. */
+.best-plan {
+  margin-bottom: 18px;
+}
+
+.best-plan .panel-head {
+  flex-wrap: wrap;
+}
+
+.best-plan-programme {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.best-plan .plan-hint {
+  margin: 0 0 10px;
+}
+
+.best-plan-rules {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.best-plan-rules li {
+  margin: 2px 0;
+}
+
+.best-plan-situation {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.best-plan-passed {
+  margin: 0 0 12px;
+}
+
+.best-plan-passed summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.best-plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 2px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.bp-chip-x {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.bp-chip-x:hover,
+.bp-chip-x:focus-visible {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.best-plan-actions {
+  margin-top: 4px;
+}
+
+#best-plan-btn {
+  min-height: 44px;
+}
+
+.best-plan-results {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+}
+
+.best-plan-results:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.bp-headline {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bp-wins,
+.bp-tie {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.bp-tie {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bp-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.bp-plan-label {
+  margin: 0 0 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.bp-mods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bp-mod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.bp-mod:first-child {
+  border-top: 0;
+}
+
+.bp-credits {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.bp-title {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.bp-code {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.bp-why {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.bp-totals {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.bp-card-actions {
+  margin-top: 10px;
+}
+
+.bp-use {
+  min-height: 44px;
+}
+
+.bp-ok,
+.bp-block,
+.bp-notfit,
+.bp-src {
+  margin: 0;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.bp-ok {
+  color: var(--ok);
+}
+
+.bp-block {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--danger-soft, var(--surface-2));
+  color: var(--text);
+}
+
+.bp-notfit,
+.bp-src {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .best-plan {
+    padding: 14px;
+  }
+  .best-plan .panel-head h2 {
+    font-size: 15px;
+  }
+}
+
 /* ------------------------------------------------------------ motion gates */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -3335,4 +3574,14 @@ body {
   --tu-count-ink: var(--danger);
   --tu-count-line: var(--danger-border);
   --tu-progress-ink: var(--danger);
+}
+
+/* The phone block above gives .btn a 40px height. The best-plan panel keeps
+   every tap target at 44px, so a thumb can hit it without aiming. */
+@media (max-width: 640px) {
+  .best-plan .btn,
+  .best-plan .bp-use,
+  .best-plan .bp-chip-x {
+    min-height: 44px;
+  }
 }

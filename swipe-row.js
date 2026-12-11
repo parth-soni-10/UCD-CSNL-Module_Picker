@@ -43,7 +43,9 @@
   }
 
   function attach(row) {
-    if (!row || row.dataset.srReady) return null;
+    // A row the host just repainted can reach the scan already detached, and
+    // it has no parent to wrap. Leaving it unmarked lets a later scan adopt it.
+    if (!row || row.dataset.srReady || !row.parentNode) return null;
     var sources = Array.prototype.slice.call(row.querySelectorAll('[data-swipe-action]'));
     if (!sources.length) return null;
     row.dataset.srReady = '1';
