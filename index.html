@@ -158,7 +158,10 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
 
     <!-- Full-screen loader: visible from first paint until live timings arrive -->
-    <div id="boot-screen" class="boot-screen" aria-busy="true">
+    <!-- role=region with a name makes the loader a landmark of its own while
+         it is the only thing on screen, so the loading text is not content
+         outside every landmark. -->
+    <div id="boot-screen" class="boot-screen" role="region" aria-label="Loading the module picker" aria-busy="true">
       <div class="boot-card">
         <div class="boot-mark" aria-hidden="true">CS</div>
         <div class="boot-title">CSNL Module Picker</div>
@@ -323,7 +326,21 @@
             <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count">0</strong></button>
             <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count">0</strong></button>
           </div>
-          <div id="course-list" class="course-list"></div>
+          <!-- Skeleton: five collapsed stream rows, the size the loaded list
+               actually renders at (45px a row, 12px apart, 47px a row under
+               560px where the longest stream name wraps). It reserves the
+               list's height before the catalogue arrives, so the panels and
+               the timetable below it do not move when the real rows replace
+               it. app.js clears this on its first render. -->
+          <div id="course-list" class="course-list">
+            <div class="course-skeleton" aria-hidden="true">
+              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+            </div>
+          </div>
         </div>
       </section>
 

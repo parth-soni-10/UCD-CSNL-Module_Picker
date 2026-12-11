@@ -593,8 +593,13 @@ async function fetchAllTimings(fresh, refreshAll) {
   const total = toFetch.length;
   let done = 0;
 
+  // The top progress bar sits in the flow between the header and <main>, so
+  // showing it moves the whole page down by its height. During the first load
+  // the boot overlay already shows this same progress and covers the bar, so
+  // the bar is only revealed for a fetch the reader started after the overlay
+  // is gone. Nothing visible changes; the page no longer jumps.
   const progressEl = els.progress;
-  progressEl.classList.remove("hidden");
+  if (els.bootScreen.classList.contains("done")) progressEl.classList.remove("hidden");
 
   const setProgress = () => {
     const pct = Math.round((done / total) * 100);

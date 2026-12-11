@@ -48,6 +48,21 @@
   font-display: swap;
 }
 
+/* A metric-matched stand-in for Geist, used until the woff2 arrives. Geist's
+   glyphs are 3.73% wider than Arial's at the same size, so without this the
+   swap to the real face re-wrapped labels and moved text. size-adjust makes the
+   fallback the same width (so wrapping does not change); the ascent and descent
+   overrides are Geist's own (0.92em / 0.22em) divided by that adjust, so the
+   line box does not change height either. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 103.73%;
+  ascent-override: 88.7%;
+  descent-override: 21.2%;
+  line-gap-override: 0%;
+}
+
 /* ------------------------------------------------------------- theme tokens */
 :root {
   color-scheme: light;
@@ -79,7 +94,7 @@
 
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.06);
 
-  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -565,7 +580,9 @@ body {
 .fetch-progress-text {
   margin-top: 6px;
   font-size: 12px;
-  color: var(--text-3);
+  /* --text-2, not --text-3: the loading line is 12px and --text-3 is 3.55:1
+     on the page background, under the 4.5:1 a body-size line needs. */
+  color: var(--text-2);
   font-family: var(--font-mono);
 }
 
@@ -1010,6 +1027,51 @@ body {
   }
 }
 
+/* Loading skeleton for the module list. Each row is a collapsed stream header:
+   the same 45px box (13px padding over a 14px line, 1px border), the same 12px
+   gap, so the list occupies its loaded height before the catalogue arrives and
+   nothing below it moves. Under 560px the longest stream name wraps in the real
+   row, which makes it 47px, so the skeleton does the same. */
+.course-skeleton {
+  display: block;
+}
+
+.sk-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 45px;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.sk-theme:last-child {
+  margin-bottom: 0;
+}
+
+.sk-line {
+  height: 12px;
+  width: 132px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.sk-pill {
+  height: 16px;
+  width: 30px;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+@media (max-width: 560px) {
+  .sk-theme {
+    height: 47px;
+  }
+}
+
 /* ------------------------------------------------------------ course card */
 .course-card {
   border: 1px solid var(--border);
@@ -1305,6 +1367,12 @@ body {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   margin-bottom: 10px;
+  /* The four live blocks below the panel head are filled in after the first
+     paint, and without a reservation each one pushed the next one down - the
+     sidebar moved 204px on every load. The heights here are the ones they
+     settle at with nothing selected (measured at 1440 and 390 wide), so the
+     panel starts at its loaded size. */
+  min-height: 68px;
 }
 
 .cb-cell {
@@ -1347,6 +1415,7 @@ body {
   margin-bottom: 14px;
   max-height: 240px;
   overflow-y: auto;
+  min-height: 35px;
 }
 
 .summary-item {
@@ -1615,6 +1684,11 @@ body {
   --hour-h: 62;
   --head-h: 44;
   --time-w: 58;
+  /* The grid is the day header plus twelve hour rows: reserve that exact box
+     before app.js builds it, or the wrap starts at 0 and the panels around it
+     move when the grid appears. Follows --hour-h/--head-h, so print gets the
+     smaller box too. */
+  min-height: calc((var(--head-h) + 12 * var(--hour-h)) * 1px + 2px);
   position: relative;
   overflow-x: auto;
   border: 1px solid var(--border);
@@ -2076,7 +2150,8 @@ body {
 .boot-count {
   margin: 0;
   font-size: 12px;
-  color: var(--text-3);
+  /* 12px text, so it needs 4.5:1: --text-2 is 6.3:1 on --bg, --text-3 is 3.55. */
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2137,6 +2212,7 @@ body {
 /* Credits by level, under the Selection breakdown: the analytics-chart kit.
    The card names the height and the paper; the kit draws the rest. */
 .level-chart {
+  min-height: 55px;
   --ac-height: 128px;
   --ac-accent: var(--accent);
   --ac-area: var(--accent-soft);
@@ -2149,6 +2225,7 @@ body {
 
 .credit-progress {
   margin: 10px 2px 4px;
+  min-height: 29px;
 }
 .cp-track {
   height: 7px;

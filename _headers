@@ -17,5 +17,13 @@
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self' https://dashboards-home-portal.pages.dev
   X-Content-Type-Options: nosniff
+  # The site is HTTPS-only; this keeps a first request on https for a year and
+  # covers subdomains. Nothing here is served over plain http.
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  # No page of this site is meant to be framed except by the Dashboard Portal,
+  # which the CSP's frame-ancestors names. Browsers that understand
+  # frame-ancestors ignore this header, so the portal preview keeps working
+  # there; older browsers get SAMEORIGIN, the narrower of the two.
+  X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
