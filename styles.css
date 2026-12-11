@@ -2710,6 +2710,7 @@ body {
   min-height: 44px;
   display: flex;
   align-items: center;
+  gap: 6px;
 }
 
 .best-plan-chips {
@@ -2752,6 +2753,15 @@ body {
 
 .best-plan-actions {
   margin-top: 4px;
+}
+
+/* The panel is full width; its controls keep a comfortable reading width on a
+   desktop instead of stretching across the page. A phone keeps full width. */
+@media (min-width: 641px) {
+  .best-plan-actions,
+  .best-plan-passed .row {
+    max-width: 520px;
+  }
 }
 
 #best-plan-btn {

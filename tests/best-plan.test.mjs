@@ -157,6 +157,28 @@ test("the programme rules are never broken", () => {
   assert.ok(nonComp <= 15, `non-COMP credits: ${nonComp}`);
 });
 
+test("credits already passed count toward the Level 3 limit", () => {
+  const report = findBestPlan(
+    base({
+      targetCredits: 20,
+      passed: ["COMP30001"],
+      passedModules: [{ code: "COMP30001", credits: 15, level: 3 }],
+      modules: [
+        mod("COMP40001", 10, [slot("Mon", "10:00", "11:00")]),
+        mod("COMP40002", 10, [slot("Tue", "10:00", "11:00")]),
+        mod("COMP30002", 10, [slot("Wed", "10:00", "11:00")]),
+      ],
+    })
+  );
+
+  const level3 = report.plan.modules
+    .filter((m) => m.level <= 3)
+    .reduce((sum, m) => sum + m.credits, 0);
+  assert.equal(level3, 0, "15 passed level-3 credits leave 5, so a 10-credit level-3 module cannot fit");
+  assert.equal(report.plan.credits, 20);
+  assert.equal(report.complete, true);
+});
+
 test("a module that does not run in the chosen semester is not planned", () => {
   const report = findBestPlan(
     base({

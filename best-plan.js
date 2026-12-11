@@ -220,9 +220,10 @@
     };
   }
 
-  function rulesViolation(mods) {
-    var l3 = 0;
-    var nonComp = 0;
+  // The limits cover the whole year, so credits already passed count too.
+  function rulesViolation(mods, passedTotals) {
+    var l3 = passedTotals.level3;
+    var nonComp = passedTotals.nonComp;
     for (var i = 0; i < mods.length; i++) {
       if (mods[i].level <= 3) l3 += mods[i].credits;
       if (mods[i].code.indexOf("COMP") !== 0) nonComp += mods[i].credits;
@@ -275,8 +276,23 @@
     if (!isFinite(target)) target = TAUGHT_TARGET;
 
     var passed = {};
+    var passedTotals = { level3: 0, nonComp: 0 };
+    function notePassed(code, credits, level) {
+      code = upCode(code);
+      if (!code) return;
+      passed[code] = true;
+      if (credits > 0) {
+        if (level <= 3) passedTotals.level3 += credits;
+        if (code.indexOf("COMP") !== 0) passedTotals.nonComp += credits;
+      }
+    }
+    // passedModules carries credits and level; passed is just codes.
+    (input.passedModules || []).forEach(function (m) {
+      if (!m) return;
+      notePassed(m.code, Number(m.credits) || 0, m.level != null ? Number(m.level) : levelOf(m.code));
+    });
     (input.passed || []).forEach(function (code) {
-      passed[upCode(code)] = true;
+      if (!passed[upCode(code)]) notePassed(code, 0, levelOf(code));
     });
 
     var needed = [];
@@ -356,7 +372,7 @@
     }
 
     function rulesOk(chosen) {
-      return rulesViolation(chosen) === null;
+      return rulesViolation(chosen, passedTotals) === null;
     }
 
     var best = null;
@@ -505,7 +521,7 @@
             freeCredits += optional[f].credits;
           }
         }
-        var broken = rulesViolation(free);
+        var broken = rulesViolation(free, passedTotals);
         if (freeCredits === target && broken) {
           blockingRule = broken === "Level 3"
             ? "The CSNL Level 3 limit (20 credits) leaves no way to reach " + target + " credits."

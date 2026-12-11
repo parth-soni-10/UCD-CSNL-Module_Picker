@@ -3026,6 +3026,11 @@ function runBestPlan() {
     targetCredits: target,
     needed: ticked,
     passed: passedModules,
+    passedModules: passedModules.map((code) => ({
+      code,
+      credits: (moduleInfo(code) || {}).credits || 0,
+      level: moduleLevel(code),
+    })),
     modules: bestPlanModules(),
   });
   renderBestPlan(report, { semester, ticked: ticked.length, passedCredits });
