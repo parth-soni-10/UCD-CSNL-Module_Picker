@@ -2999,7 +2999,7 @@ function renderBestPlan(report, ctx) {
     ${tie ? bestPlanCard(report.alternate, "Plan B", report) : ""}
     ${block}
     <p class="bp-notfit">${notFit.length ? "Could not fit: " + esc(notFit.join(" ")) : "Nothing was left out: every module you ticked fitted."}</p>
-    <p class="bp-src muted">Read from this page: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)}, ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked, ${ctx.passedCredits} credits passed. Change those above and press the button again.</p>
+    <p class="bp-src muted">Read from this page: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)}, ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked, ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is the one set in Clash-Free Plans. Change any of them and press the button again.</p>
   `;
   el.focus({ preventScroll: true });
   el.scrollIntoView({ behavior: "smooth", block: "nearest" });
