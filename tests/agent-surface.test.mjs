@@ -321,6 +321,39 @@ test("the social card is a 1200x630 PNG", async () => {
   assert.ok(png.length > 20000, `card looks empty: ${png.length} bytes`);
 });
 
+/* ------------------------------------------------------------- analytics */
+
+const BEACON_TOKEN = "8a9b7c164ec8444ab8e307624eebc57e";
+const BEACON =
+  "<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{\"token\": \"" +
+  BEACON_TOKEN +
+  "\"}'></script><!-- End Cloudflare Web Analytics -->";
+
+test("every HTML page carries the analytics beacon once, inside the head", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const pages = (await readdir(ROOT)).filter((name) => name.endsWith(".html"));
+  assert.ok(pages.length >= 5, `expected the five published pages, found ${pages.join(", ")}`);
+  for (const file of pages) {
+    const html = await read(file);
+    const head = html.slice(0, html.indexOf("</head>"));
+    assert.equal(
+      html.split("data-cf-beacon").length - 1,
+      1,
+      `${file} must carry the beacon exactly once`
+    );
+    assert.ok(head.includes(BEACON), `${file}: beacon is missing from <head>`);
+  }
+});
+
+test("the CSP allows the beacon script and the endpoint it posts to", async () => {
+  const headers = await read("_headers");
+  const csp = (headers.match(/Content-Security-Policy:\s*([^\r\n]+)/) || [])[1];
+  assert.ok(csp, "no Content-Security-Policy in _headers");
+  assert.match(csp, /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/, csp);
+  assert.match(csp, /connect-src [^;]*https:\/\/cloudflareinsights\.com/, csp);
+  assert.ok(!/unsafe-inline/.test(csp), "the policy must not need 'unsafe-inline'");
+});
+
 /* ------------------------------------------------------- trust and files */
 
 test("the trust pages carry real content and navigation", async () => {

@@ -3,9 +3,10 @@
 # The same policy the Netlify config carried, in the `_headers` convention the
 # static-assets layer reads — that config is gone, this file is the only copy.
 # `script-src` stays
-# 'self' with no 'unsafe-inline' — the site ships one same-origin script and
-# registers the service worker from inside it, and Cloudflare injects no badge
-# script of its own, so nothing needs an escape hatch.
+# narrow with no 'unsafe-inline' — every script is same-origin except the
+# Cloudflare Web Analytics beacon (static.cloudflareinsights.com), which reads
+# its token from a data attribute and posts counts to cloudflareinsights.com.
+# Those two hosts are the only third parties named, in script-src and connect-src.
 #
 # frame-ancestors names the Dashboard Portal: it shows this dashboard in a
 # preview frame, and 'none' made the preview refuse to load. The portal is
@@ -15,7 +16,7 @@
 # and this is origin-scoped to the portal rather than `*`, so no other site can
 # frame us.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self' https://dashboards-home-portal.pages.dev
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'self' https://dashboards-home-portal.pages.dev
   X-Content-Type-Options: nosniff
   # The site is HTTPS-only; this keeps a first request on https for a year and
   # covers subdomains. Nothing here is served over plain http.
