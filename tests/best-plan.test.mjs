@@ -265,6 +265,65 @@ test("the page carries the button and still explains itself with no script", asy
   assert.match(html, /<script src="best-plan\.js"><\/script>/);
 });
 
+test("two finals in one slot are a clash, exactly like two classes", () => {
+  // UCD labels each sitting with its own module's week number, so the week
+  // lists do not meet even though the slot does. Day, time and trimester are
+  // what make it a clash - a student cannot sit two finals at once.
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [slot("Fri", "11:00", "12:50", "EXAM", [6])], { core: true }),
+        mod("COMP40002", 5, [slot("Fri", "11:00", "12:50", "EXAM", [7])]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, false, "a plan with two finals in one slot is not complete");
+  assert.equal(report.plan.clashes, 1, "the colliding finals count as one clash");
+  assert.match(report.blockingRule || "", /clash/i);
+});
+
+test("two finals at different times, or in different trimesters, stay clean", () => {
+  const cases = [
+    ["different times", slot("Fri", "11:00", "12:50", "EXAM", [6]), slot("Fri", "14:00", "15:50", "EXAM", [7])],
+    ["different trimesters", slot("Fri", "11:00", "12:50", "EXAM", [6]), slot("Fri", "11:00", "12:50", "EXAM", [30])],
+    ["different days", slot("Fri", "11:00", "12:50", "EXAM", [6]), slot("Thu", "11:00", "12:50", "EXAM", [7])],
+  ];
+  for (const [label, a, b] of cases) {
+    const report = findBestPlan(
+      base({
+        targetCredits: 10,
+        needed: ["COMP40001", "COMP40002"],
+        modules: [
+          mod("COMP40001", 5, [a], { core: true }),
+          mod("COMP40002", 5, [b]),
+        ],
+      })
+    );
+    assert.equal(report.complete, true, `${label}: the plan is complete`);
+    assert.equal(report.plan.clashes, 0, `${label}: no clash`);
+  }
+});
+
+test("a final still never clashes with a class, so other verdicts do not move", () => {
+  // COMP47790 in the live data carries a TUT and an EXAM at Fri 11:00; the
+  // tutorial is not cancelled by the final, so that is not a clash.
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [slot("Fri", "11:00", "12:00", "TUT", [7])], { core: true }),
+        mod("COMP40002", 5, [slot("Fri", "11:00", "12:50", "EXAM", [7])]),
+      ],
+    })
+  );
+
+  assert.equal(report.plan.clashes, 0, "a sitting against a class is not a clash");
+});
+
 test("when every plan clashes, the closest is shown and marked incomplete", () => {
   const report = findBestPlan(
     base({

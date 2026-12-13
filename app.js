@@ -489,19 +489,19 @@ function classTerms(cls) {
 // It is declared here, above classesClash, because the clash rule needs it.
 const EXAM_CLASS_TYPES = new Set(["EXAM", "EXM"]);
 
+function isExamSitting(cls) {
+  return EXAM_CLASS_TYPES.has(String((cls && cls.type) || "").toUpperCase());
+}
+
 function classesClash(a, b) {
   if (!a || !b || a.day !== b.day) return false;
-  // A sitting is not a teaching session. Two rows can share a slot and never
-  // conflict in practice - COMP47790 carries both a TUT and an EXAM at
-  // Fri 11:00 - so an exam row must never be reported as clashing with a class
-  // or with another sitting. Without this the module looked incompatible with
-  // itself and the harness reported it as an internal clash.
-  if (
-    EXAM_CLASS_TYPES.has(String(a.type || "").toUpperCase()) ||
-    EXAM_CLASS_TYPES.has(String(b.type || "").toUpperCase())
-  ) {
-    return false;
-  }
+  // A sitting is not a teaching session, so an exam row never clashes with a
+  // class - COMP47790 carries both a TUT and an EXAM at Fri 11:00, and the
+  // tutorial is not cancelled by the final. Two SITTINGS are different: a
+  // student cannot sit two finals at once, so they clash like two classes do.
+  const sittingA = isExamSitting(a);
+  const sittingB = isExamSitting(b);
+  if (sittingA !== sittingB) return false;
   // Classes in disjoint trimesters can never run at the same time (Autumn
   // weeks 1-12 vs Spring weeks 20-33 share no week), so they never clash -
   // this also covers the case where one side has no week data to compare.
@@ -513,6 +513,11 @@ function classesClash(a, b) {
   const s2 = timeToMinutes(b.startTime);
   const e2 = timeToMinutes(b.endTime);
   if (Math.max(s1, s2) >= Math.min(e1, e2)) return false; // times don't overlap
+  // Two finals: the day, the time and the trimester are the whole rule. Their
+  // week labels belong to each module's own timetable (COMP40370 "week 6, week
+  // 11" against COMP47970 "week 33", both Wed 13:00), so comparing them would
+  // never match. This is the same rule the timetable harness uses.
+  if (sittingA && sittingB) return true;
   const wa = a.weeks && a.weeks.length ? a.weeks : null;
   const wb = b.weeks && b.weeks.length ? b.weeks : null;
   if (wa && wb) return wa.some((w) => wb.includes(w));
@@ -2969,6 +2974,29 @@ function bestPlanCard(plan, label, report) {
   </div>`;
 }
 
+// A plan can hold two modules whose finals are at the same time. Say so in the
+// panel's own words and name the pair, next to the clash count it already
+// shows, so a final clash reads like any other clash and nothing new has to be
+// learned. Accepts the normalised best-plan modules and the app's own ones.
+function finalClashNote(modules) {
+  const classesOf = (m) => (m && m.data && m.data.classes) || (m && m.classes) || [];
+  const lines = [];
+  for (let i = 0; i < modules.length; i++) {
+    for (let j = i + 1; j < modules.length; j++) {
+      const a = modules[i];
+      const b = modules[j];
+      for (const ca of classesOf(a)) {
+        if (!isExamSitting(ca)) continue;
+        for (const cb of classesOf(b)) {
+          if (!isExamSitting(cb) || !classesClash(ca, cb)) continue;
+          lines.push(`Timetable clash: ${a.code} and ${b.code} both sit a final at ${ca.day} ${ca.startTime}.`);
+        }
+      }
+    }
+  }
+  return [...new Set(lines)].join(" ");
+}
+
 function renderBestPlan(report, ctx) {
   const el = els.bestPlanResults;
   if (!el) return;
@@ -2990,10 +3018,14 @@ function renderBestPlan(report, ctx) {
   const block = report.complete
     ? `<p class="bp-ok">This plan is complete: it meets every CSNL rule and fits every module you ticked.</p>`
     : `<p class="bp-block"><strong>No full plan exists.</strong> ${esc(report.blockingRule || "The rules cannot all be met with these modules.")}</p>`;
+  // Which modules put the finals at the same time, for whichever plan is shown.
+  const clashNote =
+    finalClashNote(p.modules) || (tie ? finalClashNote(report.alternate.modules) : "");
 
   el.innerHTML = `
     <p class="bp-headline">${esc(headline)}</p>
     <p class="bp-wins">It wins on: ${esc(bestPlanWins(report).join(" · "))}.</p>
+    ${clashNote ? `<p class="bp-wins">${esc(clashNote)}</p>` : ""}
     ${tie ? '<p class="bp-tie">Two plans are equally good - the same clashes and the same class hours. Pick one:</p>' : ""}
     ${bestPlanCard(p, tie ? "Plan A" : "", report)}
     ${tie ? bestPlanCard(report.alternate, "Plan B", report) : ""}
