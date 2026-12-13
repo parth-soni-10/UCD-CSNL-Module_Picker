@@ -27,6 +27,15 @@
  * The date is an ISO 8601 calendar date (YYYY-MM-DD) and is never in the
  * future; a commit dated ahead of today's UTC date is clamped to today.
  *
+ * A clone with no usable history - shallow, or a single commit - cannot date a
+ * page: `git log` would answer with the deploy's own date for every file, and
+ * every page would look changed on every deploy. Pages builds on exactly such a
+ * clone. There the build keeps the dates already committed in sitemap.xml and
+ * never writes new ones. If it cannot keep them (no sitemap.xml, or the file is
+ * missing a page, has an extra page, a changed priority or a lastmod that is not
+ * a date), it stops with a clear message: a wrong date is worse than no build.
+ * A full clone is unaffected and recomputes as before.
+ *
  * An empty source list, a page whose HTML cannot be read, a local script the
  * page loads but the repo does not have, or a loaded file git has no commit for
  * is a hard error: the build stops instead of writing a sitemap that has no date.
@@ -293,6 +302,90 @@ export function collectDates({ root = ROOT, pages = PAGES, today = todayIso() } 
   });
 }
 
+/**
+ * What git history this clone holds. A shallow clone, or a clone with a single
+ * commit, has none to date a page from: every file would answer with HEAD's
+ * date. `reason` names the case for the message the build prints.
+ */
+export function gitHistory(root = ROOT) {
+  const git = (args) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  try {
+    if (git(["rev-parse", "--is-shallow-repository"]) === "true") {
+      return { usable: false, commits: 0, reason: "shallow clone" };
+    }
+    const commits = Number(git(["rev-list", "--count", "HEAD"]));
+    if (!Number.isFinite(commits) || commits < 2) {
+      return { usable: false, commits: Number.isFinite(commits) ? commits : 0, reason: "one commit" };
+    }
+    return { usable: true, commits, reason: "" };
+  } catch {
+    return { usable: false, commits: 0, reason: "no git" };
+  }
+}
+
+/** The pages a sitemap lists, with their dates: what it claims to publish. */
+function pageList(xml) {
+  return [
+    ...xml.matchAll(/<loc>([^<]*)<\/loc>\s*<lastmod>([^<]*)<\/lastmod>\s*<priority>([^<]*)<\/priority>/g),
+  ].map((match) => ({ loc: match[1], lastmod: match[2], priority: match[3] }));
+}
+
+/**
+ * What the build should do with sitemap.xml: recompute every date from git, or -
+ * when this clone has no history - keep the file exactly as committed.
+ * Throws instead of returning a file it cannot stand behind.
+ */
+export function sitemapPlan({ root = ROOT, pages = PAGES, today = todayIso() } = {}) {
+  const history = gitHistory(root);
+  const file = join(root, "sitemap.xml");
+  let committed = null;
+  try {
+    committed = readFileSync(file, "utf8");
+  } catch {
+    committed = null;
+  }
+
+  if (history.usable) {
+    const dates = collectDates({ root, pages, today });
+    return { history, file, committed, dates, keep: false, text: renderSitemap(dates) };
+  }
+
+  if (committed === null) {
+    throw new Error(
+      `sitemap: this clone has no git history (${history.reason}), so no page can be dated, and sitemap.xml is missing - there is nothing to keep. Fetch the history with "git fetch --unshallow" or commit sitemap.xml.`
+    );
+  }
+
+  // The kept file must describe the pages this build publishes. A page added,
+  // removed or re-prioritised cannot be dated here, so it stops the build rather
+  // than ship a file that is wrong in a new way.
+  const listed = pageList(committed);
+  const wanted = pages.map((page) => ({ loc: page.loc, priority: page.priority }));
+  const has = (entry) => listed.some((item) => item.loc === entry.loc && item.priority === entry.priority);
+  const missing = wanted.filter((entry) => !has(entry));
+  const extra = listed.filter(
+    (entry) => !wanted.some((page) => page.loc === entry.loc && page.priority === entry.priority)
+  );
+  const undated = listed.filter((entry) => !/^\d{4}-\d{2}-\d{2}$/.test(entry.lastmod));
+  if (missing.length || extra.length || undated.length) {
+    const what = missing.length
+      ? `no date for ${missing.map((entry) => entry.loc).join(", ")}`
+      : extra.length
+        ? `an entry for ${extra.map((entry) => entry.loc).join(", ")}, which is no longer a page`
+        : `an entry without a valid date (${undated.map((entry) => entry.loc).join(", ")})`;
+    throw new Error(
+      `sitemap: this clone has no git history (${history.reason}), so the dates cannot be worked out, and the committed sitemap.xml cannot stand in: it has ${what}. Fetch the history with "git fetch --unshallow", then run this again.`
+    );
+  }
+
+  return { history, file, committed, dates: [], keep: true, text: committed };
+}
+
 /** The sitemap exactly as it should be committed and served. */
 export function renderSitemap(pages) {
   const urls = pages
@@ -324,16 +417,34 @@ ${urls}
 
 const normalise = (text) => text.replace(/\r\n/g, "\n");
 
-function main(argv) {
+export function main(argv, { root = ROOT, pages = PAGES } = {}) {
   const mode = argv.includes("--check") ? "check" : argv.includes("--print") ? "print" : "write";
-  const pages = collectDates();
-  const next = renderSitemap(pages);
-  const file = join(ROOT, "sitemap.xml");
-  const current = readFileSync(file, "utf8");
+  const plan = sitemapPlan({ root, pages });
+  const current = normalise(plan.committed ?? "");
+
+  if (plan.keep) {
+    const kept = pageList(current);
+    if (mode === "print") {
+      for (const entry of kept) {
+        console.log(`kept ${entry.loc}  ${entry.lastmod}  (no git history: ${plan.history.reason})`);
+      }
+    }
+    if (mode === "check") {
+      console.log(
+        `sitemap.xml kept as committed: this clone has no git history (${plan.history.reason}), so the dates cannot be checked against git`
+      );
+    }
+    if (mode === "write") {
+      console.log(
+        `sitemap: this clone has no git history (${plan.history.reason}); kept the ${kept.length} date(s) already in sitemap.xml instead of writing the deploy date`
+      );
+    }
+    return 0;
+  }
 
   if (mode === "print" || mode === "check") {
-    for (const page of pages) {
-      const before = normalise(current).match(
+    for (const page of plan.dates) {
+      const before = current.match(
         new RegExp(`<loc>${page.loc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</loc>\\s*<lastmod>([^<]*)</lastmod>`)
       )?.[1];
       const mark = before === page.date ? "ok  " : "DIFF";
@@ -345,7 +456,7 @@ function main(argv) {
   }
 
   if (mode === "check") {
-    if (normalise(current) !== next) {
+    if (current !== normalise(plan.text)) {
       console.error("sitemap.xml does not match the git dates. Run: node tools/build-sitemap.mjs");
       return 1;
     }
@@ -354,8 +465,8 @@ function main(argv) {
   }
 
   if (mode === "write") {
-    writeFileSync(file, next, "utf8");
-    console.log(`sitemap: wrote ${pages.length} page date(s) from git history to sitemap.xml`);
+    writeFileSync(plan.file, plan.text, "utf8");
+    console.log(`sitemap: wrote ${plan.dates.length} page date(s) from git history to sitemap.xml`);
   }
   return 0;
 }
