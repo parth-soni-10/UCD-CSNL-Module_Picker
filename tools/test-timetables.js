@@ -107,6 +107,29 @@ function classesClash(a, b) {
   return true;
 }
 
+// A final sitting is not a teaching session. UCD labels a sitting with the
+// week number the module's own timetable uses, so two modules can sit a final
+// in the same slot with labels that never meet: COMP40370's is "week 6, week
+// 11" and COMP47970's is "week 33", both at Wed 13:00. Comparing those labels
+// the way classesClash compares teaching weeks can never match, so a pair whose
+// finals collide passed every check here. Sittings are compared as sittings
+// instead: same day, overlapping times, same trimester.
+function isExamSitting(cls) {
+  return EXAM_CLASS_TYPES.has(String((cls && cls.type) || "").toUpperCase());
+}
+
+function examSittingClash(a, b) {
+  if (!isExamSitting(a) || !isExamSitting(b)) return false;
+  if (a.day !== b.day) return false;
+  const ta = classTerms(a);
+  const tb = classTerms(b);
+  if (ta.length && tb.length && !ta.some((t) => tb.includes(t))) return false;
+  return (
+    Math.max(timeToMinutes(a.startTime), timeToMinutes(b.startTime)) <
+    Math.min(timeToMinutes(a.endTime), timeToMinutes(b.endTime))
+  );
+}
+
 // Two rows of the same course that share day/time/type but differ only by
 // offering group are mutually-exclusive alternative groups (one session, e.g.
 // two parallel practical groups in different rooms), not a conflict — the app
@@ -145,8 +168,11 @@ function isExamModule(code, data) {
 }
 
 // Can these two modules be taken together? There must be a class in each
-// whose schedules don't overlap.
+// whose schedules don't overlap, and no two final sittings at the same time -
+// a pair whose finals collide can never be sat together, however free the
+// teaching weeks look.
 function modulesCompatible(a, b) {
+  if (a.data.classes.some((ca) => b.data.classes.some((cb) => examSittingClash(ca, cb)))) return false;
   for (const ca of a.data.classes) {
     for (const cb of b.data.classes) {
       if (!classesClash(ca, cb)) return true;
@@ -162,7 +188,7 @@ function clashFreeAssignment(mods) {
   function tryAssign(i) {
     if (i === groups.length) return true;
     for (const cls of groups[i]) {
-      if (!chosen.some((c) => classesClash(c, cls))) {
+      if (!chosen.some((c) => classesClash(c, cls) || examSittingClash(c, cls))) {
         chosen.push(cls);
         if (tryAssign(i + 1)) return true;
         chosen.pop();
@@ -317,6 +343,54 @@ async function main() {
     }
   }
   if (!internal) console.log("  OK — no module has a genuine internal conflict (excluding alternative groups).");
+
+  // ---- 3b. exam-sitting clashes between two modules
+  // A final is sat once, so two modules whose finals share a slot can never be
+  // taken together - but their week labels are per module and never meet, so
+  // [2] and [3] cannot see it. This is the check that closes that gap.
+  console.log("\n[3b] Exam-sitting clashes (two modules whose finals are at the same time):");
+  let sittingClashes = 0;
+  let sittingFails = 0;
+  for (let i = 0; i < withClasses.length; i++) {
+    for (let j = i + 1; j < withClasses.length; j++) {
+      const A = byCode.get(withClasses[i].code);
+      const B = byCode.get(withClasses[j].code);
+      for (const ca of A.data.classes) {
+        for (const cb of B.data.classes) {
+          if (!examSittingClash(ca, cb)) continue;
+          sittingClashes++;
+          console.log(
+            `  - ${A.code} ${ca.type} ${ca.day} ${ca.startTime} (S${classTerms(ca).join("+")}) × ${B.code} ${cb.type} ${cb.day} ${cb.startTime} (S${classTerms(cb).join("+")})`
+          );
+        }
+      }
+    }
+  }
+  if (!sittingClashes)
+    console.log("  OK — no two modules sit a final in the same slot (same trimester, same day and time).");
+  // The rule must fire on a real collision even when UCD labels the two
+  // sittings with different week numbers - that is the gap this closes, and no
+  // pair on today's data exercises it.
+  {
+    const a = { type: "EXAM", day: "Fri", startTime: "11:00", endTime: "12:50", weeks: [6], term: "1" };
+    const b = { type: "EXAM", day: "Fri", startTime: "11:00", endTime: "12:50", weeks: [7], term: "1" };
+    const spring = { type: "EXAM", day: "Fri", startTime: "11:00", endTime: "12:50", weeks: [30], term: "2" };
+    const teaching = { type: "TUT", day: "Fri", startTime: "11:00", endTime: "12:50", weeks: [7], term: "1" };
+    const flag = (m, c, x) => modulesCompatible({ code: "AAA", data: { classes: [m] } }, { code: "BBB", data: { classes: [x] } }) === c;
+    const ok =
+      !classesClash(a, b) &&
+      examSittingClash(a, b) &&
+      !examSittingClash(a, spring) &&
+      flag(a, false, b) &&
+      flag(a, true, spring) &&
+      !examSittingClash(a, teaching);
+    if (!ok) sittingFails++;
+    console.log(
+      ok
+        ? "  OK — self-check: two sittings at the same slot clash even with different week labels, a Spring sitting does not, and the pair is refused."
+        : "  FAIL — self-check: the exam-sitting rule did not behave as intended"
+    );
+  }
 
   // ---- 4. plan builder
   console.log("\n[4] Clash-free plan builder:");
@@ -827,10 +901,11 @@ async function main() {
   console.log(`No timetable yet: ${noTt.map((m) => m.code).join(", ") || "none"}`);
   console.log(`Impossible pairs: ${impossible.length}`);
   console.log(`Internal clashes: ${internal}`);
+  console.log(`Exam-sitting clashes: ${sittingClashes}`);
   console.log(`Cross-semester false clashes: ${crossSem}`);
   console.log(`Data-quality problems: ${problems.length}`);
   if (bad.length) console.log(`Fetch errors: ${bad.join(", ")}`);
-  console.log(problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails ? "RESULT: FAILURES FOUND" : "RESULT: ALL CHECKS PASSED");
+  console.log(problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails ? "RESULT: FAILURES FOUND" : "RESULT: ALL CHECKS PASSED");
 }
 
 main().catch((e) => {
