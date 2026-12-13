@@ -31,14 +31,12 @@ const TYPE_LABELS = {
   EXM: "Final Exam",
 };
 
-// The academic year the site targets (matches catalogue.js): it advances on
-// 1 August, when UCD publishes the next year's module set. Only timetables
-// for THIS year are ever served - a module whose newest published schedule
-// is older is reported as "not timetabled" rather than showing stale times.
-function currentCatalogueYear() {
-  const now = new Date();
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-}
+// The academic year the site targets, from the one place that defines it
+// (_ucd.js, shared with catalogue.js). Only timetables for THIS year are ever
+// served - a module whose newest published schedule is older is reported as
+// "not timetabled" rather than showing stale times.
+const { currentCatalogueYear } = require("./_ucd.js");
+
 function targetYearString() {
   const y = currentCatalogueYear();
   return `${y}/${String((y + 1) % 100).padStart(2, "0")}`;

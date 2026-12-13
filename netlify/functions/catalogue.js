@@ -40,50 +40,15 @@ function setStore(backend) {
   storeBackend = backend;
 }
 
+const { fetchText, currentCatalogueYear } = require("./_ucd.js");
+
 const STORE_NAME = "csnl-catalogue";
 const KEY = "modules";
 const VERSION = 8; // bumped when the stored catalogue shape changes (8: + assessments)
 const NL_STREAMS_URL = "https://www.ucd.ie/cs/study/postgraduate/nlstreams/";
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
-const FETCH_TIMEOUT_MS = 20000;
 
 // in-memory cache for the local dev server (long-lived process)
 let memCache = null;
-
-function currentCatalogueYear() {
-  // The academic year starts in September; UCD publishes the new module set
-  // around 1 August, so on/after 1 Aug the catalogue year advances.
-  const now = new Date();
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-}
-
-async function fetchText(url, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs || FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": UA },
-      redirect: "follow",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = await res.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-      // UCD sometimes answers with a gzip body that fetch() has not decoded
-      // (no matching Content-Encoding), so it is gunzipped by hand.
-      // DecompressionStream is the portable form of this: it exists in Node
-      // 18+ (the local dev server) and in the Workers runtime, where
-      // node:zlib may not.
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return await new Response(stream).text();
-    }
-    return new TextDecoder("utf-8").decode(bytes);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Primary source: the official CSNL streams page
@@ -222,7 +187,7 @@ async function fetchUcdCatalogue() {
   if (!tokenMatch) throw new Error("module catalogue token not found");
   const jsonText = await fetchText(
     `https://hub.ucd.ie/usis/W_HU_REPORTING.P_JSON_QUERY?p_format=ARRAY&p_query=CB470-1&p_parameters=${tokenMatch[1]}`,
-    30000
+    { timeoutMs: 30000 }
   );
   const json = JSON.parse(jsonText);
   const rows = Array.isArray(json) ? json : json.data;

@@ -66,10 +66,9 @@ const STORE_NAME = "csnl-assessments";
 const KEY = "map";
 const VERSION = 3; // bump invalidates the stored blob when the exam rule changes
 const TTL_MS = 24 * 60 * 60 * 1000; // a visitor triggers at most one refresh pass a day
-const FETCH_TIMEOUT_MS = 20000;
 const CONCURRENCY = 6; // parallel module-page fetches
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+
+const { fetchText } = require("./_ucd.js");
 
 // in-memory cache for the local dev server (long-lived process)
 let memCache = null;
@@ -139,37 +138,12 @@ function hasFinalExam(components) {
 // fetching
 // ---------------------------------------------------------------------------
 
-async function fetchText(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
-      redirect: "follow",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = await res.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-      // UCD sometimes answers with a gzip body that fetch() has not decoded
-      // (no matching Content-Encoding), so it is gunzipped by hand.
-      // DecompressionStream is the portable form of this: it exists in Node
-      // 18+ (the local dev server) and in the Workers runtime, where
-      // node:zlib may not.
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return await new Response(stream).text();
-    }
-    return new TextDecoder("utf-8").decode(bytes);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function fetchOne(code, budget) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const html = await fetchText(`https://www.ucd.ie/modules/${code}`);
+      const html = await fetchText(`https://www.ucd.ie/modules/${code}`, {
+        accept: "text/html,application/xhtml+xml",
+      });
       const components = parseAssessment(html);
       if (!components) return { status: "unknown" };
       return { status: "ok", hasFinalExam: hasFinalExam(components), components };
