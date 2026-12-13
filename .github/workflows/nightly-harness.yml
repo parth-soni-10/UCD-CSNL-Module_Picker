@@ -24,9 +24,8 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies
-        run: npm install
-
+      # No install step: the repository has no dependencies (package.json lists
+      # none), and the harness and the dev server run on Node's built-ins only.
       - name: Run the timetable harness
         run: |
           set -e
