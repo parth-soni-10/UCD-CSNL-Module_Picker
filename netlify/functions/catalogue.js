@@ -435,13 +435,12 @@ exports.handler = async (event) => {
       const themes = cat.themes || [];
       const courses = themes.flatMap((t) => t.courses || []);
       const withAssess = courses.filter((c) => Array.isArray(c.assessments) && c.assessments.length);
-      const examCount = withAssess.filter((c) =>
-        c.assessments.some(
-          (a) =>
-            /^\s*exam/i.test(a.description || "") &&
-            (/end\s+of\s+(the\s+)?(trimester|semester)/i.test(a.timing || "") || /\bfinal\s+exam/i.test(a.description || ""))
-        )
-      ).length;
+      // The final-exam rule is written once, in assessments.js, so this count
+      // cannot drift from the verdict the site actually uses. Required here,
+      // inside the handler: assessments.js requires this module at load time,
+      // so a top-level require would close a cycle.
+      const { hasFinalExam } = require("./assessments.js");
+      const examCount = withAssess.filter((c) => hasFinalExam(c.assessments)).length;
       return {
         statusCode: 200,
         headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=60" },
