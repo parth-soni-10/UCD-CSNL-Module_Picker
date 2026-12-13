@@ -8,22 +8,28 @@
  *
  * Each <lastmod> is the newest committer date among the files that page really
  * loads. That list is read from the page's own HTML, not typed here: every
- * `<link rel="stylesheet" href>` and `<script src>`, plus one level of static
- * `import` inside each of those scripts, plus the page's own HTML file. The home
- * page adds sw.js, because the service worker decides what a visitor gets.
+ * `<link rel="stylesheet" href>` and `<script src>`, then everything those
+ * scripts import - static `import`, `export ... from` and a literal `import()` -
+ * followed to a depth limit and without revisiting a file, so a chain or a loop
+ * cannot run away. A service worker's shell list is followed too, because those
+ * files are loaded at run time and no page tag names them. A path the code
+ * builds at run time cannot be read from a tag or an import, so each page names
+ * its own in `built`, next to the page.
  * Dates come from `git log -1 --format=%cs -- <file>`, so no date is typed by
  * hand and a change to app.js or styles.css moves every page that loads it.
  *
  * A page with no commit of its own (a new page, or a shallow clone that has no
  * history for it) takes the newest date among the page files: the last commit
  * that changed any page or its assets. Pages that fall back share that one date.
+ * A file a page loads that git has never seen is a hard error instead: it would
+ * silently add no date.
  *
  * The date is an ISO 8601 calendar date (YYYY-MM-DD) and is never in the
  * future; a commit dated ahead of today's UTC date is clamped to today.
  *
- * An empty source list, a page whose HTML cannot be read, or a local script the
- * page loads but the repo does not have is a hard error: the build stops instead
- * of writing a sitemap that has no date.
+ * An empty source list, a page whose HTML cannot be read, a local script the
+ * page loads but the repo does not have, or a loaded file git has no commit for
+ * is a hard error: the build stops instead of writing a sitemap that has no date.
  *
  * `tools/deploy-pages.mjs` runs this before it stages an upload, so the file
  * that ships always matches the history it was built from.
@@ -38,17 +44,28 @@ export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const SITE = "https://ucdcsnlmodulepicker.pages.dev";
 
 /**
- * The published pages, in sitemap order: URL, its own HTML file, extra files the
- * HTML does not name, priority. Everything else is read from the HTML.
- * Data feeds (modules.json) stay out on purpose: a catalogue or timetable
- * refresh is not an edit to the page.
+ * The published pages, in sitemap order: URL, its own HTML file, the files it
+ * loads through a path the code builds at run time, priority. Everything else is
+ * read from the HTML and from what the scripts import.
+ *
+ * `built` is the explicit list for exactly the case a parser cannot see. Today
+ * app.js registers `/sw.js?v=<version>` at run time, and sw.js decides what
+ * every visitor gets and what is cached, so it belongs to the home page.
+ *
+ * Deliberately absent: modules.json and the `/.netlify/functions/*` endpoints.
+ * app.js fetches both at run time, but they are data and server code, not the
+ * page's own assets - a catalogue or timetable refresh is not an edit to the
+ * page, and dating every page on a server edit would be a lie the other way.
  */
 export const PAGES = [
-  { loc: `${SITE}/`, source: "index.html", extra: ["sw.js"], priority: "1.0" },
+  { loc: `${SITE}/`, source: "index.html", built: ["sw.js"], priority: "1.0" },
   { loc: `${SITE}/about`, source: "about.html", priority: "0.6" },
   { loc: `${SITE}/contact`, source: "contact.html", priority: "0.6" },
   { loc: `${SITE}/privacy`, source: "privacy.html", priority: "0.5" },
 ];
+
+/** How deep an import chain is followed before it stops. */
+export const MAX_IMPORT_DEPTH = 8;
 
 /** The value of one attribute in a tag, or "". Handles single and double quotes. */
 function attr(tag, name) {
@@ -93,13 +110,52 @@ export function assetsInHtml(html, pageFile = "index.html") {
   return files;
 }
 
-/** Static `import` targets of one script: `import "./a.js"` and `import x from "./a.js"`. */
-export function scriptImports(root, file) {
-  const text = readFileSync(join(root, file), "utf8");
+/**
+ * The local files one script loads, in source order:
+ *   - a static `import "./a.js"`, `import x from "./a.js"` or
+ *     `export ... from "./a.js"`;
+ *   - `import("./a.js")` with a literal path.
+ * A computed path - `import(name)`, a template with a variable - cannot be
+ * known here, so it is not guessed at; a page that builds a path names it in
+ * `built` instead.
+ */
+export function scriptImportsIn(text, fromFile) {
   const files = [];
   const seen = new Set();
-  for (const [, spec] of text.matchAll(/\bimport\s+(?:[^"'`;()]*?\bfrom\s+)?["']([^"']+)["']/g)) {
-    const target = localFile(file, spec);
+  const add = (spec) => {
+    const target = localFile(fromFile, spec);
+    if (target && !seen.has(target)) {
+      seen.add(target);
+      files.push(target);
+    }
+  };
+  // `import ... from "x"`, `import "x"`, `export ... from "x"`. Requiring
+  // whitespace after the keyword keeps `import(` and `import.meta` out.
+  for (const [, spec] of text.matchAll(/\b(?:import|export)\s+(?:[^"'`;]*?\bfrom\s+)?["']([^"']+)["']/g)) {
+    add(spec);
+  }
+  for (const [, spec] of text.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/g)) add(spec);
+  return files;
+}
+
+/** Static and literal dynamic import targets of one script in the repo. */
+export function scriptImports(root, file) {
+  return scriptImportsIn(readFileSync(join(root, file), "utf8"), file);
+}
+
+/**
+ * The assets a service worker caches at install time, from its `SHELL = [...]`
+ * list. Those files are loaded at run time, so no page tag names them; the list
+ * itself is the load. Only same-origin .css/.js files are returned (the shell
+ * also names the manifest and the icons, which are not page code).
+ */
+export function serviceWorkerShellIn(text, fromFile) {
+  const block = text.match(/\bSHELL\s*=\s*\[([\s\S]*?)\]/);
+  if (!block) return [];
+  const files = [];
+  const seen = new Set();
+  for (const [, ref] of block[1].matchAll(/["'`]([^"'`]+)["'`]/g)) {
+    const target = localFile(fromFile, ref);
     if (target && !seen.has(target)) {
       seen.add(target);
       files.push(target);
@@ -110,7 +166,8 @@ export function scriptImports(root, file) {
 
 /**
  * The full source list for one page: its HTML, the assets the HTML loads, the
- * scripts those assets import, then anything in `page.extra`.
+ * files those assets import (to a depth limit, never twice), the service
+ * worker's shell list, then the page's own `built` list.
  * Throws rather than return an empty list or skip a file the repo does not have.
  */
 export function pageSources(page, { root = ROOT } = {}) {
@@ -123,25 +180,53 @@ export function pageSources(page, { root = ROOT } = {}) {
 
   const files = [page.source];
   const seen = new Set(files);
+  const queued = new Set();
+  const queue = [];
   const add = (file) => {
-    if (file && !seen.has(file)) {
-      seen.add(file);
-      files.push(file);
-    }
+    if (!file || seen.has(file)) return false;
+    seen.add(file);
+    files.push(file);
+    return true;
+  };
+  // A script is read once, at the shallowest depth that reached it: the `seen`
+  // set is the loop stop, and the depth limit is the second guard.
+  const queueScript = (file, depth) => {
+    if (!file || !file.endsWith(".js") || queued.has(file)) return;
+    queued.add(file);
+    queue.push({ file, depth });
   };
 
   for (const asset of assetsInHtml(html, page.source)) {
     add(asset);
-    if (!asset.endsWith(".js")) continue;
-    let imported;
-    try {
-      imported = scriptImports(root, asset);
-    } catch {
-      throw new Error(`sitemap: ${page.source} loads ${asset}, but ${asset} is not in the repo`);
-    }
-    imported.forEach(add);
+    queueScript(asset, 0);
   }
-  for (const extra of page.extra ?? []) add(extra);
+  // The explicit list: paths the code builds at run time, which no tag and no
+  // import names. Kept next to the page so nothing is guessed.
+  for (const built of page.built ?? []) {
+    add(built);
+    queueScript(built, 0);
+  }
+
+  while (queue.length) {
+    const { file, depth } = queue.shift();
+    let text;
+    try {
+      text = readFileSync(join(root, file), "utf8");
+    } catch {
+      throw new Error(`sitemap: ${page.source} loads ${file}, but ${file} is not in the repo`);
+    }
+    if (depth < MAX_IMPORT_DEPTH) {
+      for (const target of scriptImportsIn(text, file)) {
+        if (add(target)) queueScript(target, depth + 1);
+      }
+    }
+    // A service worker loads its shell itself, so its list is a load too.
+    if (posix.basename(file) === "sw.js") {
+      for (const target of serviceWorkerShellIn(text, file)) {
+        if (add(target)) queueScript(target, depth + 1);
+      }
+    }
+  }
 
   if (!files.length) throw new Error(`sitemap: no source files for ${page.loc}, so it has no date`);
   return files;
@@ -179,6 +264,14 @@ export function collectDates({ root = ROOT, pages = PAGES, today = todayIso() } 
     let newest = null;
     for (const file of sources) {
       const date = lastCommitDate(root, file);
+      // A file the page loads that git has never seen would add no date and keep
+      // an old one silently. The page's own HTML may be new (it takes the shared
+      // fallback below); anything it loads must be tracked.
+      if (!date && file !== page.source) {
+        throw new Error(
+          `sitemap: ${page.loc} loads ${file}, but git has no commit for it - commit it or stop loading it`
+        );
+      }
       if (date && (!newest || date > newest.date)) newest = { date, file };
     }
     return { ...page, sources, date: newest?.date ?? "", from: newest?.file ?? "", shared: false };
@@ -215,12 +308,14 @@ export function renderSitemap(pages) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated by tools/build-sitemap.mjs. Do not type these dates by hand: each
      <lastmod> is the newest commit date among the files that page loads. The
-     list is read from the page's HTML (stylesheets, scripts and one level of
-     import, plus sw.js on the home page), so a change to app.js or styles.css
-     moves every page that loads it. Pages without a commit of their own take the
-     newest page date and share it. The .md aliases are
-     deliberately absent - they are alternates of these URLs, advertised by Link
-     headers and <link rel="alternate">, not separate destinations. -->
+     list is read from the page's HTML (stylesheets and scripts), then everything
+     those scripts import (static import, export ... from, a literal import()) and
+     a service worker's shell list, plus each page's own 'built' list for a path
+     the code builds at run time. So a change to app.js or styles.css moves every
+     page that loads it. Pages without a commit of their own take the newest page
+     date and share it. The .md aliases are deliberately absent - they are
+     alternates of these URLs, advertised by Link headers and
+     <link rel="alternate">, not separate destinations. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls}
 </urlset>
