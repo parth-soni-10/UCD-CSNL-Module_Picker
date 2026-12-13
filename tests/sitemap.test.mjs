@@ -43,10 +43,12 @@ function gitDate(file, cwd = ROOT) {
 }
 
 /**
- * A second, independent reading of a page's sources: stylesheet links, script
- * srcs and one level of static import. Deliberately not the build's parser.
+ * A second, independent reading of a page's HTML: its stylesheet links and
+ * script srcs. Deliberately not the build's parser, and deliberately shallow:
+ * it checks that the tags are all seen, while the build's own tests below cover
+ * what the scripts then import.
  */
-function listFromHtml(dir, pageFile, extra = []) {
+function listFromHtml(dir, pageFile) {
   const html = readFileSync(join(dir, pageFile), "utf8");
   const files = [pageFile];
   const add = (ref) => {
@@ -62,13 +64,6 @@ function listFromHtml(dir, pageFile, extra = []) {
     add(refOf(attrs));
   }
   for (const [, attrs] of html.matchAll(/<script\b([^>]*)>/gi)) add(refOf(attrs));
-
-  for (const file of [...files]) {
-    if (!file.endsWith(".js")) continue;
-    const text = readFileSync(join(dir, file), "utf8");
-    for (const [, spec] of text.matchAll(/^\s*import\s+(?:[^"';]*\bfrom\s+)?["'](\.[^"']+)["']/gm)) add(spec);
-  }
-  for (const file of extra) if (!files.includes(file)) files.push(file);
   return files;
 }
 
@@ -88,13 +83,15 @@ test("every page's lastmod equals the newest git date among its sources", () => 
   }
 });
 
-test("the list the build uses is exactly the list the page's HTML points at", () => {
+test("every file the page's HTML points at is counted", () => {
   for (const page of PAGES) {
-    assert.deepEqual(
-      [...sourcesOf(page)].sort(),
-      listFromHtml(ROOT, page.source, page.extra).sort(),
-      `${page.loc}: the build's source list and the page's own HTML disagree`
-    );
+    const sources = sourcesOf(page);
+    for (const file of listFromHtml(ROOT, page.source)) {
+      assert.ok(
+        sources.includes(file),
+        `${page.loc} loads ${file} from its HTML, but the build's list does not count it`
+      );
+    }
   }
 });
 
@@ -158,7 +155,7 @@ test("a script that imports another file counts both files", () => {
     commit(dir, "home.html", "2026-04-01T12:00:00Z");
 
     const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
-    assert.deepEqual(pageSources(page, { root: dir }), ["home.html", "app.js", "planner.js"]);
+    assert.deepEqual(pageSources(page, { root: dir }), ["home.html", "app.js", "planner.js", "lib/score.js"]);
 
     // The imported file, one level down, still counts when it changes last.
     writeFileSync(join(dir, "planner.js"), 'import { fit } from "./lib/score.js";\nexport const x = 2;\n');
@@ -166,6 +163,149 @@ test("a script that imports another file counts both files", () => {
     const [dated] = collectDates({ root: dir, pages: [page], today: "2026-12-11" });
     assert.equal(dated.date, "2026-05-11");
     assert.equal(dated.from, "planner.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a nested import counts every file in the chain, and a loop stops", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-nested-"));
+  try {
+    git(dir, "init", "-q");
+    mkdirSync(join(dir, "lib"));
+    writeFileSync(join(dir, "app.js"), 'import { one } from "./lib/one.js";\n');
+    writeFileSync(join(dir, "lib/one.js"), 'import { two } from "./two.js";\nexport const one = 1;\n');
+    writeFileSync(join(dir, "lib/two.js"), 'export { three } from "./three.js";\n');
+    // A loop back to a file already read, which must not run forever.
+    writeFileSync(join(dir, "lib/three.js"), 'import "./two.js";\nexport const three = 3;\n');
+    commit(dir, "app.js", "2026-01-05T12:00:00Z");
+    commit(dir, "lib/one.js", "2026-01-06T12:00:00Z");
+    commit(dir, "lib/two.js", "2026-01-07T12:00:00Z");
+    commit(dir, "lib/three.js", "2026-01-08T12:00:00Z");
+    writeFileSync(join(dir, "home.html"), '<script type="module" src="app.js"></script>');
+    commit(dir, "home.html", "2026-01-09T12:00:00Z");
+
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    const sources = pageSources(page, { root: dir });
+    assert.deepEqual(sources, [
+      "home.html",
+      "app.js",
+      "lib/one.js",
+      "lib/two.js",
+      "lib/three.js",
+    ]);
+
+    // Three levels down still moves the page date: the deepest file is newest.
+    writeFileSync(join(dir, "lib/three.js"), 'import "./two.js";\nexport const three = 4;\n');
+    commit(dir, "lib/three.js", "2026-02-10T12:00:00Z");
+    const [dated] = collectDates({ root: dir, pages: [page], today: "2026-12-11" });
+    assert.equal(dated.date, "2026-02-10");
+    assert.equal(dated.from, "lib/three.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a literal import() is followed, a computed one is not guessed at", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-dynamic-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "app.js"), [
+      'const lazy = () => import("./lazy.js");',
+      'import(\'./panel.js\');',
+      'const named = (name) => import(name);',
+      'const built = (n) => import(`./parts/${n}.js`);',
+      "",
+    ].join("\n"));
+    writeFileSync(join(dir, "lazy.js"), "export const lazy = 1;\n");
+    writeFileSync(join(dir, "panel.js"), "export const panel = 1;\n");
+    commit(dir, "app.js", "2026-01-05T12:00:00Z");
+    commit(dir, "lazy.js", "2026-01-06T12:00:00Z");
+    commit(dir, "panel.js", "2026-01-07T12:00:00Z");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    commit(dir, "home.html", "2026-01-08T12:00:00Z");
+
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    assert.deepEqual(pageSources(page, { root: dir }), ["home.html", "app.js", "lazy.js", "panel.js"]);
+
+    // A file that only a literal import() names still moves the page date.
+    writeFileSync(join(dir, "lazy.js"), "export const lazy = 2;\n");
+    commit(dir, "lazy.js", "2026-03-02T12:00:00Z");
+    const [dated] = collectDates({ root: dir, pages: [page], today: "2026-12-11" });
+    assert.equal(dated.date, "2026-03-02");
+    assert.equal(dated.from, "lazy.js");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a built path from the page's own list, and the service worker shell, are counted", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-built-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "app.js"), "// app\n");
+    writeFileSync(join(dir, "sw.js"), [
+      "const VERSION = '3';",
+      "const SHELL = [",
+      "  `/app.js?v=${VERSION}`,",
+      '  "/offline.css",',
+      '  "/modules.json",',
+      '  "/icon.svg",',
+      "];",
+      "",
+    ].join("\n"));
+    writeFileSync(join(dir, "offline.css"), "body {}");
+    writeFileSync(join(dir, "modules.json"), "[]");
+    writeFileSync(join(dir, "icon.svg"), "<svg></svg>");
+    commit(dir, "app.js", "2026-01-05T12:00:00Z");
+    commit(dir, "sw.js", "2026-01-06T12:00:00Z");
+    commit(dir, "offline.css", "2026-01-07T12:00:00Z");
+    commit(dir, "modules.json", "2026-01-08T12:00:00Z");
+    commit(dir, "icon.svg", "2026-01-08T12:00:00Z");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    commit(dir, "home.html", "2026-01-09T12:00:00Z");
+
+    // sw.js is named by no tag and no import: the page's own list is the only
+    // way the build can know the code registers `/sw.js?v=<version>`.
+    const page = { loc: "https://example.test/", source: "home.html", built: ["sw.js"], priority: "1.0" };
+    const sources = pageSources(page, { root: dir });
+    assert.deepEqual(sources, ["home.html", "app.js", "sw.js", "offline.css"]);
+    assert.ok(!sources.includes("modules.json"), "data is not a page asset");
+    assert.ok(!sources.includes("icon.svg"), "only css and js are page code");
+
+    // A shell-only stylesheet still moves the page date.
+    const [dated] = collectDates({ root: dir, pages: [page], today: "2026-12-11" });
+    assert.equal(dated.date, "2026-01-09");
+    writeFileSync(join(dir, "offline.css"), "body { color: black }", );
+    commit(dir, "offline.css", "2026-04-03T12:00:00Z");
+    const [after] = collectDates({ root: dir, pages: [page], today: "2026-12-11" });
+    assert.equal(after.date, "2026-04-03");
+    assert.equal(after.from, "offline.css");
+
+    // Without the explicit list the build cannot see sw.js at all.
+    assert.deepEqual(
+      pageSources({ loc: "https://example.test/", source: "home.html" }, { root: dir }),
+      ["home.html", "app.js"]
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a file the page loads but git has never seen fails and is named", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-untracked-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    commit(dir, "home.html", "2026-01-05T12:00:00Z");
+    // Present on disk, never committed: the page would keep an old date.
+    writeFileSync(join(dir, "app.js"), "// new\n");
+
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    assert.throws(
+      () => collectDates({ root: dir, pages: [page], today: "2026-12-11" }),
+      /loads app\.js, but git has no commit/
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

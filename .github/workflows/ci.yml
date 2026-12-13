@@ -7,7 +7,7 @@ name: CI
 # after a deploy:
 #
 #   - every tracked .js and .mjs still parses (node --check);
-#   - the three unit-test suites pass (48 tests);
+#   - the three unit-test suites pass;
 #   - sitemap.xml still matches the git dates the build derives.
 #
 # No install step: package.json lists no dependencies and is the only manifest
