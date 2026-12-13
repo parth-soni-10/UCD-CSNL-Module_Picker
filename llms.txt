@@ -16,8 +16,9 @@ Use this site when the task is one of these:
 - **Choosing CSNL modules for a year.** Every module on UCD's CSNL streams list is shown with
   credits, core/optional status, semester and the lecturer's comments.
 - **Checking whether two modules clash.** Selecting modules draws a weekly grid; overlapping
-  classes are flagged. Same-time classes in different trimesters are not a clash, because they
-  never run together.
+  classes are flagged. Two finals at the same time in the same trimester are a clash too, and a
+  final never clashes with a class. Same-time classes in different trimesters are not a clash,
+  because they never run together.
 - **Finding a combination that hits a credit target.** The planner searches for clash-free sets at
   30, 60 or 90 credits, optionally avoiding 9am starts, Fridays or too many classes in a day.
 - **Avoiding final exams.** Assessment components from each module's UCD page drive an exam-free
@@ -72,7 +73,9 @@ curl -sS 'https://ucdcsnlmodulepicker.pages.dev/.netlify/functions/timetable?cod
    and refreshed twice a month, with a committed list as the last-resort fallback.
 2. Each selected code is resolved against UCD's General Reference Timetable for the current
    academic year only. No published year means the module says so rather than showing old times.
-3. Clashes are computed from day, start, end and shared trimester. Semesters are kept apart.
+3. Clashes are computed from day, start, end and shared trimester. Two classes clash when their
+   times overlap; two finals clash on the same day and time; a final and a class never clash.
+   Semesters are kept apart.
 4. Selections, named timetables, theme and cached timings live in the visitor's `localStorage`.
 
 ## Limits
