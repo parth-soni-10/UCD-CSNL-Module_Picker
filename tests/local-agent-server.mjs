@@ -39,21 +39,40 @@ const TYPES = {
   ".woff2": "font/woff2",
 };
 
-/** The `/*` rule from _headers, which is the only rule this site has. */
-async function headerRule() {
+/** Does one `_headers` pattern match a request path? */
+function patternMatches(pattern, pathname) {
+  if (pattern === "/*") return true;
+  if (pattern.endsWith("/*")) return pathname.startsWith(pattern.slice(0, -1));
+  if (pattern.includes("*")) {
+    const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    return new RegExp(`^${escaped}$`).test(pathname);
+  }
+  return pattern === pathname;
+}
+
+/**
+ * The rules in _headers that apply to one request path, in file order: every
+ * matching rule applies and a later one wins, the way Pages reads the file.
+ */
+async function headerRule(pathname = "/index.html") {
   const text = await readFile(join(DIST, "_headers"), "utf8");
-  const headers = {};
-  let active = false;
+  const rules = [];
+  let current = null;
   for (const line of text.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     if (!line.startsWith(" ") && !line.startsWith("\t")) {
-      active = trimmed === "/*";
+      current = { pattern: trimmed, headers: {} };
+      rules.push(current);
       continue;
     }
-    if (!active) continue;
+    if (!current) continue;
     const index = trimmed.indexOf(":");
-    if (index > 0) headers[trimmed.slice(0, index)] = trimmed.slice(index + 1).trim();
+    if (index > 0) current.headers[trimmed.slice(0, index)] = trimmed.slice(index + 1).trim();
+  }
+  const headers = {};
+  for (const rule of rules) {
+    if (patternMatches(rule.pattern, pathname)) Object.assign(headers, rule.headers);
   }
   return headers;
 }
@@ -102,7 +121,6 @@ const ASSETS = {
 const env = { ASSETS, STORE_KV: { async get() { return null; }, async put() {} } };
 const ctx = { waitUntil() {} };
 
-const sharedHeaders = await headerRule();
 
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, `http://127.0.0.1:${PORT}`);
@@ -118,7 +136,7 @@ const server = createServer(async (request, response) => {
       ctx
     );
     const body = request.method === "HEAD" ? null : Buffer.from(await result.arrayBuffer());
-    const out = { ...sharedHeaders };
+    const out = { ...(await headerRule(url.pathname)) };
     for (const [name, value] of result.headers) out[name] = value;
     if (body) out["Content-Length"] = String(body.length);
     response.writeHead(result.status, out);

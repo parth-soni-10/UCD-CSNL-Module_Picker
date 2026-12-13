@@ -3052,11 +3052,16 @@ function runBestPlan() {
   const ticked = [...new Set(currentSelection().map((s) => s.code))];
   const passedCredits = bestPlanPassedCredits();
   const target = Math.max(0, BEST_PLAN_TAUGHT - passedCredits);
+  // A module already passed is not still needed. Ticking one anyway used to
+  // plan it a second time, so its credits counted once in "passed" and again
+  // in the target; it is left out here and counted once.
+  const passedSet = new Set(passedModules);
+  const needed = ticked.filter((code) => !passedSet.has(code));
   const report = window.CSNLBestPlan.findBestPlan({
     programme: "CSNL",
     semester,
     targetCredits: target,
-    needed: ticked,
+    needed,
     passed: passedModules,
     passedModules: passedModules.map((code) => ({
       code,
@@ -3065,7 +3070,7 @@ function runBestPlan() {
     })),
     modules: bestPlanModules(),
   });
-  renderBestPlan(report, { semester, ticked: ticked.length, passedCredits });
+  renderBestPlan(report, { semester, ticked: needed.length, passedCredits });
 }
 
 function applyBestPlan(codes) {
@@ -3671,6 +3676,37 @@ function purgeNonCsnl() {
     if (sel.length !== selection[name].length) selection[name] = sel;
   }
   for (const code of [...live.keys()]) if (!csnl.has(code)) live.delete(code);
+  // The same rule for the modules recorded as passed. A code from an older
+  // catalogue year - or a duplicate - would sit in the picker as a chip that
+  // counts nothing, and keep "credits passed" wrong after a deploy. Dropping
+  // it here is the storage side of the cache rule: after a deploy the page
+  // holds only what the current catalogue still offers.
+  const seenPassed = new Set();
+  const keptPassed = passedModules.filter((code) => {
+    if (typeof code !== "string" || !csnl.has(code) || seenPassed.has(code)) return false;
+    seenPassed.add(code);
+    return true;
+  });
+  if (keptPassed.length !== passedModules.length) {
+    passedModules = keptPassed;
+    savePassedModules();
+    passedOptionsKey = ""; // put the dropped codes back in the picker's list
+  }
+  // Comparison slots keep codes too, and a saved slot can outlive a module.
+  let compareChanged = false;
+  for (const slot of COMPARE_SLOTS) {
+    const saved = compareData[slot];
+    if (!saved) continue;
+    const codes = saved.codes.filter((code) => csnl.has(code));
+    if (codes.length === saved.codes.length) continue;
+    compareData[slot] = {
+      label: saved.label,
+      codes,
+      credits: codes.reduce((sum, code) => sum + ((moduleInfo(code) || {}).credits || 0), 0),
+    };
+    compareChanged = true;
+  }
+  if (compareChanged) saveCompare();
   saveState();
 }
 
