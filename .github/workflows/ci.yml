@@ -1,0 +1,74 @@
+name: CI
+
+# The gate a change has to pass before it reaches main.
+#
+# It runs the checks the repository already keeps by hand, on every pull request
+# and on every push to main, so a regression is caught before a merge and not
+# after a deploy:
+#
+#   - every tracked .js and .mjs still parses (node --check);
+#   - the three unit-test suites pass (48 tests);
+#   - sitemap.xml still matches the git dates the build derives.
+#
+# No install step: package.json lists no dependencies and is the only manifest
+# in the repository, so there is nothing for `npm ci` to restore and no lockfile
+# to keep in step. The whole run is seconds, well inside the job's 5-minute
+# limit.
+#
+# The live timetable harness (tools/test-timetables.js) is deliberately NOT
+# here. It needs the live UCD site: it fetches the CSNL catalogue, every
+# module's timetable from hub.ucd.ie and all 68 module pages, and it takes
+# minutes. A UCD outage would then block an unrelated pull request, so it stays
+# where it already runs - .github/workflows/nightly-harness.yml, daily - and
+# can be started by hand.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only: nothing here writes to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4.2.2
+        with:
+          # The sitemap dates come from `git log -- <file>`, so the whole
+          # history has to be here; a depth-1 clone has none for most files.
+          fetch-depth: 0
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Report the Node version
+        run: node --version
+
+      - name: Every tracked .js and .mjs parses
+        run: |
+          set -e
+          fail=0
+          while IFS= read -r file; do
+            node --check "$file" || fail=1
+          done < <(git ls-files '*.js' '*.mjs')
+          exit "$fail"
+
+      - name: Unit tests
+        run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs
+
+      - name: Sitemap matches the git dates
+        run: node tools/build-sitemap.mjs --check
