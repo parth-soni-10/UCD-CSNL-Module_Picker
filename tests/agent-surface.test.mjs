@@ -411,6 +411,82 @@ test("robots.txt and the machine-readable files agree on the sitemap", async () 
   assert.ok(llms.includes(`${SITE}/sitemap.xml`));
 });
 
+/** The rules in _headers that apply to one path, later rules winning. */
+function headersFor(text, pathname) {
+  const rules = [];
+  let current = null;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    if (!line.startsWith(" ") && !line.startsWith("\t")) {
+      current = { pattern: trimmed, headers: {} };
+      rules.push(current);
+      continue;
+    }
+    if (!current) continue;
+    const index = trimmed.indexOf(":");
+    if (index > 0) current.headers[trimmed.slice(0, index)] = trimmed.slice(index + 1).trim();
+  }
+  const hits = (pattern) => {
+    if (pattern === "/*") return true;
+    if (pattern.endsWith("/*")) return pathname.startsWith(pattern.slice(0, -1));
+    if (pattern.includes("*")) {
+      const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+      return new RegExp(`^${escaped}$`).test(pathname);
+    }
+    return pattern === pathname;
+  };
+  const headers = {};
+  for (const rule of rules) if (hits(rule.pattern)) Object.assign(headers, rule.headers);
+  return headers;
+}
+
+test("a page document is never cached long, and the shell's assets are", async () => {
+  const rules = await read("_headers");
+  for (const page of ["/", "/index.html", "/about", "/contact", "/privacy", "/404.html"]) {
+    const cache = headersFor(rules, page)["Cache-Control"] || "";
+    assert.match(cache, /^no-cache\b/, `${page} must revalidate, got ${cache || "no Cache-Control"}`);
+  }
+  // A new worker must not wait for a cached copy of the old one.
+  assert.match(headersFor(rules, "/sw.js")["Cache-Control"] || "", /^no-cache\b/);
+  assert.match(headersFor(rules, "/modules.json")["Cache-Control"] || "", /^no-cache\b/);
+  // Assets keep a long cache, because sw.js fetches them past it.
+  for (const asset of ["/styles.css", "/app.js", "/best-plan.js"]) {
+    assert.match(
+      headersFor(rules, asset)["Cache-Control"] || "",
+      /max-age=\d{5,}/,
+      `${asset} should keep a long cache`
+    );
+  }
+  assert.match(headersFor(rules, "/fonts/Geist-Regular.woff2")["Cache-Control"] || "", /immutable/);
+  assert.match(headersFor(rules, "/icon-512.png")["Cache-Control"] || "", /immutable/);
+});
+
+test("the page names the shell version, and the worker refills the shell on it", async () => {
+  const html = await read("index.html");
+  const stamp = /<script src="app\.js\?v=([^"&]+)"/.exec(html)?.[1];
+  assert.ok(stamp, "index.html must load app.js with a ?v= stamp");
+
+  const sw = await read("sw.js");
+  // The worker reads the same stamp out of the fresh page...
+  assert.match(sw, /app\\\.js\\\?v=/, "sw.js must read the page's app.js?v= stamp");
+  // ...and refills a shell cache named after it.
+  assert.match(sw, /csnl-picker-v\$\{stamp\}/);
+  assert.match(sw, /`\/app\.js\?v=\$\{stamp\}`/, "the shell list must follow the page's stamp");
+  // Both sides bypass the browser's long cache, which is what makes the long
+  // cache in _headers safe.
+  assert.match(sw, /cache: "reload"/);
+  assert.match(sw, /cache: "no-cache"/);
+  // A navigation is the request that decides the deploy, so it never answers
+  // from the cache first.
+  assert.match(sw, /req\.mode === "navigate"/);
+  assert.ok(
+    sw.indexOf("async function navigate") < sw.indexOf('cache.match(key)'),
+    "the navigation path must ask the network before the cache"
+  );
+  assert.match(sw, /await cache.match\("\/index.html"\)/, "the offline shell fallback must stay");
+});
+
 test("the trust pages are not excluded from the upload", async () => {
   const ignore = await read(".assetsignore");
   const rules = ignore

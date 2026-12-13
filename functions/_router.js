@@ -127,6 +127,11 @@ async function fetchDocument(env, request, document) {
 function withDocHeaders(response, document) {
   const headers = new Headers(response.headers);
   mergeVary(headers);
+  // The page is the deploy's version carrier (index.html names `app.js?v=N`),
+  // so a page document is never cached for long. _headers says the same; this
+  // makes it true for the clean URLs this router answers, where the asset
+  // layer sees `/about` rather than `/about.html`.
+  if (response.status >= 200 && response.status < 300) headers.set("Cache-Control", "no-cache");
   if (response.status >= 200 && response.status < 300) {
     headers.set(
       "Link",
