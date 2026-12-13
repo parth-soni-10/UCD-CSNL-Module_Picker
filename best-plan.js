@@ -81,13 +81,26 @@
     return [];
   }
 
-  // Same rule the weekly timetable uses: a sitting is not a teaching session,
-  // and classes in different trimesters never overlap.
+  function isExamSitting(cls) {
+    return EXAM_TYPES[String((cls && cls.type) || "").toUpperCase()] === true;
+  }
+
+  // Same rule the weekly timetable uses:
+  //   - a sitting never clashes with a teaching class (a final is held outside
+  //     the teaching weeks, and UCD labels the row with a week of its own);
+  //   - two SITTINGS clash when the day, the time and the trimester match. A
+  //     student cannot sit two finals at once, so this is an ordinary clash and
+  //     it stops a plan being complete. Week labels are ignored: each sitting
+  //     carries its own module's week number (COMP40370 "week 6, week 11"
+  //     against COMP47970 "week 33", both Wed 13:00), so comparing them would
+  //     never match;
+  //   - two teaching classes clash on day, overlapping times and a shared week,
+  //     and classes in different trimesters never overlap.
   function classesClash(a, b) {
     if (!a || !b || a.day !== b.day) return false;
-    if (EXAM_TYPES[String(a.type || "").toUpperCase()] || EXAM_TYPES[String(b.type || "").toUpperCase()]) {
-      return false;
-    }
+    var sittingA = isExamSitting(a);
+    var sittingB = isExamSitting(b);
+    if (sittingA !== sittingB) return false;
     var ta = classTerms(a);
     var tb = classTerms(b);
     if (ta.length && tb.length && !ta.some(function (t) { return tb.indexOf(t) !== -1; })) return false;
@@ -97,6 +110,7 @@
     var e2 = minutes(b.endTime);
     if (!isFinite(s1) || !isFinite(e1) || !isFinite(s2) || !isFinite(e2)) return false;
     if (Math.max(s1, s2) >= Math.min(e1, e2)) return false;
+    if (sittingA && sittingB) return true;
     var wa = a.weeks && a.weeks.length ? a.weeks : null;
     var wb = b.weeks && b.weeks.length ? b.weeks : null;
     if (wa && wb) {
