@@ -20,8 +20,11 @@ import {
   PAGES,
   ROOT,
   collectDates,
+  gitHistory,
+  main,
   pageSources,
   renderSitemap,
+  sitemapPlan,
   sourcesOf,
   todayIso,
 } from "../tools/build-sitemap.mjs";
@@ -399,8 +402,150 @@ test("a commit dated in the future is clamped to today", () => {
   }
 });
 
+test("a full clone still recomputes the dates from git", () => {
+  const src = mkdtempSync(join(tmpdir(), "sitemap-full-src-"));
+  const dir = join(src, "clone");
+  try {
+    git(src, "init", "-q");
+    writeFileSync(join(src, "home.html"), '<script src="app.js"></script>');
+    writeFileSync(join(src, "app.js"), "// app\n");
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    writeFileSync(join(src, "sitemap.xml"), renderSitemap([{ ...page, date: "2026-01-01" }]));
+    commitAll(src, "2026-01-05T12:00:00Z");
+    writeFileSync(join(src, "app.js"), "// app 2\n");
+    commitAll(src, "2026-06-01T12:00:00Z");
+    execFileSync("git", ["clone", "-q", `file://${src}`, dir], { stdio: ["ignore", "pipe", "ignore"] });
+
+    assert.equal(gitHistory(dir).usable, true);
+    const plan = sitemapPlan({ root: dir, pages: [page], today: "2026-12-13" });
+    assert.equal(plan.keep, false);
+    assert.match(plan.text, /<lastmod>2026-06-01<\/lastmod>/);
+
+    // A stale committed date is caught by --check and fixed by a write.
+    assert.equal(main(["--check"], { root: dir, pages: [page] }), 1);
+    assert.equal(main(["--write"], { root: dir, pages: [page] }), 0);
+    assert.match(readFileSync(join(dir, "sitemap.xml"), "utf8"), /<lastmod>2026-06-01<\/lastmod>/);
+    assert.equal(main(["--check"], { root: dir, pages: [page] }), 0);
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+  }
+});
+
+test("a clone with one commit keeps the dates already in sitemap.xml", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-onecommit-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    writeFileSync(join(dir, "app.js"), "// app\n");
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    const committed = renderSitemap([{ ...page, date: "2026-01-05" }]);
+    writeFileSync(join(dir, "sitemap.xml"), committed);
+    // One commit: every file would answer with this commit's date, 2026-12-13.
+    commitAll(dir, "2026-12-13T12:00:00Z");
+
+    const plan = sitemapPlan({ root: dir, pages: [page], today: "2026-12-13" });
+    assert.equal(plan.history.usable, false);
+    assert.equal(plan.history.reason, "one commit");
+    assert.equal(plan.keep, true);
+    assert.equal(plan.text, committed, "the kept file is the committed one, byte for byte");
+
+    // Write mode must not touch the file, and check mode must not fail it.
+    assert.equal(main(["--write"], { root: dir, pages: [page] }), 0);
+    assert.equal(readFileSync(join(dir, "sitemap.xml"), "utf8"), committed);
+    assert.equal(main(["--check"], { root: dir, pages: [page] }), 0);
+    assert.equal(readFileSync(join(dir, "sitemap.xml"), "utf8"), committed);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a shallow clone keeps the dates already in sitemap.xml", () => {
+  const src = mkdtempSync(join(tmpdir(), "sitemap-shallow-src-"));
+  const dir = join(src, "clone");
+  try {
+    git(src, "init", "-q");
+    writeFileSync(join(src, "home.html"), '<script src="app.js"></script>');
+    writeFileSync(join(src, "app.js"), "// app\n");
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    const committed = renderSitemap([{ ...page, date: "2026-01-05" }]);
+    writeFileSync(join(src, "sitemap.xml"), committed);
+    commitAll(src, "2026-01-05T12:00:00Z");
+    writeFileSync(join(src, "app.js"), "// app 2\n");
+    commitAll(src, "2026-06-01T12:00:00Z");
+    execFileSync("git", ["clone", "-q", "--depth", "1", `file://${src}`, dir], {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+
+    const plan = sitemapPlan({ root: dir, pages: [page], today: "2026-12-13" });
+    assert.equal(plan.history.usable, false);
+    assert.equal(plan.history.reason, "shallow clone");
+    assert.equal(plan.keep, true);
+    assert.match(plan.text, /<lastmod>2026-01-05<\/lastmod>/, "keep 2026-01-05, not the clone's own date");
+    assert.equal(main(["--write"], { root: dir, pages: [page] }), 0);
+    assert.equal(readFileSync(join(dir, "sitemap.xml"), "utf8"), committed);
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+  }
+});
+
+test("a clone with no history and no sitemap.xml fails instead of inventing dates", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-nokeep-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    writeFileSync(join(dir, "app.js"), "// app\n");
+    commitAll(dir, "2026-12-13T12:00:00Z");
+
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    assert.throws(
+      () => sitemapPlan({ root: dir, pages: [page], today: "2026-12-13" }),
+      /no git history \(one commit\).*sitemap\.xml is missing/
+    );
+    assert.throws(() => main(["--write"], { root: dir, pages: [page] }), /sitemap\.xml is missing/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a clone with no history and an incomplete sitemap.xml fails and names the page", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sitemap-shortkeep-"));
+  try {
+    git(dir, "init", "-q");
+    writeFileSync(join(dir, "home.html"), '<script src="app.js"></script>');
+    writeFileSync(join(dir, "app.js"), "// app\n");
+    const old = { loc: "https://example.test/old", date: "2026-01-05", priority: "0.6" };
+    writeFileSync(join(dir, "sitemap.xml"), renderSitemap([old]));
+    commitAll(dir, "2026-12-13T12:00:00Z");
+
+    const page = { loc: "https://example.test/", source: "home.html", priority: "1.0" };
+    assert.throws(
+      () => sitemapPlan({ root: dir, pages: [page], today: "2026-12-13" }),
+      /cannot stand in: it has no date for https:\/\/example\.test\//
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function git(dir, ...args) {
   execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+}
+
+function commitAll(dir, date) {
+  git(dir, "add", "-A");
+  execFileSync(
+    "git",
+    [
+      "-c", "user.name=Sitemap Test",
+      "-c", "user.email=sitemap@example.test",
+      "commit", "-q", "-m", "commit all",
+    ],
+    {
+      cwd: dir,
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      stdio: ["ignore", "pipe", "ignore"],
+    }
+  );
 }
 
 function commit(dir, file, date) {
