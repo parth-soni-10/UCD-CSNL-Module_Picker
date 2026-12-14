@@ -249,8 +249,9 @@ async function main() {
 
   console.log("Fetching catalogue…");
   const cat = await getJson(`${BASE}/.netlify/functions/catalogue`);
+  const themes = CSNLCore.parseCatalogue(cat);
   const all = [];
-  for (const t of CSNLCore.parseCatalogue(cat)) {
+  for (const t of themes) {
     for (const c of t.courses) {
       const code = c.key;
       if (!all.some((x) => x.code === code)) {
