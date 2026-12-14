@@ -67,6 +67,17 @@ jobs:
           done < <(git ls-files '*.js' '*.mjs')
           exit "$fail"
 
+      # The nightly workflow names the harness by path. A cleanup commit once
+      # removed tools/ and left the daily run failing with MODULE_NOT_FOUND for
+      # 23 days, because nothing checked that the script still existed. This
+      # catches the same break on the pull request instead.
+      - name: The nightly harness can run
+        run: |
+          set -e
+          test -f server.js
+          test -f tools/test-timetables.js
+          test -f tools/audit-exam-verdicts.js
+
       - name: Unit tests
         run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs
 

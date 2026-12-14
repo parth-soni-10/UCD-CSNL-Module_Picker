@@ -905,7 +905,14 @@ async function main() {
   console.log(`Cross-semester false clashes: ${crossSem}`);
   console.log(`Data-quality problems: ${problems.length}`);
   if (bad.length) console.log(`Fetch errors: ${bad.join(", ")}`);
-  console.log(problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails ? "RESULT: FAILURES FOUND" : "RESULT: ALL CHECKS PASSED");
+  const failed = Boolean(
+    problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails
+  );
+  console.log(failed ? "RESULT: FAILURES FOUND" : "RESULT: ALL CHECKS PASSED");
+  // The nightly workflow runs this script as its job step, so the exit status is
+  // the only thing that decides red or green. Printing FAILURES FOUND and still
+  // exiting 0 made a failing harness look like a passing one.
+  if (failed) process.exitCode = 1;
 }
 
 main().catch((e) => {
