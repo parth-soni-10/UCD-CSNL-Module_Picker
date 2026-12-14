@@ -38,6 +38,7 @@ const shellUrls = (stamp) => [
   "/",
   "/index.html",
   `/app.js?v=${stamp}`,
+  "/csnl-core.js",
   "/best-plan.js",
   "/styles.css",
   "/time-undo.css",

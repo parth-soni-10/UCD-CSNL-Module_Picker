@@ -189,21 +189,14 @@ function offeringKey(cls) {
   return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
 }
 
-function parseName(name) {
-  // the module code is the LAST parenthetical group, e.g.
-  // "Advanced Machine Learning (COMP47590)" -> COMP47590
-  const m = [...name.matchAll(/\(([^)]+)\)/g)].pop();
-  const code = m ? m[1].trim() : name;
-  const title = name.replace(/\s*\([^)]*\)\s*$/g, "").trim();
-  return { title, code };
-}
-
 function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(LS_SELECTION) || "{}");
-    if (s && typeof s === "object") selection = s;
+    // A plan saved by an older version is migrated, not rejected: a missing
+    // offering key or a plain code entry is filled in.
+    selection = CSNLCore.migrateSelection(s);
   } catch (e) {
-    /* ignore */
+    /* ignore - a broken saved plan starts empty */
   }
   try {
     const a = localStorage.getItem(LS_ACTIVE);
@@ -274,14 +267,14 @@ function restoreSelection(snapshot, label) {
 // be stale).
 
 // The academic year the site plans for (matches the proxy and catalogue):
-// it advances on 1 August, when UCD publishes the next year's module set.
+// it advances on 1 August, when UCD publishes the next year's module set. The
+// rule and its label live in csnl-core.js, so the page, the tests and the
+// harness cannot disagree about which year they mean.
 function currentCatalogueYear() {
-  const now = new Date();
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  return CSNLCore.academicYear(new Date());
 }
 function targetYearString() {
-  const y = (catalogueMeta && catalogueMeta.year) || currentCatalogueYear();
-  return `${y}/${String((y + 1) % 100).padStart(2, "0")}`;
+  return CSNLCore.yearLabel((catalogueMeta && catalogueMeta.year) || currentCatalogueYear());
 }
 
 // A cached timetable is usable for the first paint only if it belongs to the
@@ -914,17 +907,13 @@ function importSelectionFile(file) {
   reader.onload = () => {
     try {
       const data = JSON.parse(String(reader.result));
-      if (!data || data.app !== "csnl-module-picker" || typeof data.selection !== "object") {
+      if (!data || typeof data !== "object" || (data.app && data.app !== "csnl-module-picker")) {
         throw new Error("not a picker export");
       }
-      const incoming = {};
+      // An older export may hold plain codes or no offering key; the one
+      // migration fills those in, and only CSNL codes are kept.
       const csnl = new Set(curatedCodes());
-      for (const [name, arr] of Object.entries(data.selection)) {
-        if (!Array.isArray(arr)) continue;
-        // keep only CSNL codes; keep only well-formed entries
-        const sel = arr.filter((s) => s && typeof s.code === "string" && csnl.has(s.code) && s.offeringKey);
-        incoming[String(name)] = sel;
-      }
+      const incoming = CSNLCore.migrateSelection(data, (code) => csnl.has(code));
       if (!Object.keys(incoming).length) throw new Error("no timetables in the file");
       const snapshotAll = JSON.parse(JSON.stringify(selection));
       const had = new Set(Object.keys(selection));
@@ -1099,11 +1088,10 @@ function renderPrintInfo() {
     <div class="pi-sub">${today}${sem ? ` · Semester ${sem} view` : ""}</div>
   `;
   const codes = [...new Set(currentSelection().map((s) => s.code))];
-  let credits = 0;
+  const credits = selectedCredits();
   const rows = [];
   for (const code of codes) {
     const info = moduleInfo(code);
-    if (info && info.credits) credits += info.credits;
     rows.push(`<div class="pi-mod"><span class="pi-code">${esc(code)}</span><span class="pi-name">${esc(info.title)}</span><span class="pi-cred">${info.credits ? info.credits + " cr" : ""}</span></div>`);
   }
   els.printModules.innerHTML =
@@ -1470,6 +1458,16 @@ function toggleOffering(code, key, checked) {
 // summary + credits
 // ---------------------------------------------------------------------------
 
+// The one credit total for the active timetable: a module counts once, however
+// many of its offerings are ticked. The summary, the print header and the year
+// warning all ask here, so they cannot show different numbers.
+function selectedCredits() {
+  return CSNLCore.selectionCredits(currentSelection(), (code) => {
+    const info = moduleInfo(code);
+    return info && info.credits ? info.credits : 0;
+  });
+}
+
 function renderSummary() {
   const sel = currentSelection();
   const list = els.summaryList;
@@ -1481,15 +1479,13 @@ function renderSummary() {
     byCode.get(s.code).push(s.offeringKey);
   }
 
-  let credits = 0;
+  const credits = selectedCredits();
   for (const [code, keys] of byCode) {
-    const info = moduleInfo(code);
     const data = live.get(code);
-    if (info && info.credits) credits += info.credits;
     const detail = keys
       .map((k) => {
         const cls = data && data.classes ? data.classes.find((x) => offeringKey(x) === k) : null;
-        return cls ? `${cls.typeLabel} ${cls.day} ${cls.startTime}` : k.split("|")[0];
+        return cls ? `${cls.typeLabel} ${cls.day} ${cls.startTime}` : k ? k.split("|")[0] : "";
       })
       .join(", ");
     const item = document.createElement("div");
@@ -1987,24 +1983,31 @@ function decodeSelection(raw) {
   const out = [];
   for (const part of String(raw).split(",")) {
     const idx = part.indexOf(":");
-    if (idx <= 0) continue;
-    const code = part.slice(0, idx).toUpperCase();
-    const key = part.slice(idx + 1).replace(/\./g, "|");
-    if (/^[A-Z]{2,5}\d{3,6}$/.test(code) && key) out.push({ code, offeringKey: key });
+    // An older link carries the code alone; the migration fills the rest.
+    const code = idx > 0 ? part.slice(0, idx) : part;
+    const key = idx > 0 ? part.slice(idx + 1).replace(/\./g, "|") : "";
+    const entry = CSNLCore.migrateSelectionEntry({ code, offeringKey: key });
+    if (entry && /^[A-Z]{2,5}\d{3,6}$/.test(entry.code)) out.push(entry);
   }
   return out;
 }
 
-function syncUrl() {
-  const parts = [];
-  const q = els.search.value.trim();
-  if (q) parts.push("q=" + encodeURIComponent(q));
-  if (activeTimetable !== "Default Timetable") parts.push("t=" + encodeURIComponent(activeTimetable));
-  if (viewTerm !== "all") parts.push("tm=" + viewTerm);
+// One builder for this page's link. The address bar (syncUrl) and the copied
+// share link both ask here, so the text on screen and the text you copy cannot
+// differ.
+function pageUrl() {
   const sel = currentSelection();
-  if (sel.length) parts.push("s=" + encodeSelection(sel));
-  const qs = parts.join("&");
-  history.replaceState(null, "", qs ? `${location.pathname}?${qs}` : location.pathname);
+  const qs = CSNLCore.pageQuery({
+    q: els.search.value.trim(),
+    t: activeTimetable !== "Default Timetable" ? activeTimetable : "",
+    tm: viewTerm !== "all" ? viewTerm : "",
+    s: sel.length ? encodeSelection(sel) : "",
+  });
+  return qs ? `${location.pathname}?${qs}` : location.pathname;
+}
+
+function syncUrl() {
+  history.replaceState(null, "", pageUrl());
 }
 
 // Apply ?q= / ?t= / ?s= from a shared link before the first render.
@@ -2033,8 +2036,9 @@ function readUrlParams() {
 // 15 credits from modules that aren't COMP coded. Shown alongside the clash
 // warning, listing the exact modules that push past each limit.
 
-const POLICY_MAX_LEVEL3 = 20; // credits at Level 3 or below
-const POLICY_MAX_NON_COMP = 15; // credits from non-COMP modules
+// The two caps, from the one list of programme limits in csnl-core.js.
+const POLICY_MAX_LEVEL3 = CSNLCore.LIMITS.maxLevel3; // credits at Level 3 or below
+const POLICY_MAX_NON_COMP = CSNLCore.LIMITS.maxNonComp; // credits from non-COMP modules
 
 // The first digit of a code's number is UCD's module level (COMP30960 -> 3).
 function moduleLevel(code) {
@@ -2130,21 +2134,15 @@ function renderPolicyWarning() {
 // thesis). Warn when the selection sits far from it - under means not
 // enough modules picked, over means too many - so the banner reads like
 // the clash and policy warnings.
-const TOTAL_YEAR_TARGET = 90;
-const TOTAL_WARN_LOW = 60; // below this: clearly under the year's need
-const TOTAL_WARN_HIGH = 120; // above this: clearly over-enrolled
+// The year target and the two warning lines, from csnl-core.js.
+const TOTAL_YEAR_TARGET = CSNLCore.LIMITS.yearTarget;
+const TOTAL_WARN_LOW = CSNLCore.LIMITS.warnLow; // below this: clearly under the year's need
+const TOTAL_WARN_HIGH = CSNLCore.LIMITS.warnHigh; // above this: clearly over-enrolled
 
 function renderTotalWarning() {
   const el = els.totalWarning;
   if (!el) return;
-  const seen = new Set();
-  let total = 0;
-  for (const s of currentSelection()) {
-    if (seen.has(s.code)) continue;
-    seen.add(s.code);
-    const info = moduleInfo(s.code);
-    if (info && info.credits) total += info.credits;
-  }
+  const total = selectedCredits();
   if (total === 0) {
     el.classList.add("hidden");
     el.innerHTML = "";
@@ -2348,13 +2346,24 @@ function planPool(sem, noExam) {
   const pool = [];
   for (const code of curatedCodes()) {
     const data = live.get(code);
-    if (!data || !data.found || !data.classes || !data.classes.length) continue;
-    if (noExam && isExamModule(code, data)) continue;
     const info = moduleInfo(code);
     const credits = info && info.credits ? info.credits : 0;
     if (!credits) continue;
     const sems = planModuleSemesters(info, data);
-    if (sem !== "all" && sems.length && !sems.includes(sem)) continue;
+    // One rule decides whether a module can be taken: full, not running, the
+    // wrong semester or no published timetable. It lives in csnl-core.js and
+    // the plan engine asks the same function.
+    const unavailable = CSNLCore.moduleUnavailableReason(
+      {
+        classes: data && data.found !== false && Array.isArray(data.classes) ? data.classes : [],
+        sems,
+        full: !!(data && data.full),
+        running: !data || data.running !== false,
+      },
+      sem
+    );
+    if (unavailable) continue;
+    if (noExam && isExamModule(code, data)) continue;
     // Hard preference filters: drop modules that CANNOT satisfy them.
     // "no 9am" = the module must not require any attendance before 10:00,
     // so anything with an 8am/9am sitting (lecture, lab, whatever) is out.
@@ -2826,7 +2835,7 @@ els.planResults.addEventListener("click", (e) => {
 // localStorage so they are entered once and read on every later visit.
 
 const LS_PASSED = "csnlPicker:passed:v1";
-const BEST_PLAN_TAUGHT = 60; // taught credits in a CSNL year (plus 30 thesis)
+const BEST_PLAN_TAUGHT = CSNLCore.LIMITS.taught; // taught credits in a CSNL year (plus 30 thesis)
 
 function loadPassedModules() {
   try {
@@ -3294,11 +3303,11 @@ els.refreshBtn.addEventListener("click", () => {
 els.printBtn.addEventListener("click", () => window.print());
 
 // --- shareable link ---------------------------------------------------------
-// The selection is already encoded in the URL (?s=CODE:key,...) by syncUrl -
-// this just copies the current link so it can be pasted anywhere.
+// The link is built by pageUrl, the same builder syncUrl puts in the address
+// bar, so the text copied here is exactly the link the student sees.
 async function copyShareLink() {
   syncUrl();
-  const url = location.href;
+  const url = new URL(pageUrl(), location.href).href;
   let ok = false;
   try {
     await navigator.clipboard.writeText(url);
@@ -3485,11 +3494,7 @@ function saveComparison(slot) {
     return;
   }
   const codes = [...new Set(sel.map((s) => s.code))];
-  let credits = 0;
-  for (const code of codes) {
-    const info = moduleInfo(code);
-    if (info && info.credits) credits += info.credits;
-  }
+  const credits = selectedCredits();
   const had = !!compareData[slot];
   compareData[slot] = { label: activeTimetable, codes, credits };
   saveCompare();
@@ -3816,10 +3821,9 @@ function startAutoRefresh() {
       // committed fallback - CSNL-only but not live-verified this load
       catalogueMeta = { verified: false, pageUpdated: null, year: null };
     }
-    for (const t of data) {
-      const courses = t.courses.map((c) => ({ ...c, ...parseName(c.name) }));
-      catalogue.push({ theme: t.theme, courses });
-    }
+    // Both shapes - the committed array and the service's { themes } - are
+    // read by the one parser in csnl-core.js.
+    for (const t of CSNLCore.parseCatalogue(data)) catalogue.push(t);
     updateCsnlBadge();
   } catch (e) {
     setErrorStatus("Could not load module list");

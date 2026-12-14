@@ -1,0 +1,333 @@
+/**
+ * CSNL core tests: the rules the page, the plan engine and the harness share.
+ *
+ *   node --test tests/csnl-core.test.mjs
+ *
+ * Each case is a fixture from the repository itself: the committed module list
+ * and a real excerpt of an older one, saved plans in the shapes the picker has
+ * written, and the page's own rules list.
+ */
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+
+const require = createRequire(import.meta.url);
+const core = require("../csnl-core.js");
+
+const read = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
+
+// ---------------------------------------------------------------------------
+// Item 324: one parser for the module list
+// ---------------------------------------------------------------------------
+
+test("one parser reads a course name the same way everywhere", () => {
+  assert.deepEqual(core.parseCourseName("Text Analytics (COMP41730)"), {
+    title: "Text Analytics",
+    code: "COMP41730",
+    key: "COMP41730",
+  });
+  // A title with its own bracket: the code is the LAST group.
+  assert.deepEqual(core.parseCourseName("Data (Science) and Ethics (COMP40010)"), {
+    title: "Data (Science) and Ethics",
+    code: "COMP40010",
+    key: "COMP40010",
+  });
+  // A slash in the title, as UCD writes it.
+  assert.equal(core.parseCourseName("Artificial / Human Intelligence (COMP41760)").key, "COMP41760");
+  // A name with no code at all keeps the text as the code, as before.
+  assert.equal(core.parseCourseName("COMP30960").code, "COMP30960");
+  assert.equal(core.parseCourseName("").key, "");
+});
+
+test("one parser reads the committed list from each year", async () => {
+  // This year's list: the full committed modules.json, the shape the fallback
+  // serves (a bare array of themes).
+  const current = JSON.parse(await read("modules.json"));
+  assert.ok(Array.isArray(current), "modules.json is the array shape");
+  const themes = core.parseCatalogue(current);
+  const courses = themes.flatMap((t) => t.courses);
+  assert.ok(courses.length > 60, `expected a real list, got ${courses.length}`);
+  for (const course of courses) {
+    assert.match(course.key, /^[A-Z]{2,5}\d{3,6}$/, `${course.name} has no readable code`);
+    assert.ok(course.title.length > 0, `${course.name} has no title`);
+  }
+
+  // An older year's list, as the picker first shipped it: the same name text,
+  // a different set of modules. Both are accepted by the one parser.
+  const old = [
+    { theme: "Computer Science", courses: [
+      { name: "Human Computer Interaction (COMP30960)", credits: 5, kind: "core", semester: "1" },
+      { name: "Introduction to Cognitive Psychology (COMP40250)", credits: 5, kind: "optional", semester: "1" },
+    ] },
+  ];
+  const oldThemes = core.parseCatalogue(old);
+  assert.deepEqual(oldThemes[0].courses.map((c) => c.key), ["COMP30960", "COMP40250"]);
+  assert.equal(oldThemes[0].courses[0].title, "Human Computer Interaction");
+
+  // The live service answers { themes, year }; the same parser reads it.
+  const live = core.parseCatalogue({ themes: current, year: 2026, generatedAt: "2026-09-01T10:00:00.000Z" });
+  assert.equal(live.length, themes.length);
+  assert.equal(live[0].courses[0].key, themes[0].courses[0].key);
+});
+
+/** The source of one top-level function in a file, by brace matching. */
+function functionSource(text, name) {
+  const start = text.indexOf(`function ${name}(`);
+  assert.ok(start !== -1, `${name} is not in the file`);
+  let depth = 0;
+  for (let i = text.indexOf("{", start); i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) return text.slice(start, i + 1);
+  }
+  throw new Error(`${name} has no closing brace`);
+}
+
+// ---------------------------------------------------------------------------
+// Item 325: one credit total
+// ---------------------------------------------------------------------------
+
+// Saved plans in the shapes the picker has stored: a module ticked through two
+// offerings, a plan carried in from an older share link, and a code the list no
+// longer holds.
+const CREDITS = { COMP40001: 5, COMP40002: 10, COMP40003: 5, COMP40004: 20 };
+const creditsOf = (code) => CREDITS[code] || 0;
+const savedPlans = [
+  { name: "two offerings of one module", sel: [
+    { code: "COMP40001", offeringKey: "Mon|10:00|LEC|1" },
+    { code: "COMP40001", offeringKey: "Tue|10:00|LEC|2" },
+    { code: "COMP40002", offeringKey: "Wed|11:00|LEC|1" },
+  ], total: 15 },
+  { name: "an old plan of plain codes", sel: ["COMP40003", "COMP40004"], total: 25 },
+  { name: "a code the list no longer holds", sel: [
+    { code: "COMP40001", offeringKey: "Mon|10:00|LEC|1" },
+    { code: "ZZZZ9999", offeringKey: "Mon|10:00|LEC|1" },
+  ], total: 5 },
+  { name: "an empty plan", sel: [], total: 0 },
+];
+
+test("one credit total gives the same number for every saved plan", () => {
+  for (const plan of savedPlans) {
+    // An independent sum: the distinct codes' credits, added by hand.
+    const distinct = [...new Set(plan.sel.map((s) => (typeof s === "string" ? s : s.code)))];
+    const expected = distinct.reduce((sum, code) => sum + creditsOf(code), 0);
+    assert.equal(expected, plan.total, plan.name);
+    assert.equal(core.selectionCredits(plan.sel, creditsOf), plan.total, plan.name);
+    // The plan engine reads a plan the same way, so its number matches too.
+    const { findBestPlan } = require("../best-plan.js");
+    if (plan.sel.length) {
+      const codes = distinct.filter((code) => CREDITS[code]);
+      const report = findBestPlan({
+        semester: "1",
+        targetCredits: plan.total,
+        needed: codes,
+        modules: codes.map((code, i) => ({
+          code,
+          credits: CREDITS[code],
+          sems: ["1"],
+          classes: [{ day: ["Mon", "Tue", "Wed"][i % 3], startTime: `1${i}:00`, endTime: `1${i}:50`, type: "LEC", weeks: [1] }],
+        })),
+      });
+      assert.equal(report.plan.credits, plan.total, `${plan.name}: the plan engine agrees`);
+    }
+  }
+});
+
+test("the page shows the one credit total everywhere it shows a total", async () => {
+  const app = await read("app.js");
+  for (const caller of ["renderSummary", "renderPrintInfo", "renderTotalWarning"]) {
+    const body = functionSource(app, caller);
+    assert.match(body, /selectedCredits\(\)/, `${caller} must use the one total`);
+    assert.ok(!/credits\s*\+=/.test(body), `${caller} must not add credits itself`);
+  }
+  const sums = app.match(/credits\s*\+=/g) || [];
+  assert.equal(sums.length, 0, "no other place in app.js adds credits up");
+});
+
+// ---------------------------------------------------------------------------
+// Item 326: one list of the year and stage values
+// ---------------------------------------------------------------------------
+
+test("the academic year advances on 1 August", () => {
+  assert.equal(core.academicYear(new Date(2026, 6, 31)), 2025); // 31 July
+  assert.equal(core.academicYear(new Date(2026, 7, 1)), 2026); // 1 August
+  assert.equal(core.academicYear(new Date(2026, 0, 15)), 2025); // January
+  assert.equal(core.academicYear(new Date(2026, 11, 31)), 2026); // 31 December
+});
+
+test("the year label rolls the century over, and the page, the harness and the engine agree", async () => {
+  assert.equal(core.yearLabel(2026), "2026/27");
+  assert.equal(core.yearLabel(1999), "1999/00");
+  assert.equal(core.yearLabel(2099), "2099/00");
+
+  // The year arithmetic is written once, in csnl-core.js.
+  const app = await read("app.js");
+  const harness = await read("tools/test-timetables.js");
+  assert.equal((app.match(/% 100/g) || []).length, 0, "app.js must take the label from the core");
+  assert.equal((harness.match(/% 100/g) || []).length, 0, "the harness must take the label from the core");
+  assert.ok(!/getMonth\(\) >= 7/.test(app), "app.js must take the year rule from the core");
+});
+
+test("the limits are one list, and the page's rules state the same numbers", async () => {
+  assert.deepEqual(core.LIMITS, {
+    yearTarget: 90,
+    taught: 60,
+    warnLow: 60,
+    warnHigh: 120,
+    maxLevel3: 20,
+    maxNonComp: 15,
+  });
+
+  // The words a student reads in the rules list must agree with the numbers
+  // the code enforces; a change to one without the other fails here.
+  const html = await read("index.html");
+  const rules = /<ul class="best-plan-rules"[\s\S]*?<\/ul>/.exec(html)?.[0] || "";
+  assert.ok(rules, "the rules list must stay in index.html");
+  assert.match(rules, new RegExp(`${core.LIMITS.taught} taught credits in the year`));
+  assert.match(rules, new RegExp(`at most ${core.LIMITS.maxLevel3} credits at Level 3 or below`));
+  assert.match(rules, new RegExp(`at most ${core.LIMITS.maxNonComp} credits from non-COMP modules`));
+
+  // The plan engine and the page read the same list.
+  const app = await read("app.js");
+  const engine = await read("best-plan.js");
+  assert.match(app, /CSNLCore\.LIMITS/);
+  assert.match(engine, /core\.LIMITS\.maxLevel3/);
+  assert.ok(!/var MAX_LEVEL3 = 20;/.test(engine), "best-plan.js must not repeat the cap");
+});
+
+// ---------------------------------------------------------------------------
+// Item 327: one migration for a saved plan from an older version
+// ---------------------------------------------------------------------------
+
+test("a saved plan from an older version is migrated, not rejected", async () => {
+  // The example is a real old saved plan: plain codes, a code with no offering
+  // key, an early "key" field, and a value that is not a list.
+  const old = JSON.parse(await read("tests/fixtures/saved-plan-old.json"));
+  const migrated = core.migrateSelection(old);
+
+  assert.deepEqual(Object.keys(migrated), ["Default Timetable", "Third"]);
+  assert.deepEqual(migrated["Default Timetable"], [
+    { code: "COMP30960", offeringKey: "" },
+    { code: "COMP40250", offeringKey: "" },
+    { code: "COMP41730", offeringKey: "Mon|10:00|LEC|1" },
+  ]);
+  assert.deepEqual(migrated["Third"], []);
+
+  // An old export (no app field) migrates through the same call, and a code
+  // that is not on the current list is dropped when a list is given.
+  const exported = { selection: { "Default Timetable": ["COMP30960", "ZZZZ9999"] } };
+  const kept = core.migrateSelection(exported, (code) => code === "COMP30960");
+  assert.deepEqual(kept["Default Timetable"], [{ code: "COMP30960", offeringKey: "" }]);
+});
+
+test("an old share link (a code with no offering key) still loads", () => {
+  assert.deepEqual(core.migrateSelectionEntry("COMP30960"), { code: "COMP30960", offeringKey: "" });
+  assert.deepEqual(core.migrateSelectionEntry({ code: "comp30960" }), { code: "COMP30960", offeringKey: "" });
+  assert.deepEqual(core.migrateSelectionEntry({ code: "COMP30960", key: "Mon|10:00|LEC|1" }), {
+    code: "COMP30960",
+    offeringKey: "Mon|10:00|LEC|1",
+  });
+  assert.equal(core.migrateSelectionEntry(null), null);
+  assert.equal(core.migrateSelectionEntry({ offeringKey: "Mon|10:00|LEC|1" }), null);
+  assert.deepEqual(core.migrateSelection("not a plan"), {});
+  assert.deepEqual(core.migrateSelection(null), {});
+});
+
+test("the page loads and imports through the one migration", async () => {
+  const app = await read("app.js");
+  assert.match(functionSource(app, "loadState"), /CSNLCore\.migrateSelection\(/);
+  assert.match(functionSource(app, "importSelectionFile"), /CSNLCore\.migrateSelection\(/);
+  assert.match(functionSource(app, "decodeSelection"), /CSNLCore\.migrateSelectionEntry\(/);
+});
+
+// ---------------------------------------------------------------------------
+// Item 328: one rule for when a module is unavailable
+// ---------------------------------------------------------------------------
+
+const semesterModule = (over = {}) => ({
+  code: "COMP40001",
+  credits: 5,
+  sems: ["1"],
+  classes: [{ day: "Mon", startTime: "10:00", endTime: "11:00", type: "LEC", weeks: [1, 2] }],
+  ...over,
+});
+
+test("one rule says when a module cannot be taken", () => {
+  assert.equal(core.moduleUnavailableReason(semesterModule(), "1"), null);
+  assert.equal(core.moduleUnavailableReason(semesterModule(), "all"), null);
+  assert.equal(core.moduleUnavailableReason(semesterModule({ full: true }), "1"), "is full");
+  assert.equal(
+    core.moduleUnavailableReason(semesterModule({ running: false }), "1"),
+    "is not running this year"
+  );
+  assert.equal(
+    core.moduleUnavailableReason(semesterModule(), "2"),
+    "does not run in Semester 2"
+  );
+  assert.equal(
+    core.moduleUnavailableReason(semesterModule({ classes: [] }), "1"),
+    "has no published timetable"
+  );
+  assert.equal(core.moduleUnavailableReason(null, "1"), "has no published timetable");
+
+  // No catalogue semester: the classes decide, by UCD's week rule.
+  const fromClasses = semesterModule({ sems: [] });
+  assert.equal(core.moduleUnavailableReason(fromClasses, "1"), null);
+  assert.equal(core.moduleUnavailableReason(fromClasses, "2"), "does not run in Semester 2");
+  const spring = semesterModule({ sems: [], classes: [{ day: "Tue", startTime: "10:00", endTime: "11:00", type: "LEC", weeks: [20, 21] }] });
+  assert.equal(core.moduleUnavailableReason(spring, "2"), null);
+  assert.equal(core.moduleUnavailableReason(spring, "1"), "does not run in Semester 1");
+});
+
+test("the rule is written once, and the page and the engine both ask it", async () => {
+  const app = await read("app.js");
+  const engine = await read("best-plan.js");
+  const harness = await read("tools/test-timetables.js");
+  assert.match(functionSource(app, "planPool"), /CSNLCore\.moduleUnavailableReason\(/);
+  assert.match(engine, /var unavailableReason = core\.moduleUnavailableReason;/);
+  for (const [name, text] of [
+    ["app.js", app],
+    ["best-plan.js", engine],
+    ["tools/test-timetables.js", harness],
+  ]) {
+    assert.ok(!/is not running this year/.test(text), `${name} must not repeat the rule`);
+    assert.ok(!/has no published timetable/.test(text), `${name} must not repeat the rule`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Item 329: one builder for the copied link
+// ---------------------------------------------------------------------------
+
+test("the page's query is built once, from one place", () => {
+  assert.equal(core.pageQuery({}), "");
+  assert.equal(core.pageQuery({ q: "machine learning", t: "", tm: "", s: "" }), "q=machine%20learning");
+  assert.equal(
+    core.pageQuery({ q: "ai", t: "Second", tm: "2", s: "COMP30960:Mon.10:00.LEC.1" }),
+    "q=ai&t=Second&tm=2&s=COMP30960%3AMon.10%3A00.LEC.1"
+  );
+  // A 0 or false value is data, not an empty field.
+  assert.equal(core.pageQuery({ tm: "0" }), "tm=0");
+});
+
+test("the address bar and the copied link come from the one builder", async () => {
+  const app = await read("app.js");
+  assert.equal((app.match(/function pageUrl\(/g) || []).length, 1, "one builder");
+  assert.match(functionSource(app, "syncUrl"), /history\.replaceState\(null, "", pageUrl\(\)\)/);
+  const copy = functionSource(app, "copyShareLink");
+  assert.match(copy, /pageUrl\(\)/, "the copy must use the builder");
+  assert.ok(!/const url = location\.href/.test(copy), "the copy must not read the address bar as text");
+});
+
+test("the parser drops a course it cannot read instead of inventing a code", () => {
+  const themes = core.parseCatalogue([
+    { theme: "A", courses: [{ name: "Good Module (COMP40001)", credits: 5 }, { credits: 5 }, null] },
+    { theme: "B" },
+    null,
+  ]);
+  assert.equal(themes.length, 2);
+  assert.equal(themes[0].courses.length, 1);
+  assert.equal(themes[1].courses.length, 0);
+  assert.deepEqual(core.parseCatalogue(null), []);
+  assert.deepEqual(core.parseCatalogue({ year: 2026 }), []);
+});

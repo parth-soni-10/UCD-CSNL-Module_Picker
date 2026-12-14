@@ -1,0 +1,9 @@
+{
+  "Default Timetable": [
+    "COMP30960",
+    { "code": "comp40250" },
+    { "code": "COMP41730", "key": "Mon|10:00|LEC|1" }
+  ],
+  "Second attempt": "not a list",
+  "Third": []
+}
