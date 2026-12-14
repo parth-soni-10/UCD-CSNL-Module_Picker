@@ -20,6 +20,10 @@
 
 const BASE = "http://localhost:8787";
 
+// The parser and the year rule come from the page's own core, so this harness
+// reads the module list exactly as the picker does.
+const CSNLCore = require("../csnl-core.js");
+
 // --- app.js logic, replicated exactly --------------------------------------
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -207,11 +211,6 @@ async function getJson(url) {
   return res.json();
 }
 
-function codeFromName(name) {
-  const m = String(name).match(/\(([^)]+)\)\s*$/);
-  return m ? m[1].trim().toUpperCase() : name.toUpperCase();
-}
-
 // --- checks ----------------------------------------------------------------
 
 function qualityChecks(results, targetYear) {
@@ -250,13 +249,12 @@ async function main() {
 
   console.log("Fetching catalogue…");
   const cat = await getJson(`${BASE}/.netlify/functions/catalogue`);
-  const themes = Array.isArray(cat) ? cat : cat.themes;
   const all = [];
-  for (const t of themes) {
+  for (const t of CSNLCore.parseCatalogue(cat)) {
     for (const c of t.courses) {
-      const code = codeFromName(c.name);
+      const code = c.key;
       if (!all.some((x) => x.code === code)) {
-        all.push({ code, title: c.name.replace(/\s*\([^)]*\)\s*$/, ""), credits: c.credits, semester: c.semester, kind: c.kind });
+        all.push({ code, title: c.title, credits: c.credits, semester: c.semester, kind: c.kind });
       }
     }
   }
@@ -296,7 +294,7 @@ async function main() {
   }
 
   // ---- 1. data quality
-  const targetYear = `${cat.year}/${String((cat.year + 1) % 100).padStart(2, "0")}`;
+  const targetYear = CSNLCore.yearLabel(cat.year);
   const problems = qualityChecks(results, targetYear);
   console.log(`\n[1] Data quality (target year ${targetYear}):`);
   if (problems.length) {
@@ -762,7 +760,7 @@ async function main() {
     } else {
       const mism = [];
       for (const c of catalogueAssess) {
-        const code = codeFromName(c.name).toUpperCase();
+        const code = CSNLCore.parseCourseName(c.name).key;
         const client = c.assessments.some(
           (a) =>
             /^\s*exam/i.test(a.description || "") &&

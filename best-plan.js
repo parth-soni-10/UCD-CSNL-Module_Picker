@@ -34,9 +34,15 @@
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
 
-  var MAX_LEVEL3 = 20;
-  var MAX_NON_COMP = 15;
-  var TAUGHT_TARGET = 60;
+  // The programme limits come from the one list in csnl-core.js, which the page
+  // and the tests read too.
+  var core = typeof module === "object" && module.exports
+    ? require("./csnl-core.js")
+    : typeof window !== "undefined" ? window.CSNLCore : null;
+  if (!core) throw new Error("best-plan.js needs csnl-core.js, loaded first");
+  var MAX_LEVEL3 = core.LIMITS.maxLevel3;
+  var MAX_NON_COMP = core.LIMITS.maxNonComp;
+  var TAUGHT_TARGET = core.LIMITS.taught;
   var NODE_BUDGET = 120000;
   var TIME_BUDGET_MS = 300;
   var MAX_CLASHES = 3;
@@ -55,31 +61,8 @@
     return h * 60 + m;
   }
 
-  // The trimester(s) a class runs in. UCD uses weeks 1-12 for Autumn and
-  // 20-33 for Spring; a class may publish an explicit term instead.
-  function classTerms(cls) {
-    if (!cls) return [];
-    if (cls.term) {
-      return String(cls.term)
-        .split(",")
-        .map(function (s) {
-          return s.trim();
-        })
-        .filter(Boolean);
-    }
-    if (cls.weeks && cls.weeks.length) {
-      var autumn = cls.weeks.some(function (w) {
-        return w <= 12;
-      });
-      var spring = cls.weeks.some(function (w) {
-        return w >= 13;
-      });
-      if (autumn && spring) return ["1", "2"];
-      if (autumn) return ["1"];
-      if (spring) return ["2"];
-    }
-    return [];
-  }
+  // The trimester rule is the one in csnl-core.js, shared with the page.
+  var classTerms = core.classTerms;
 
   function isExamSitting(cls) {
     return EXAM_TYPES[String((cls && cls.type) || "").toUpperCase()] === true;
@@ -150,17 +133,7 @@
     return total;
   }
 
-  function termsOf(mod) {
-    var sems = (mod.sems || []).filter(Boolean);
-    if (sems.length) return sems;
-    var set = {};
-    for (var i = 0; i < mod.classes.length; i++) {
-      classTerms(mod.classes[i]).forEach(function (t) {
-        set[t] = true;
-      });
-    }
-    return Object.keys(set).sort();
-  }
+  var termsOf = core.moduleTerms;
 
   function levelOf(code) {
     var digits = String(code).match(/\d+/);
@@ -168,16 +141,9 @@
   }
 
   // Why a module cannot be in a full plan for this semester, in plain words.
-  function unavailableReason(mod, sem) {
-    if (mod.full) return "is full";
-    if (mod.running === false) return "is not running this year";
-    if (sem !== "all") {
-      var sems = termsOf(mod);
-      if (sems.length && sems.indexOf(sem) === -1) return "does not run in Semester " + sem;
-    }
-    if (!mod.classes.length) return "has no published timetable";
-    return null;
-  }
+  // The rule is written once, in csnl-core.js; the page's plan builder asks the
+  // same function, so the two cannot disagree about which modules are out.
+  var unavailableReason = core.moduleUnavailableReason;
 
   function normalizeModule(raw, sem) {
     var code = upCode(raw && raw.code);
@@ -197,18 +163,6 @@
     mod.minutes = contactMinutes(mod);
     mod.needed = false;
     return mod;
-  }
-
-  function emptyPlan() {
-    return {
-      modules: [],
-      credits: 0,
-      minutes: 0,
-      hours: 0,
-      clashes: 0,
-      days: 0,
-      complete: false,
-    };
   }
 
   function statsOf(mods, clashes, complete) {
