@@ -17,6 +17,8 @@
 const { getCatalogue } = require("./catalogue.js");
 const { getAssessments } = require("./assessments.js");
 
+// One return, at the end: the two refreshes run for their side effects and
+// their logs, and the status is worked out once from what happened.
 exports.handler = async () => {
   let catalogueOk = true;
   try {
@@ -34,6 +36,7 @@ exports.handler = async () => {
     console.error("Catalogue refresh failed:", e);
   }
 
+  let assessmentsOk = true;
   try {
     // Force one refresh pass so exam-assessment data stays current even with
     // zero visitors. Module pages change rarely, and a pass covers as much of
@@ -44,9 +47,13 @@ exports.handler = async () => {
     console.log(
       `Assessments refreshed: total=${assessments.total}, ok=${assessments.okCount}, year=${assessments.catalogueYear ?? "?"}`
     );
-    return { statusCode: catalogueOk ? 200 : 207, body: "ok" };
   } catch (e) {
+    assessmentsOk = false;
     console.error("Assessments refresh failed:", e);
-    return { statusCode: catalogueOk ? 207 : 500, body: catalogueOk ? "assessments failed" : "failed" };
   }
+
+  // 200 both fine, 207 one half failed, 500 both did. Same statuses as before.
+  if (assessmentsOk) return { statusCode: catalogueOk ? 200 : 207, body: "ok" };
+  return { statusCode: catalogueOk ? 207 : 500, body: catalogueOk ? "assessments failed" : "failed" };
 };
+

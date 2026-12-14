@@ -53,7 +53,9 @@ const FALLBACK_CSNL_CODES = new Set(
     .filter(Boolean)
 );
 
-function codeFromName(name) {
+// The code in "Title (CODE)", upper-cased for the allowlist. The catalogue has
+// its own copy that keeps the case as written - see `parenCodeAsWritten` there.
+function parenCodeUpper(name) {
   const m = String(name).match(/\(([^)]+)\)\s*$/);
   return m ? m[1].trim().toUpperCase() : String(name).toUpperCase();
 }
@@ -75,7 +77,7 @@ async function csnlCodes() {
   try {
     const cat = await getCatalogue();
     const codes = new Set(
-      cat.themes.flatMap((t) => t.courses.map((c) => codeFromName(c.name)))
+      cat.themes.flatMap((t) => t.courses.map((c) => parenCodeUpper(c.name)))
     );
     csnlCache = { at: now, codes };
     return codes;
@@ -417,7 +419,9 @@ async function withConcurrency(items, limit, fn) {
 
 // --- Handler --------------------------------------------------------------
 
-async function handle(codes, fresh) {
+// Returns the payload only - the handler wraps it in a response once, so no
+// part of the body is serialised and parsed back again.
+async function buildPayload(codes, fresh) {
   const results = {};
   const errors = {};
   await withConcurrency(codes, MAX_CONCURRENCY, async (code) => {
@@ -430,18 +434,11 @@ async function handle(codes, fresh) {
     }
   });
   return {
-    statusCode: 200,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-    body: JSON.stringify({
-      generatedAt: new Date().toISOString(),
-      source: "https://hub.ucd.ie/usis/ (UCD Hub)",
-      cacheTTLMinutes: CACHE_TTL_MS / 60000,
-      results,
-      errors,
-    }),
+    generatedAt: new Date().toISOString(),
+    source: "https://hub.ucd.ie/usis/ (UCD Hub)",
+    cacheTTLMinutes: CACHE_TTL_MS / 60000,
+    results,
+    errors,
   };
 }
 
@@ -480,12 +477,12 @@ async function handler(event) {
       }),
     };
   }
-  const handled = JSON.parse((await handle(codes, fresh)).body);
-  handled.results = { ...rejectedResults, ...handled.results };
+  const payload = await buildPayload(codes, fresh);
+  payload.results = { ...rejectedResults, ...payload.results };
   return {
     statusCode: 200,
     headers: { "Content-Type": "application/json; charset=utf-8" },
-    body: JSON.stringify(handled),
+    body: JSON.stringify(payload),
   };
 }
 

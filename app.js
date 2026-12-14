@@ -780,12 +780,27 @@ function setErrorStatus(text) {
 
 // Self-check metadata from the catalogue function: whether the served list
 // was re-verified against UCD's CSNL page on this load, and the page's own
-// last-update stamp.
+// last-update stamp. `stale` means the list was served from the cache because
+// the page could not be read, so `verified` belongs to an earlier check.
 let catalogueMeta = null;
+
+// The date (YYYY-MM-DD) of the last real check of the CSNL page, when the
+// catalogue says the list it served was stale.
+function catalogueLastChecked() {
+  const at = catalogueMeta && catalogueMeta.lastCheckedAt;
+  return typeof at === "string" && at ? at.slice(0, 10) : "";
+}
 
 function updateCsnlBadge() {
   if (!els.csnlBadge) return;
-  if (catalogueMeta && catalogueMeta.verified) {
+  if (catalogueMeta && catalogueMeta.stale) {
+    const when = catalogueLastChecked();
+    els.csnlBadge.classList.add("warn");
+    els.csnlBadge.title =
+      "Could not re-check UCD's CSNL page on this load. Showing the last known list" +
+      (when ? `, last checked ${when}` : "") +
+      ". Only modules on that list are offered.";
+  } else if (catalogueMeta && catalogueMeta.verified) {
     els.csnlBadge.classList.remove("warn");
     els.csnlBadge.title =
       "Verified against UCD's CSNL streams page" +
@@ -855,6 +870,10 @@ function renderDataFreshness() {
   };
   const bits = [];
   if (lastTimingsAt) bits.push(`timings fetched ${ago(lastTimingsAt)}`);
+  if (catalogueMeta && catalogueMeta.stale) {
+    const when = catalogueLastChecked();
+    bits.push(`module list not re-checked at UCD${when ? ` since ${when}` : ""}`);
+  }
   if (serviceHealth) {
     const a = serviceHealth.assessments || {};
     if (a.ok && a.generatedAt) bits.push(`exam data refreshed ${ago(Date.parse(a.generatedAt))}`);
@@ -3780,6 +3799,8 @@ function startAutoRefresh() {
           data = json.themes;
           catalogueMeta = {
             verified: !!json.verified,
+            stale: !!json.stale,
+            lastCheckedAt: json.lastCheckedAt || null,
             pageUpdated: json.pageUpdated,
             year: json.year,
           };
