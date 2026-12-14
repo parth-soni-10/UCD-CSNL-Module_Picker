@@ -8,7 +8,7 @@
     <title>About - CSNL Module Picker</title>
     <meta
       name="description"
-      content="What the CSNL Module Picker does, who runs it, which UCD pages its data comes from, and what it is not: an independent UCD CS (NL) planner."
+      content="What the CSNL Module Picker does, who it is for, where its UCD module and timetable data comes from, how current it is, and what it cannot do."
     />
     <link rel="canonical" href="https://ucdcsnlmodulepicker.pages.dev/about" />
     <meta property="og:type" content="article" />
@@ -25,7 +25,7 @@
     <meta name="twitter:title" content="About - CSNL Module Picker" />
     <meta
       name="twitter:description"
-      content="What it does, who runs it, and where the UCD data comes from."
+      content="What it does, who it is for, where the UCD data comes from and how current it is."
     />
     <meta name="twitter:image" content="https://ucdcsnlmodulepicker.pages.dev/og-image.png" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -67,7 +67,7 @@
             "@id": "https://ucdcsnlmodulepicker.pages.dev/about#webpage",
             "url": "https://ucdcsnlmodulepicker.pages.dev/about",
             "name": "About - CSNL Module Picker",
-            "description": "What the CSNL Module Picker does, who runs it, which UCD pages its data comes from, and what it is not: an independent UCD CS (NL) planner.",
+            "description": "What the CSNL Module Picker does, who it is for, where its UCD module and timetable data comes from, how current it is, and what it cannot do.",
             "isPartOf": { "@id": "https://ucdcsnlmodulepicker.pages.dev/#website" },
             "about": { "@id": "https://ucdcsnlmodulepicker.pages.dev/#organization" },
             "inLanguage": "en"
@@ -118,10 +118,11 @@
         <p class="doc-eyebrow">About</p>
         <h1>What this is, and who makes it</h1>
         <p class="doc-lede">
-          CSNL Module Picker is a free, independent timetable builder for UCD's Computer Science
-          (Negotiated Learning) master's. UCD publishes the module list, the credits and the class
-          times; it does not publish one view that turns a selection into a clash-free week. This
-          site builds that view from UCD's own pages.
+          CSNL Module Picker is a free, independent timetable planner for UCD's Computer Science
+          (Negotiated Learning) master's. It is for CSNL students choosing modules who want to know,
+          before registration, whether their choices fit into one week. UCD publishes the module
+          list, credits and class times, but no view that turns a selection into a clash-free
+          timetable. This site builds that view from UCD's pages.
         </p>
 
         <ul class="doc-facts">
@@ -143,81 +144,77 @@
           </li>
         </ul>
 
-        <h2>Why it exists</h2>
+        <h2>Who it is for</h2>
         <p>
-          Choosing a CSNL year means reading a streams list of modules, checking how many credits
-          each carries, and then discovering - usually too late - that two modules you wanted are
-          timetabled at the same hour in the same trimester. The information is all public, but it
-          lives in three different places and changes between semesters. This site joins those
-          pages into one view so a selection can be tested before registration opens.
+          It is for students on UCD's CSNL master's, and for anyone helping them plan. It answers
+          one narrow question: if I take these modules, when am I in class, and do they collide? It
+          assumes you know the programme's rules and does not explain them.
         </p>
 
-        <h2>What it actually does</h2>
+        <h2>What it does</h2>
         <ul>
           <li>
-            <strong>Lists every CSNL module</strong> grouped by stream and theme, with credits,
-            core or optional status, semester and the module's own comments.
+            <strong>Lists every CSNL module</strong> by stream and theme, with credits, core or
+            optional status, semester and UCD's own comments.
           </li>
           <li>
-            <strong>Fetches live class times</strong> for the modules you select from UCD's General
-            Reference Timetable, including day, time, weeks, trimester and room.
+            <strong>Fetches live class times</strong> for the modules you select: day, time, weeks,
+            trimester and room, read from UCD's General Reference Timetable.
           </li>
           <li>
-            <strong>Draws the week</strong> for Autumn, Spring or both, and marks any classes that
-            overlap. Two finals at the same time in the same trimester count as a clash too. A
-            final never clashes with a class. Classes at the same time in different trimesters are
-            not called a clash, because they never run together.
+            <strong>Draws the week</strong> for Autumn, Spring or both, and marks overlapping
+            classes. Two finals at the same time in the same trimester count as a clash; a final
+            never clashes with a class.
           </li>
           <li>
-            <strong>Plans toward a credit target.</strong> The planner searches for clash-free
-            combinations at 30, 60 or 90 credits and can avoid 9am starts, avoid Fridays or cap how
-            many classes land on one day.
+            <strong>Plans toward a credit target</strong> at 30, 60 or 90 credits, and can avoid 9am
+            starts, avoid Fridays or cap classes per day.
           </li>
           <li>
-            <strong>Filters for exam-free modules</strong> using the assessment components listed on
-            each module's UCD page, and has a no-final-exam plan mode.
+            <strong>Filters for exam-free modules</strong> using the assessment table on each
+            module's UCD page, with a no-final-exam plan mode.
           </li>
           <li>
-            <strong>Keeps several timetables</strong> that you can name, compare and export as JSON.
+            <strong>Keeps named timetables</strong> that you can compare and export as JSON.
           </li>
         </ul>
 
         <h2>Where the data comes from</h2>
         <p>
-          Everything is read from UCD at the moment it is needed. The module list and stream
-          structure come from
+          Everything is read from UCD. The module list and stream structure come from
           <a href="https://www.ucd.ie/cs/study/postgraduate/nlstreams/" target="_blank" rel="noopener"
             >UCD's CSNL streams page</a
-          >; module descriptions and assessment components come from UCD's module catalogue; class
-          times come from UCD's
+          >; module descriptions and assessment components from UCD's module catalogue; class times
+          from UCD's
           <a
             href="https://www.ucd.ie/students/course_search/generalreferencetimetable/"
             target="_blank"
             rel="noopener"
             >General Reference Timetable</a
-          >. The catalogue is re-checked on request and refreshed twice a month, so modules UCD adds
-          appear on their own and modules UCD withdraws stop being offered.
+          >, one module at a time, when you select it.
         </p>
         <p>
-          Timings are for the current academic year only - UCD advances it around 1 August. If UCD
-          has not published a timetable for a module yet, the site says so rather than showing last
-          year's times, because a stale room is worse than an empty one.
+          The catalogue is re-checked when someone opens the site, and refreshed by a scheduled job
+          twice a month. Modules UCD adds appear without a code change; modules UCD withdraws stop
+          being offered.
         </p>
 
         <h2>What it is not</h2>
         <p>
           This is a planning aid, not a UCD service. It cannot register you, reserve a place,
-          confirm prerequisites, or override a programme rule. Capacity limits, registration windows
-          and assessment regulations belong to UCD, and UCD's systems and staff are the authority on
-          them. Always confirm a final selection in UCD's own system before you register.
+          confirm prerequisites or override a programme rule. Capacity limits, registration windows
+          and assessment regulations are UCD's. Confirm your final selection in UCD's own system.
         </p>
 
-        <h2>Why trust the numbers</h2>
+        <h2>How current it is, and what it cannot do</h2>
         <p>
-          The site shows its own provenance rather than asking you to take it on faith: a badge says
-          whether the module list was re-verified against UCD's page on this visit, and a data line
-          shows when timings were fetched. When UCD is unreachable, the site reports the failure
-          instead of serving an old timetable as if it were current.
+          The module list is correct as of its last successful refresh. A module UCD adds between
+          refreshes can be missing until the next one. Class times are read from UCD each time you
+          build a timetable, so they are as current as UCD's own page at that moment, though UCD can
+          still move a room or a time afterwards. A module with no published timetable says so
+          instead of showing last year's times. Clash detection compares the week numbers UCD
+          publishes, so it cannot predict a change UCD has not made yet. If UCD cannot be reached,
+          the page reports that instead of showing an old timetable as current.
         </p>
 
         <p class="doc-note">
