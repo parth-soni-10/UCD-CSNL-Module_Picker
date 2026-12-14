@@ -54,7 +54,11 @@ let memCache = null;
 // Primary source: the official CSNL streams page
 // ---------------------------------------------------------------------------
 
-function cleanCell(s) {
+// Cells from the CSNL streams table. Tags are removed with no space, and
+// entities are decoded twice (the page double-encodes `&amp;amp;`). The
+// assessment scraper has its own cell cleaner with different rules - do not
+// swap one for the other (see assessments.js `cleanCellTagsSpaced`).
+function cleanCellTagsTight(s) {
   return s
     .replace(/<[^>]*>/g, "")
     .replace(/&amp;amp;/g, "&")
@@ -74,10 +78,10 @@ function parseStreamTable(tbl, stream, kind) {
   for (const row of rows) {
     const codeM = row.match(/ucd\.ie\/modules\/([A-Za-z0-9]+)/i);
     if (!codeM) continue;
-    const tds = row.split(/<td[^>]*>/).slice(1).map(cleanCell);
+    const tds = row.split(/<td[^>]*>/).slice(1).map(cleanCellTagsTight);
     const linkM = row.match(/title="Go to '([^']+)'/);
     // link titles can be double-encoded (e.g. &amp;amp;), so clean them too
-    let title = linkM ? cleanCell(linkM[1]) : tds[0];
+    let title = linkM ? cleanCellTagsTight(linkM[1]) : tds[0];
     title = title.replace(/\s*\(([A-Z0-9]+)\)\s*$/, "").trim();
     const comments = (tds[3] || "").replace(/^&nbsp;?\s*$/, "");
     stream.modules.push({
@@ -140,7 +144,7 @@ function parseNlStreams(html) {
 // frontend so visitors can see the list was re-verified on load.
 function verifyCatalogue(themes, pageCodes) {
   const served = new Set();
-  for (const t of themes) for (const c of t.courses) served.add(codeFromName(c.name).toUpperCase());
+  for (const t of themes) for (const c of t.courses) served.add(parenCodeAsWritten(c.name).toUpperCase());
   const page = new Set(pageCodes.map((c) => String(c).toUpperCase()));
   const extra = [...served].filter((c) => !page.has(c));
   const missing = [...page].filter((c) => !served.has(c));
@@ -209,7 +213,7 @@ async function fetchUcdCatalogue() {
     if (!title) continue;
     // the module descriptor (short description) follows the title in the cell
     const descRaw = r[1].match(/<div class="col-12 d-none d-sm-inline">([\s\S]*)$/);
-    const description = descRaw ? cleanCell(descRaw[1]) : "";
+    const description = descRaw ? cleanCellTagsTight(descRaw[1]) : "";
     const creditsMatch = r[6].match(/>([0-9.]+)</);
     byCode.set(code, {
       title,
@@ -234,10 +238,10 @@ function scrubNonCsnl(text, csnl) {
 // none, and the frontend simply doesn't show one.
 function attachDescriptions(themes, byCode) {
   if (!byCode) return themes;
-  const csnl = new Set(themes.flatMap((t) => t.courses.map((c) => codeFromName(c.name))));
+  const csnl = new Set(themes.flatMap((t) => t.courses.map((c) => parenCodeAsWritten(c.name))));
   for (const t of themes) {
     for (const c of t.courses) {
-      const entry = byCode.get(codeFromName(c.name));
+      const entry = byCode.get(parenCodeAsWritten(c.name));
       if (entry && entry.description) c.description = scrubNonCsnl(entry.description, csnl);
     }
   }
@@ -255,7 +259,9 @@ async function withDescriptions(cat) {
   return cat;
 }
 
-function codeFromName(name) {
+// The code in "Title (CODE)", with its case left as written. The timetable
+// proxy has its own, upper-casing copy - see `parenCodeUpper` there.
+function parenCodeAsWritten(name) {
   const m = String(name).match(/\(([^)]+)\)\s*$/);
   return m ? m[1].trim() : name;
 }
@@ -269,7 +275,7 @@ function attachAssessments(themes, assess) {
   if (!assess || !assess.results) return themes;
   for (const t of themes) {
     for (const c of t.courses) {
-      const code = codeFromName(c.name).toUpperCase();
+      const code = parenCodeAsWritten(c.name).toUpperCase();
       const r = assess.results[code];
       if (r && r.status === "ok" && Array.isArray(r.components) && r.components.length) {
         c.assessments = r.components.map((x) => ({
@@ -286,11 +292,11 @@ function attachAssessments(themes, assess) {
 // Merges the committed seed with UCD's generic catalogue, refreshing credits
 // and attaching descriptions.
 function buildFromGenericCatalogue(curated, ucd) {
-  const csnl = new Set(curated.flatMap((t) => t.courses.map((c) => codeFromName(c.name))));
+  const csnl = new Set(curated.flatMap((t) => t.courses.map((c) => parenCodeAsWritten(c.name))));
   const themes = curated.map((t) => ({
     theme: t.theme,
     courses: t.courses.map((c) => {
-      const u = ucd.byCode.get(codeFromName(c.name));
+      const u = ucd.byCode.get(parenCodeAsWritten(c.name));
       const course = { name: c.name, credits: u && u.credits != null ? u.credits : c.credits };
       if (u && u.description) course.description = scrubNonCsnl(u.description, csnl);
       return course;
@@ -327,6 +333,18 @@ async function writeStored(value) {
       /* memory cache still serves this instance */
     }
   }
+}
+
+// A stored list served because UCD's page could not be read must not look like
+// it was checked just now. `verified` still says the list matched the page when
+// it was built; `stale` says it was not re-read on this load, and
+// `lastCheckedAt` says when that last real read was. Set on that path only.
+function markStale(stored) {
+  return {
+    ...stored,
+    stale: true,
+    lastCheckedAt: stored.lastCheckedAt || stored.generatedAt || null,
+  };
 }
 
 async function getCatalogue(opts) {
@@ -374,8 +392,9 @@ async function getCatalogue(opts) {
       await writeStored(fresh);
       return fresh;
     } catch (e) {
-      // streams page down - serve what we have (stored or fallback below)
-      if (stored) return stored;
+      // Streams page down - serve what we have, marked stale so the page can
+      // say the list was not re-checked on this load.
+      if (stored) return markStale(stored);
     }
   }
 

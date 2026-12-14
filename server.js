@@ -19,6 +19,9 @@ const { handler: suggestionsHandler } = require("./netlify/functions/suggestions
 
 const ROOT = __dirname;
 const PORT = parseInt(process.env.PORT || "8787", 10) || 8787;
+// A request body is capped: the only body any endpoint here takes is a
+// suggestion form, and this server is trusted by the nightly harness.
+const MAX_BODY_BYTES = 64 * 1024;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -33,11 +36,21 @@ const MIME = {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
 
+  // Resolves the body, or null when it passes the cap (the rest of the upload
+  // is drained but not kept, so memory stays bounded).
   function readBody(req) {
     return new Promise((resolve) => {
       let body = "";
-      req.on("data", (chunk) => (body += chunk));
-      req.on("end", () => resolve(body));
+      let over = false;
+      req.on("data", (chunk) => {
+        if (over) return;
+        body += chunk;
+        if (body.length > MAX_BODY_BYTES) {
+          over = true;
+          body = "";
+        }
+      });
+      req.on("end", () => resolve(over ? null : body));
     });
   }
 
@@ -57,7 +70,15 @@ const server = http.createServer(async (req, res) => {
       };
       // Only the suggestions endpoint reads a body, and reading it eagerly for
       // every request would leave the handlers that do not care waiting on it.
-      if (req.method !== "GET" && req.method !== "HEAD") event.body = await readBody(req);
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        const body = await readBody(req);
+        if (body === null) {
+          res.writeHead(413, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ error: "Request body too large" }));
+          return;
+        }
+        event.body = body;
+      }
       const result = await handler(event);
       res.writeHead(result.statusCode || 200, result.headers || {});
       res.end(result.body);
@@ -90,8 +111,9 @@ const server = http.createServer(async (req, res) => {
 
   // Static files
   let filePath = path.join(ROOT, url.pathname === "/" ? "index.html" : url.pathname);
-  // basic traversal guard
-  if (!filePath.startsWith(ROOT)) {
+  // basic traversal guard - the separator matters, or a sibling folder such as
+  // `<root>only` would pass a bare prefix test
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end("Forbidden");
     return;

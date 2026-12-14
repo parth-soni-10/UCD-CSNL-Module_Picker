@@ -80,7 +80,10 @@ const { getCatalogue } = require("./catalogue.js");
 // parsing
 // ---------------------------------------------------------------------------
 
-function cleanCell(s) {
+// Cells from the assessment table. Every tag becomes a space (so adjacent
+// cells keep their word gap) and entities are decoded once. The CSNL parser
+// has its own, different cell cleaner - see catalogue.js `cleanCellTagsTight`.
+function cleanCellTagsSpaced(s) {
   return String(s || "")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/gi, " ")
@@ -105,7 +108,7 @@ function parseAssessment(html) {
 
   const components = [];
   for (const row of tbl[0].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
-    const cells = [...row[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => cleanCell(c[1]));
+    const cells = [...row[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => cleanCellTagsSpaced(c[1]));
     if (cells.length < 5) continue; // odd markup guard
     const [description, timing, , , weight] = cells;
     if (!description || /^description$/i.test(description)) continue; // header
