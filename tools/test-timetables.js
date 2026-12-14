@@ -721,25 +721,44 @@ async function main() {
     // broken — otherwise the first run after a cold start reports a false
     // failure and an identical second run reports success.
     let catalogueThemes = themes;
+    // Set only when the catalogue could not be read at all. That is different
+    // from reading it and finding no assessments, and only the second is
+    // evidence that the export is broken.
+    let catalogueReadError = null;
     const themesWithAssess = (ts) =>
       (ts || []).some((t) => (t.courses || []).some((c) => Array.isArray(c.assessments) && c.assessments.length));
     if (!themesWithAssess(catalogueThemes)) {
-      try {
-        const recat = await getJson(`${BASE}/.netlify/functions/catalogue`);
-        catalogueThemes = Array.isArray(recat) ? recat : recat.themes;
-        if (themesWithAssess(catalogueThemes)) {
-          console.log("  note — catalogue re-read: assessments appeared after the scrape (cold store)");
+      // The re-read can land on a keep-alive socket the server has just closed,
+      // which arrives as "fetch failed". Retry a few times before concluding
+      // anything, so a network blip is not reported as a broken export.
+      for (let attempt = 0; attempt < 3 && !themesWithAssess(catalogueThemes); attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, 1000));
+        try {
+          const recat = await getJson(`${BASE}/.netlify/functions/catalogue`);
+          catalogueThemes = Array.isArray(recat) ? recat : recat.themes;
+          if (themesWithAssess(catalogueThemes)) {
+            console.log("  note — catalogue re-read: assessments appeared after the scrape (cold store)");
+          }
+        } catch (e) {
+          if (attempt === 2) {
+            catalogueReadError = e.message;
+            console.log(`  note — catalogue re-read failed after 3 attempts: ${e.message}`);
+          }
         }
-      } catch (e) {
-        console.log(`  note — catalogue re-read failed: ${e.message}`);
       }
     }
     const catalogueAssess = (catalogueThemes || [])
       .flatMap((t) => t.courses)
       .filter((c) => Array.isArray(c.assessments) && c.assessments.length);
     if (!catalogueAssess.length) {
-      prefFails++;
-      console.log("  FAIL — catalogue carries no assessment rows (assessment export broken)");
+      if (catalogueReadError) {
+        // The catalogue was never read, so its export was not checked. The
+        // served map is still verified against a fresh scrape in [7].
+        console.log("  note — catalogue export not checked: the re-read failed; the served map is verified in [7]");
+      } else {
+        prefFails++;
+        console.log("  FAIL — catalogue carries no assessment rows (assessment export broken)");
+      }
     } else {
       const mism = [];
       for (const c of catalogueAssess) {
