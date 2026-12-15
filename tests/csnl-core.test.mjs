@@ -168,6 +168,19 @@ test("the year label rolls the century over, and the page, the harness and the e
   assert.ok(!/getMonth\(\) >= 7/.test(app), "app.js must take the year rule from the core");
 });
 
+test("the server's year rule is the page's year rule, not a second copy", async () => {
+  // The catalogue and timetable functions read csnl-core.js through _ucd.js.
+  const { currentCatalogueYear } = require("../netlify/functions/_ucd.js");
+  assert.equal(currentCatalogueYear(), core.academicYear(new Date()));
+
+  const ucd = await read("netlify/functions/_ucd.js");
+  const timetable = await read("netlify/functions/timetable.js");
+  assert.match(ucd, /require\(["']\.\.\/\.\.\/csnl-core\.js["']\)/, "_ucd.js must load the shared core");
+  assert.match(functionSource(ucd, "currentCatalogueYear"), /academicYear\(/, "the server must call the shared year rule");
+  assert.ok(!/getMonth\(\) >= 7/.test(ucd), "_ucd.js must not keep its own year rule");
+  assert.ok(!/%\s*100/.test(timetable), "timetable.js must take the year label from the core");
+});
+
 test("the limits are one list, and the page's rules state the same numbers", async () => {
   assert.deepEqual(core.LIMITS, {
     yearTarget: 90,

@@ -32,14 +32,15 @@ const TYPE_LABELS = {
 };
 
 // The academic year the site targets, from the one place that defines it
-// (_ucd.js, shared with catalogue.js). Only timetables for THIS year are ever
-// served - a module whose newest published schedule is older is reported as
-// "not timetabled" rather than showing stale times.
+// (_ucd.js, which reads csnl-core.js, shared with catalogue.js and the page).
+// Only timetables for THIS year are ever served - a module whose newest
+// published schedule is older is reported as "not timetabled" rather than
+// showing stale times.
 const { currentCatalogueYear } = require("./_ucd.js");
+const { yearLabel } = require("../../csnl-core.js");
 
 function targetYearString() {
-  const y = currentCatalogueYear();
-  return `${y}/${String((y + 1) % 100).padStart(2, "0")}`;
+  return yearLabel(currentCatalogueYear());
 }
 
 // Offline fallback for the allowlist: the committed modules.json. The live

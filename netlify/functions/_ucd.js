@@ -10,6 +10,10 @@
 
 "use strict";
 
+// The year rule is the page's year rule: csnl-core.js holds the one copy, and
+// the catalogue, the timetable proxy and the frontend all read it from there.
+const { academicYear } = require("../../csnl-core.js");
+
 // The node:zlib-free browser identity UCD answers without a challenge. The
 // timetable proxy keeps its own (older Chrome) string on purpose: it talks to
 // hub.ucd.ie, not www.ucd.ie, and that is what is measured to work there.
@@ -55,12 +59,11 @@ async function fetchText(url, { timeoutMs = DEFAULT_TIMEOUT_MS, accept = "" } = 
 
 /**
  * The academic year the site targets: it advances on 1 August, when UCD
- * publishes the next year's module set. The catalogue, the timetable proxy and
- * the frontend all have to agree on this date, so it is written once here.
+ * publishes the next year's module set. The rule itself lives once, in
+ * csnl-core.js, so the server functions and the page cannot disagree.
  */
 function currentCatalogueYear() {
-  const now = new Date();
-  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  return academicYear(new Date());
 }
 
 module.exports = { fetchText, currentCatalogueYear, DEFAULT_TIMEOUT_MS, UA };
