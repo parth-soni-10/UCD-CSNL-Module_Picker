@@ -9,7 +9,7 @@
  * that can drift, or when a route or page is added in one place only.
  */
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
@@ -139,6 +139,47 @@ test("the service worker shell derives its page URLs and assets from the one lis
   assert.ok(site.SHELL_ASSETS.every((asset) => asset.startsWith("/")));
   assert.ok(site.SHELL_ASSETS.includes("/csnl-core.js"));
   assert.ok(!site.SHELL_ASSETS.includes("/app.js"), "app.js is added with the stamp");
+});
+
+test("the offline shell caches every local file the shell page loads", async () => {
+  const shellPages = site.PAGES.filter((page) => page.shell);
+  assert.ok(shellPages.length > 0, "at least one page must be in the shell");
+
+  for (const page of shellPages) {
+    const html = await read(page.file);
+    const refs = [
+      ...[...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((match) => match[1]),
+      ...[
+        ...html.matchAll(/<link[^>]*\srel="(?:stylesheet|preload|manifest|icon|apple-touch-icon)"[^>]*\shref="([^"]+)"/g),
+      ].map((match) => match[1]),
+    ];
+    assert.ok(refs.length > 0, `${page.file} must load local assets`);
+    for (const ref of refs) {
+      if (/^(?:https?:)?\/\//.test(ref)) continue; // another origin is not part of this shell
+      const path = "/" + ref.replace(/^\/+/, "").replace(/\?.*$/, "");
+      if (path === "/app.js") {
+        assert.match(html, /app\.js\?v=/, "app.js is added with the stamp by sw.js");
+        continue;
+      }
+      assert.ok(
+        site.SHELL_ASSETS.includes(path),
+        `${page.file} loads ${path} but the offline shell does not cache it`
+      );
+    }
+  }
+
+  // Every font styles.css names must be in the shell too.
+  const css = await read("styles.css");
+  for (const match of css.matchAll(/url\("([^"]+\.woff2)"\)/g)) {
+    const path = "/" + match[1].replace(/^\.?\/+/, "");
+    assert.ok(site.SHELL_ASSETS.includes(path), `styles.css loads ${path} but the offline shell does not cache it`);
+  }
+
+  // Every cached shell asset is a real file, so install cannot fail on a typo.
+  for (const asset of site.SHELL_ASSETS) {
+    const info = await stat(new URL("." + asset, ROOT));
+    assert.ok(info.isFile(), `${asset} must be a file in the deploy`);
+  }
 });
 
 test("every page carries the links and alternates its page-list entry names", async () => {
