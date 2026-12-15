@@ -49,29 +49,34 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import site from "../site.js";
+
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-export const SITE = "https://ucdcsnlmodulepicker.pages.dev";
+export const SITE = site.SITE;
 
 /**
  * The published pages, in sitemap order: URL, its own HTML file, the files it
- * loads through a path the code builds at run time, priority. Everything else is
- * read from the HTML and from what the scripts import.
+ * loads through a path the code builds at run time, priority. They come from
+ * the one page list in site.js; the HTML is still read for the rest of each
+ * page's assets, so a new stylesheet or script cannot be forgotten.
  *
- * `built` is the explicit list for exactly the case a parser cannot see. Today
- * app.js registers `/sw.js?v=<version>` at run time, and sw.js decides what
- * every visitor gets and what is cached, so it belongs to the home page.
+ * `built` names the files a page loads through a path no tag or import shows.
+ * The home page registers `/sw.js?v=<version>` at run time and sw.js reads
+ * site.js to build its shell, so both belong to the home page.
  *
  * Deliberately absent: modules.json and the `/.netlify/functions/*` endpoints.
  * app.js fetches both at run time, but they are data and server code, not the
  * page's own assets - a catalogue or timetable refresh is not an edit to the
  * page, and dating every page on a server edit would be a lie the other way.
  */
-export const PAGES = [
-  { loc: `${SITE}/`, source: "index.html", built: ["sw.js"], priority: "1.0" },
-  { loc: `${SITE}/about`, source: "about.html", priority: "0.6" },
-  { loc: `${SITE}/contact`, source: "contact.html", priority: "0.6" },
-  { loc: `${SITE}/privacy`, source: "privacy.html", priority: "0.5" },
-];
+export const PAGES = site.PAGES.filter((page) => page.path !== null && page.priority).map(
+  (page) => ({
+    loc: `${SITE}${page.path}`,
+    source: page.file,
+    ...(page.built ? { built: page.built } : {}),
+    priority: page.priority,
+  })
+);
 
 /** How deep an import chain is followed before it stops. */
 export const MAX_IMPORT_DEPTH = 8;

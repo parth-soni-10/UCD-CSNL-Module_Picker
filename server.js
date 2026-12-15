@@ -12,12 +12,16 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { handler: timetableHandler } = require("./netlify/functions/timetable.js");
-const { handler: catalogueHandler } = require("./netlify/functions/catalogue.js");
-const { handler: assessmentsHandler } = require("./netlify/functions/assessments.js");
-const { handler: suggestionsHandler } = require("./netlify/functions/suggestions.js");
+const site = require("./site.js");
 
 const ROOT = __dirname;
+
+// The same one route list the deployed router reads: every route's handler is
+// loaded from the module that file names.
+const handlers = {};
+for (const route of site.ROUTES) {
+  handlers[route.path] = require("./" + route.module).handler;
+}
 const PORT = parseInt(process.env.PORT || "8787", 10) || 8787;
 // A request body is capped: the only body any endpoint here takes is a
 // suggestion form, and this server is trusted by the nightly harness.
@@ -88,24 +92,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Functions mounted at the same paths production serves
-  if (url.pathname === "/.netlify/functions/timetable") {
-    await serveFunction(timetableHandler);
-    return;
-  }
-  if (url.pathname === "/.netlify/functions/catalogue") {
-    await serveFunction(catalogueHandler);
-    return;
-  }
-  if (url.pathname === "/.netlify/functions/assessments") {
-    await serveFunction(assessmentsHandler);
-    return;
-  }
-  // The suggestions form posts here, exactly as it does in production. No store
-  // backend is wired locally, so the handler logs the submission and accepts
-  // it - the flow is testable without a KV namespace on this machine.
-  if (url.pathname === "/.netlify/functions/suggestions") {
-    await serveFunction(suggestionsHandler);
+  // Functions mounted at the same paths production serves, from the one
+  // route list. The suggestions form posts here exactly as it does in
+  // production; with no store backend locally, its handler logs and accepts
+  // the submission, so the flow is testable without a KV namespace.
+  if (handlers[url.pathname]) {
+    await serveFunction(handlers[url.pathname]);
     return;
   }
 
@@ -143,8 +135,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Module picker running at http://localhost:${PORT}`);
-  console.log(`Timetable function: http://localhost:${PORT}/.netlify/functions/timetable?codes=COMP30960`);
-  console.log(`Catalogue function: http://localhost:${PORT}/.netlify/functions/catalogue`);
-  console.log(`Assessments function: http://localhost:${PORT}/.netlify/functions/assessments`);
-  console.log(`Suggestions endpoint:  http://localhost:${PORT}/.netlify/functions/suggestions`);
+  for (const route of site.ROUTES) {
+    console.log(`Function: http://localhost:${PORT}${route.path}`);
+  }
 });
