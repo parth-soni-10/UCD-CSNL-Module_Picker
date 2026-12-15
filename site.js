@@ -1,0 +1,103 @@
+// CSNL Module Picker - the one list of API routes and the one list of pages.
+//
+// Every consumer reads these lists instead of keeping a copy:
+//
+//   - functions/_router.js     - the API routes answered by the Pages Function
+//   - functions/_agent-docs.js - the Markdown documents, aliases and Link headers
+//   - server.js                - the local dev server's function mounts
+//   - sw.js                    - the offline shell's page URLs and assets
+//   - tools/build-sitemap.mjs  - the sitemap's URLs, source files and priorities
+//   - tools/deploy-pages.mjs   - the upload already contains every file listed
+//
+// There are no dependencies and no DOM use, so it runs unchanged in the browser,
+// in a service worker (importScripts), in Node and in a Cloudflare Pages Function.
+
+(function (root, factory) {
+  "use strict";
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  if (root) root.CSNLSite = api;
+})(typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : null, function () {
+  "use strict";
+
+  var SITE = "https://ucdcsnlmodulepicker.pages.dev";
+  var API_PREFIX = "/.netlify/functions/";
+
+  // One list of the API routes. `module` is the handler file, relative to the
+  // repository root. `public` marks the routes named in the agent documents;
+  // the scheduled refresh route is called by its workflow, not by visitors.
+  var ROUTES = [
+    { path: API_PREFIX + "catalogue", module: "netlify/functions/catalogue.js", public: true },
+    { path: API_PREFIX + "assessments", module: "netlify/functions/assessments.js", public: true },
+    { path: API_PREFIX + "timetable", module: "netlify/functions/timetable.js", public: true },
+    {
+      path: API_PREFIX + "refresh-catalogue",
+      module: "netlify/functions/refresh-catalogue.js",
+      public: false,
+    },
+    { path: API_PREFIX + "suggestions", module: "netlify/functions/suggestions.js", public: true },
+  ];
+
+  // One list of the published HTML pages. `path` is the canonical address
+  // (null for the 404 document, which answers any missing address), `file` is
+  // the HTML document, `markdown` is the .md alias, `priority` is the sitemap
+  // priority (null for 404), `built` names files a page loads through a path
+  // the sitemap build cannot see in its HTML, and `shell` marks a page the
+  // offline shell caches.
+  var PAGES = [
+    {
+      path: "/",
+      file: "index.html",
+      markdown: "/index.md",
+      name: "Module picker",
+      priority: "1.0",
+      built: ["sw.js", "site.js"],
+      shell: true,
+    },
+    { path: "/about", file: "about.html", markdown: "/about.md", name: "About", priority: "0.6" },
+    { path: "/contact", file: "contact.html", markdown: "/contact.md", name: "Contact", priority: "0.6" },
+    { path: "/privacy", file: "privacy.html", markdown: "/privacy.md", name: "Privacy", priority: "0.5" },
+    { path: null, file: "404.html", markdown: null, name: "Not found", priority: null },
+  ];
+
+  // Static files the offline shell holds in its cache. The pages come from
+  // PAGES above; app.js is added with the page's version stamp by sw.js.
+  var SHELL_ASSETS = [
+    "/csnl-core.js",
+    "/best-plan.js",
+    "/styles.css",
+    "/time-undo.css",
+    "/time-undo.js",
+    "/stepper.css",
+    "/stepper.js",
+    "/inline-menu.css",
+    "/inline-menu.js",
+    "/switch-mode.css",
+    "/switch-mode.js",
+    "/manifest.webmanifest",
+    "/icon.svg",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/modules.json",
+  ];
+
+  // The page addresses the offline shell caches: each marked page's canonical
+  // path and its HTML file, in the page list's order.
+  function shellPageUrls() {
+    var urls = [];
+    for (var i = 0; i < PAGES.length; i++) {
+      if (!PAGES[i].shell) continue;
+      urls.push(PAGES[i].path, "/" + PAGES[i].file);
+    }
+    return urls;
+  }
+
+  return {
+    SITE: SITE,
+    API_PREFIX: API_PREFIX,
+    ROUTES: ROUTES,
+    PAGES: PAGES,
+    SHELL_ASSETS: SHELL_ASSETS,
+    shellPageUrls: shellPageUrls,
+  };
+});

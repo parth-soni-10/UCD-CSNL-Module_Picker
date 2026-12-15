@@ -26,7 +26,8 @@ import {
   negotiate,
   notFoundMarkdown,
 } from "../functions/_agent-docs.js";
-import router from "../functions/_router.js";
+import router, { ROUTES } from "../functions/_router.js";
+import site from "../site.js";
 
 const ROOT = new URL("../", import.meta.url);
 const SITE = "https://ucdcsnlmodulepicker.pages.dev";
@@ -235,19 +236,15 @@ test("markdownResponse strips the body on HEAD", async () => {
 /* ------------------------------------------------------------------ docs */
 
 test("the documents describe endpoints that exist in the router", async () => {
-  const routerSource = await read("functions/_router.js");
-  for (const endpoint of [
-    "/.netlify/functions/catalogue",
-    "/.netlify/functions/timetable",
-    "/.netlify/functions/assessments",
-    "/.netlify/functions/suggestions",
-  ]) {
-    assert.ok(routerSource.includes(endpoint), `router is missing ${endpoint}`);
+  const llms = await read("llms.txt");
+  for (const route of site.ROUTES.filter((entry) => entry.public)) {
+    const endpoint = route.path;
+    assert.equal(typeof ROUTES[endpoint].handler, "function", `router is missing ${endpoint}`);
     assert.ok(HOME_MARKDOWN.includes(endpoint), `home Markdown is missing ${endpoint}`);
-    assert.ok((await read("llms.txt")).includes(endpoint), `llms.txt is missing ${endpoint}`);
+    assert.ok(llms.includes(endpoint), `llms.txt is missing ${endpoint}`);
   }
   assert.ok(HOME_MARKDOWN.includes("## When to use this"));
-  assert.ok((await read("llms.txt")).includes("## When to use this"));
+  assert.ok(llms.includes("## When to use this"));
 });
 
 test("each document is substantial and internally consistent", () => {

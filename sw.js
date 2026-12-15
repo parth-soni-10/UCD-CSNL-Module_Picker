@@ -30,30 +30,18 @@ const VERSION = (() => {
   }
 })();
 
+// The page URLs and shell assets come from the one site list. The version
+// stamp keeps the worker and the list it reads on one deploy.
+importScripts(`/site.js?v=${VERSION}`);
+
 let version = VERSION; // the shell stamp this worker is holding
 let cacheName = `csnl-picker-v${version}`;
 
 /** The offline shell for one version stamp. */
 const shellUrls = (stamp) => [
-  "/",
-  "/index.html",
+  ...self.CSNLSite.shellPageUrls(),
   `/app.js?v=${stamp}`,
-  "/csnl-core.js",
-  "/best-plan.js",
-  "/styles.css",
-  "/time-undo.css",
-  "/time-undo.js",
-  "/stepper.css",
-  "/stepper.js",
-  "/inline-menu.css",
-  "/inline-menu.js",
-  "/switch-mode.css",
-  "/switch-mode.js",
-  "/manifest.webmanifest",
-  "/icon.svg",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/modules.json",
+  ...self.CSNLSite.SHELL_ASSETS,
 ];
 
 /** Fill a cache with one deploy's shell, ignoring any browser HTTP copy. */

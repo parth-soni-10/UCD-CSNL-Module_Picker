@@ -12,7 +12,9 @@
  * endpoint instead of repeating module names or counts.
  * ------------------------------------------------------------------------ */
 
-export const SITE = "https://ucdcsnlmodulepicker.pages.dev";
+import site from "../site.js";
+
+export const SITE = site.SITE;
 export const EMAIL = "soni.soni.parth@gmail.com";
 export const REPO = "https://github.com/parth-soni-10/UCD-CSNL-Module_Picker";
 export const DISCORD = "https://discord.gg/6Jp2hVFYdt";
@@ -22,6 +24,14 @@ export const UCD_TIMETABLE =
   "https://www.ucd.ie/students/course_search/generalreferencetimetable/";
 
 const lines = (...parts) => parts.join("\n").trim() + "\n";
+
+// The published pages with a Markdown form, in the one page list's order.
+const MARKDOWN_PAGES = site.PAGES.filter((page) => page.path !== null && page.markdown);
+const markdownAliases = MARKDOWN_PAGES.map((page) => `\`${page.markdown}\``);
+const aliasList =
+  markdownAliases.length > 1
+    ? `${markdownAliases.slice(0, -1).join(", ")} and ${markdownAliases[markdownAliases.length - 1]}`
+    : markdownAliases.join("");
 
 export const HOME_MARKDOWN = lines(
   "# CSNL Module Picker",
@@ -69,7 +79,7 @@ export const HOME_MARKDOWN = lines(
   "deployment, unauthenticated and without cookies. Read the site as an agent:",
   "",
   "- `GET /` with `Accept: text/markdown` returns this document; `Accept: text/html` returns the app.",
-  "- `/index.md`, `/about.md`, `/contact.md` and `/privacy.md` always return Markdown.",
+  `- ${aliasList} always return Markdown.`,
   "- `/llms.txt` is the compact guide and `/sitemap.xml` lists every published page.",
   "- An unknown path requested as Markdown returns HTTP 404 with a Markdown body; as HTML it",
   "  returns the site's 404 page, also with HTTP 404.",
@@ -383,27 +393,30 @@ export function negotiate(header) {
   return "not-acceptable";
 }
 
-export const DOCUMENTS = new Map([
-  ["/", { markdown: HOME_MARKDOWN, alternate: "/index.md", file: "/index.html" }],
-  ["/about", { markdown: ABOUT_MARKDOWN, alternate: "/about.md", file: "/about.html" }],
-  ["/contact", { markdown: CONTACT_MARKDOWN, alternate: "/contact.md", file: "/contact.html" }],
-  ["/privacy", { markdown: PRIVACY_MARKDOWN, alternate: "/privacy.md", file: "/privacy.html" }],
-]);
+// The Markdown body for each page file; which pages exist, their addresses and
+// their aliases all come from site.js.
+const PAGE_MARKDOWN = {
+  "index.html": HOME_MARKDOWN,
+  "about.html": ABOUT_MARKDOWN,
+  "contact.html": CONTACT_MARKDOWN,
+  "privacy.html": PRIVACY_MARKDOWN,
+};
 
-export const MARKDOWN_ALIASES = new Map([
-  ["/index.md", HOME_MARKDOWN],
-  ["/about.md", ABOUT_MARKDOWN],
-  ["/contact.md", CONTACT_MARKDOWN],
-  ["/privacy.md", PRIVACY_MARKDOWN],
-]);
+export const DOCUMENTS = new Map(
+  MARKDOWN_PAGES.map((page) => [
+    page.path,
+    { markdown: PAGE_MARKDOWN[page.file], alternate: page.markdown, file: `/${page.file}` },
+  ])
+);
+
+export const MARKDOWN_ALIASES = new Map(
+  MARKDOWN_PAGES.map((page) => [page.markdown, PAGE_MARKDOWN[page.file]])
+);
 
 /** Clean URLs are canonical; the `.html` files stay as aliases that redirect. */
-export const HTML_ALIASES = new Map([
-  ["/index.html", "/"],
-  ["/about.html", "/about"],
-  ["/contact.html", "/contact"],
-  ["/privacy.html", "/privacy"],
-]);
+export const HTML_ALIASES = new Map(
+  site.PAGES.filter((page) => page.path !== null).map((page) => [`/${page.file}`, page.path])
+);
 
 /** Add Accept to a Vary header without dropping what is already there. */
 export function mergeVary(headers) {

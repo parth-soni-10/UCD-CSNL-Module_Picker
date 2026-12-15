@@ -55,6 +55,7 @@ import assessmentsModule from "../netlify/functions/assessments.js";
 import timetableModule from "../netlify/functions/timetable.js";
 import refreshModule from "../netlify/functions/refresh-catalogue.js";
 import suggestionsModule from "../netlify/functions/suggestions.js";
+import site from "../site.js";
 import {
   DOCUMENTS,
   HTML_ALIASES,
@@ -66,13 +67,23 @@ import {
   notFoundMarkdown,
 } from "./_agent-docs.js";
 
-const ROUTES = {
-  "/.netlify/functions/catalogue": catalogueModule,
-  "/.netlify/functions/assessments": assessmentsModule,
-  "/.netlify/functions/timetable": timetableModule,
-  "/.netlify/functions/refresh-catalogue": refreshModule,
-  "/.netlify/functions/suggestions": suggestionsModule,
+// The handler each module file exports, keyed by its repository path. The
+// route addresses themselves come from the one list in site.js; adding a
+// route there without a handler here stops the function at load time.
+const HANDLERS = {
+  "netlify/functions/catalogue.js": catalogueModule,
+  "netlify/functions/assessments.js": assessmentsModule,
+  "netlify/functions/timetable.js": timetableModule,
+  "netlify/functions/refresh-catalogue.js": refreshModule,
+  "netlify/functions/suggestions.js": suggestionsModule,
 };
+
+export const ROUTES = {};
+for (const route of site.ROUTES) {
+  const handler = HANDLERS[route.module];
+  if (!handler) throw new Error(`router: no handler for route ${route.path} (${route.module})`);
+  ROUTES[route.path] = handler;
+}
 
 /** KV-backed stand-in for the blob stores the functions expect, carrying the platform
     constraint the modules need to know about: a Workers free-plan invocation
