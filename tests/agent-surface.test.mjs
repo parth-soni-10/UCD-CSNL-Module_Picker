@@ -408,7 +408,11 @@ test("robots.txt and the machine-readable files agree on the sitemap", async () 
   assert.ok(llms.includes(`${SITE}/sitemap.xml`));
 });
 
-/** The rules in _headers that apply to one path, later rules winning. */
+/**
+ * The headers Cloudflare Pages sends for one path: every matching rule applies,
+ * repeated headers are joined with a comma, and `! Name` removes what earlier
+ * rules added.
+ */
 function headersFor(text, pathname) {
   const rules = [];
   let current = null;
@@ -416,13 +420,19 @@ function headersFor(text, pathname) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#")) continue;
     if (!line.startsWith(" ") && !line.startsWith("\t")) {
-      current = { pattern: trimmed, headers: {} };
+      current = { pattern: trimmed, headers: [] };
       rules.push(current);
       continue;
     }
     if (!current) continue;
+    if (trimmed.startsWith("! ")) {
+      current.headers.push({ name: trimmed.slice(2).trim(), detach: true });
+      continue;
+    }
     const index = trimmed.indexOf(":");
-    if (index > 0) current.headers[trimmed.slice(0, index)] = trimmed.slice(index + 1).trim();
+    if (index > 0) {
+      current.headers.push({ name: trimmed.slice(0, index), value: trimmed.slice(index + 1).trim() });
+    }
   }
   const hits = (pattern) => {
     if (pattern === "/*") return true;
@@ -434,8 +444,21 @@ function headersFor(text, pathname) {
     return pattern === pathname;
   };
   const headers = {};
-  for (const rule of rules) if (hits(rule.pattern)) Object.assign(headers, rule.headers);
-  return headers;
+  for (const rule of rules) {
+    if (!hits(rule.pattern)) continue;
+    for (const header of rule.headers) {
+      const key = header.name.toLowerCase();
+      if (header.detach) {
+        delete headers[key];
+        continue;
+      }
+      if (headers[key]) headers[key].value += `, ${header.value}`;
+      else headers[key] = { name: header.name, value: header.value };
+    }
+  }
+  const result = {};
+  for (const header of Object.values(headers)) result[header.name] = header.value;
+  return result;
 }
 
 test("a page document is never cached long, and the shell's assets are", async () => {
@@ -457,6 +480,26 @@ test("a page document is never cached long, and the shell's assets are", async (
   }
   assert.match(headersFor(rules, "/fonts/Geist-Regular.woff2")["Cache-Control"] || "", /immutable/);
   assert.match(headersFor(rules, "/icon-512.png")["Cache-Control"] || "", /immutable/);
+});
+
+test("the worker gets one revalidation instruction and no max-age", async () => {
+  const rules = await read("_headers");
+  const cache = headersFor(rules, "/sw.js")["Cache-Control"] || "";
+  assert.equal(
+    cache,
+    "no-cache",
+    `/sw.js must get Cache-Control: no-cache alone, got "${cache}"`
+  );
+  assert.doesNotMatch(cache, /max-age/i, "the worker must not carry a max-age");
+  assert.ok(!cache.includes(","), "the worker must not get joined caching instructions");
+  // Detaching the broad /*.js value for the worker leaves every other script alone.
+  for (const script of ["/app.js", "/site.js", "/best-plan.js"]) {
+    assert.equal(
+      headersFor(rules, script)["Cache-Control"],
+      "public, max-age=604800, must-revalidate",
+      `${script} must keep the long asset cache`
+    );
+  }
 });
 
 test("the page names the shell version, and the worker refills the shell on it", async () => {
