@@ -69,8 +69,11 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # The worker must be re-read on each visit, or a deploy's new shell waits for
-# the browser to expire it. Both rules come after /*.js so they win.
+# the browser to expire it. `/*.js` also matches /sw.js, and Pages joins the
+# Cache-Control values of every matching rule, so detach that value and set the
+# worker's one policy on its own.
 /sw.js
+  ! Cache-Control
   Cache-Control: no-cache
 # Data, not code: revalidate it so a catalogue refresh shows up.
 /modules.json
