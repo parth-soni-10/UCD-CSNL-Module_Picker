@@ -79,7 +79,7 @@
   padding: 30px clamp(20px, 4vw, 40px) 36px;
 }
 
-.doc-eyebrow {
+.doc-card .doc-eyebrow {
   margin: 0 0 10px;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -95,14 +95,14 @@
   letter-spacing: -0.02em;
 }
 
-.doc-lede {
+.doc-card .doc-lede {
   margin: 0 0 8px;
   font-size: 16px;
   color: var(--text-2);
   max-width: 66ch;
 }
 
-.doc-updated {
+.doc-card .doc-updated {
   margin: 0;
   font-size: 12.5px;
   color: var(--text-3);
@@ -177,12 +177,13 @@
   border: 0;
 }
 
-.doc-facts {
+.doc-card .doc-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
   margin: 18px 0 4px;
   padding: 0;
+  max-width: none;
   list-style: none;
 }
 
@@ -210,17 +211,14 @@
   font-weight: 600;
 }
 
-.doc-note {
+.doc-card .doc-note {
   margin: 24px 0 0;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   border-radius: 10px;
   background: var(--surface-2);
-}
-
-.doc-note p {
-  margin: 0;
+  max-width: none;
   font-size: 13.5px;
 }
 
@@ -245,6 +243,30 @@
   background: var(--accent-hover);
   color: var(--accent-text);
   text-decoration: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .doc-card a.doc-cta {
+    background: var(--accent-solid);
+    color: #fff;
+    border-color: color-mix(in srgb, var(--accent-solid) 70%, #000);
+  }
+
+  :root:not([data-theme]) .doc-card a.doc-cta:hover {
+    background: var(--accent-solid-hover);
+    color: #fff;
+  }
+}
+
+[data-theme="dark"] .doc-card a.doc-cta {
+  background: var(--accent-solid);
+  color: #fff;
+  border-color: color-mix(in srgb, var(--accent-solid) 70%, #000);
+}
+
+[data-theme="dark"] .doc-card a.doc-cta:hover {
+  background: var(--accent-solid-hover);
+  color: #fff;
 }
 
 .doc-footnote {

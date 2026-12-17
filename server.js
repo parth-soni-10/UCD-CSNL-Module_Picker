@@ -35,6 +35,10 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".woff2": "font/woff2",
 };
 
 const server = http.createServer(async (req, res) => {
@@ -102,7 +106,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Static files
-  let filePath = path.join(ROOT, url.pathname === "/" ? "index.html" : url.pathname);
+  const cleanPages = { "/about": "about.html", "/contact": "contact.html", "/privacy": "privacy.html" };
+  const staticPath = url.pathname === "/" ? "index.html" : cleanPages[url.pathname] || url.pathname;
+  let filePath = path.join(ROOT, staticPath);
   // basic traversal guard - the separator matters, or a sibling folder such as
   // `<root>only` would pass a bare prefix test
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
@@ -111,9 +117,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   fs.stat(filePath, (err, stats) => {
+    let status = 200;
     if (err || !stats.isFile()) {
-      // fall back to index.html for unknown paths (SPA-lite)
-      filePath = path.join(ROOT, "index.html");
+      filePath = path.join(ROOT, "404.html");
+      status = 404;
     }
     fs.readFile(filePath, (err2, data) => {
       if (err2) {
@@ -122,7 +129,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
+    res.writeHead(status, {
       "Content-Type": MIME[ext] || "application/octet-stream",
       // HTML must always revalidate (it references versioned scripts);
       // other assets may live briefly in the browser cache.

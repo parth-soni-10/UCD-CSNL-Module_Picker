@@ -7,7 +7,6 @@
 //   - server.js                - the local dev server's function mounts
 //   - sw.js                    - the offline shell's page URLs and assets
 //   - tools/build-sitemap.mjs  - the sitemap's URLs, source files and priorities
-//   - tools/deploy-pages.mjs   - the upload already contains every file listed
 //
 // There are no dependencies and no DOM use, so it runs unchanged in the browser,
 // in a service worker (importScripts), in Node and in a Cloudflare Pages Function.
@@ -106,12 +105,12 @@
   ];
 
   // The page addresses the offline shell caches: each marked page's canonical
-  // path and its HTML file, in the page list's order.
+  // path, in the page list's order.
   function shellPageUrls() {
     var urls = [];
     for (var i = 0; i < PAGES.length; i++) {
       if (!PAGES[i].shell) continue;
-      urls.push(PAGES[i].path, "/" + PAGES[i].file);
+      urls.push(PAGES[i].path);
     }
     return urls;
   }

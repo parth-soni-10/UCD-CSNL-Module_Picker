@@ -5,7 +5,7 @@
 // intercepted the POST at "/" and filed it in a dashboard. Nothing scans markup
 // on Cloudflare and nothing intercepts "/", so the same form was POSTing into
 // an asset layer that answers 405 - accepted by the browser, stored nowhere.
-// The submission now comes here instead, through the Worker the way every other
+// The submission now comes here instead, through the Pages Function the way every other
 // endpoint in this repo does.
 //
 // Storage is the same injected backend the catalogue and assessments use

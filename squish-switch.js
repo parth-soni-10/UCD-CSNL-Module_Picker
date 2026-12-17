@@ -132,8 +132,6 @@
     if (this.input) {
       this.host.classList.add('squish-switch');
       this.input.classList.add('squish-switch__input');
-      this.input.setAttribute('aria-hidden', 'true');
-      this.input.tabIndex = -1;
     } else {
       el.classList.add('squish-switch');
       if (!el.hasAttribute('role')) el.setAttribute('role', 'switch');

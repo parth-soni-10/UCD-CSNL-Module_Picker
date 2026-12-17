@@ -144,6 +144,7 @@
     this.menu = document.createElement('div');
     this.menu.className = 'glide-select__menu';
     this.menu.dataset.state = 'closed';
+    this.menu.style.display = 'none';
     this.menu.dataset.side = opts.placement || el.getAttribute('data-glide-side') || 'bottom';
     this.menu.dataset.align = 'left';
     this.list = document.createElement('div');
@@ -206,7 +207,7 @@
     });
 
     this.list.addEventListener('pointerdown', function (e) {
-      if (self.scrub || e.button !== 0) return;
+      if (e.pointerType === 'touch' || self.scrub || e.button !== 0) return;
       try { self.list.setPointerCapture(e.pointerId); } catch (_) {}
       self.scrub = { id: e.pointerId };
       self.instant = true;

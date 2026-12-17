@@ -20,7 +20,7 @@
 //   3. the committed modules.json (same data, frozen) - served if both are
 //      unreachable. Timings stay live regardless of which list is served.
 //
-// Persistence: Netlify Blobs in production (zero-config from functions);
+// Persistence: Cloudflare KV in production (wired by functions/_router.js);
 // in-memory cache on the local dev server. Both are guarded, so the function
 // works even without @netlify/blobs installed.
 
@@ -454,6 +454,8 @@ exports.handler = async (event) => {
       const themes = cat.themes || [];
       const courses = themes.flatMap((t) => t.courses || []);
       const withAssess = courses.filter((c) => Array.isArray(c.assessments) && c.assessments.length);
+      const { peekStored } = require("./assessments.js");
+      const assessStore = await peekStored().catch(() => null);
       // The final-exam rule is written once, in assessments.js, so this count
       // cannot drift from the verdict the site actually uses. Required here,
       // inside the handler: assessments.js requires this module at load time,
@@ -477,6 +479,7 @@ exports.handler = async (event) => {
             ok: withAssess.length > 0,
             modules: withAssess.length,
             examModules: examCount,
+            generatedAt: (assessStore && assessStore.generatedAt) || null,
           },
         }),
       };

@@ -121,9 +121,6 @@
 
     var label = opts.label || group.getAttribute('data-jelly-aria-label') || group.getAttribute('aria-label');
     if (label) group.setAttribute('aria-label', label);
-    if (group.getAttribute('role') !== 'tablist' && group.getAttribute('role') !== 'radiogroup') {
-      group.setAttribute('role', 'radiogroup');
-    }
     if (group.hasAttribute('data-jelly-disabled')) group.setAttribute('data-disabled', '');
 
     this.collect();
@@ -160,7 +157,7 @@
         el.setAttribute('role', 'radio');
         el.setAttribute('aria-checked', isOn(el) ? 'true' : 'false');
       }
-      el.setAttribute('tabindex', '-1');
+      if (this.owns || el.getAttribute('role') === 'tab') el.setAttribute('tabindex', '-1');
     }
     // The decorative indicator a tab strip may ship with is redundant now.
     for (var k = 0; k < group.children.length; k++) {
@@ -203,9 +200,13 @@
       else if (e.key === 'End') next = self.step(n, -1);
       else if (e.key === ' ' || e.key === 'Enter') next = i;
       if (next === null || next === undefined) return;
-      e.preventDefault();
       var target = self.items[next];
       if (!target || target.disabled) return;
+      var isActivation = e.key === ' ' || e.key === 'Enter';
+      if (isActivation && !self.owns && target.getAttribute('role') !== 'radio' && target.getAttribute('role') !== 'tab') {
+        return;
+      }
+      e.preventDefault();
       self.clickAt = Date.now();
       if (next !== i) target.click();
       else if (target.getAttribute('role') === 'radio' || target.getAttribute('role') === 'tab') target.click();
@@ -306,7 +307,7 @@
       var on = i === this.sel;
       this.setAttr(el, 'data-on', on ? 'true' : 'false');
       if (this.owns) this.setAttr(el, 'aria-checked', on ? 'true' : 'false');
-      if (tabindexSet) this.setAttr(el, 'tabindex', on ? '0' : '-1');
+      if (tabindexSet && (this.owns || el.getAttribute('role') === 'tab')) this.setAttr(el, 'tabindex', on ? '0' : '-1');
     }
   };
 

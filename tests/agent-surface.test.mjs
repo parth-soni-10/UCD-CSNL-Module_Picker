@@ -494,7 +494,11 @@ test("a page document is never cached long, and the shell's assets are", async (
       `${asset} should keep a long cache`
     );
   }
-  assert.match(headersFor(rules, "/fonts/Geist-Regular.woff2")["Cache-Control"] || "", /immutable/);
+  assert.equal(
+    headersFor(rules, "/fonts/Geist-Regular.woff2")["Cache-Control"],
+    "public, max-age=31536000, immutable",
+    "font cache header must not be duplicated"
+  );
   assert.match(headersFor(rules, "/icon-512.png")["Cache-Control"] || "", /immutable/);
 });
 
@@ -540,7 +544,8 @@ test("the page names the shell version, and the worker refills the shell on it",
     sw.indexOf("async function navigate") < sw.indexOf('cache.match(key)'),
     "the navigation path must ask the network before the cache"
   );
-  assert.match(sw, /await cache.match\("\/index.html"\)/, "the offline shell fallback must stay");
+  assert.match(sw, /fill\(cacheName, version, false\)/, "install should use the normal HTTP cache");
+  assert.match(sw, /await cache\.match\("\/"\)/, "the offline shell fallback must stay");
 });
 
 test("the trust pages are not excluded from the upload", async () => {

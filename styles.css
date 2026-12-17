@@ -71,7 +71,7 @@
   --surface-2: #f1f2f5;
   --surface-3: #e9ebef;
   --border: #e2e4ea;
-  --border-strong: #c8ccd6;
+  --border-strong: #7f8794;
   --text: #17181c;
   --text-2: #555c66;
   /* Muted text. #7a828e measured 3.25:1 on --surface-3 and 3.88:1 on white,
@@ -91,6 +91,13 @@
   --danger-soft: #fef2f2;
   --danger-border: #f3c1c1;
 
+  --exam: var(--danger);
+  --exam-soft: var(--danger-soft);
+  --exam-border: var(--danger-border);
+  --warn: #7c4a03;
+  --warn-soft: #fffbeb;
+  --warn-border: #f2d48f;
+
   --ok: #047857;
   --ok-soft: #ecfdf5;
   --ok-border: #b7e4cf;
@@ -108,7 +115,7 @@
   --surface-2: #1d2128;
   --surface-3: #232830;
   --border: #262b33;
-  --border-strong: #3a4150;
+  --border-strong: #6b7385;
   --text: #e8eaf0;
   --text-2: #a7aebb;
   --text-3: #858d9b;
@@ -126,6 +133,13 @@
   --danger-bright: #ef4444;
   --danger-soft: rgba(248, 113, 113, 0.1);
   --danger-border: rgba(248, 113, 113, 0.35);
+
+  --exam: var(--danger);
+  --exam-soft: var(--danger-soft);
+  --exam-border: var(--danger-border);
+  --warn: #f2d48f;
+  --warn-soft: rgba(251, 191, 36, 0.09);
+  --warn-border: rgba(251, 191, 36, 0.32);
 
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.1);
@@ -182,7 +196,7 @@
     --surface-2: #1d2128;
     --surface-3: #232830;
     --border: #262b33;
-    --border-strong: #3a4150;
+    --border-strong: #6b7385;
     --text: #e8eaf0;
     --text-2: #a7aebb;
     --text-3: #858d9b;
@@ -198,6 +212,12 @@
     --danger-bright: #ef4444;
     --danger-soft: rgba(248, 113, 113, 0.1);
     --danger-border: rgba(248, 113, 113, 0.35);
+    --exam: var(--danger);
+    --exam-soft: var(--danger-soft);
+    --exam-border: var(--danger-border);
+    --warn: #f2d48f;
+    --warn-soft: rgba(251, 191, 36, 0.09);
+    --warn-border: rgba(251, 191, 36, 0.32);
     --ok: #34d399;
     --ok-soft: rgba(52, 211, 153, 0.1);
     --ok-border: rgba(52, 211, 153, 0.35);
@@ -275,7 +295,7 @@ h1,
 h2,
 h3,
 #main-content {
-  scroll-margin-top: 84px;
+  scroll-margin-top: calc(var(--topbar-h, 105px) + 12px);
   text-wrap: balance;
 }
 
@@ -300,8 +320,8 @@ body {
 }
 
 :focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
   border-radius: 6px;
 }
 
@@ -788,7 +808,7 @@ body {
 .input:focus-visible,
 .search:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow: 0 0 0 3px var(--accent);
 }
 
 .search {
@@ -836,7 +856,7 @@ body {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 4px 11px;
   font-size: 12px;
@@ -943,7 +963,7 @@ body {
 
 .btn-secondary {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -954,7 +974,7 @@ body {
 
 .btn-ghost {
   background: transparent;
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--text-2);
 }
 
@@ -1033,7 +1053,7 @@ body {
 .theme-count {
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--text-3);
+  color: var(--text-2);
   background: var(--surface-3);
   border-radius: 999px;
   padding: 1px 8px;
@@ -1211,7 +1231,7 @@ body {
 
 .badge.fail {
   background: var(--danger-soft);
-  color: var(--danger-bright);
+  color: var(--danger);
   border: 1px solid var(--danger-border);
 }
 
@@ -1268,7 +1288,7 @@ body {
 
 .offering:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  box-shadow: 0 0 0 3px var(--accent);
 }
 
 .offering input[type="checkbox"] {
@@ -1308,6 +1328,10 @@ body {
   color: var(--text-3);
   margin-top: 2px;
   font-family: var(--font-mono);
+}
+
+.offering.checked .off-meta {
+  color: var(--text-2);
 }
 
 .note {
@@ -1589,7 +1613,7 @@ body {
   padding: 2px 7px;
   border-radius: 999px;
   background: var(--surface-3);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .plan-badge.exact {
@@ -1862,6 +1886,7 @@ body {
 .ev-tooltip.show {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
 .ev-tooltip .tt-title {
@@ -2498,11 +2523,10 @@ body {
 .pref.squish-switch {
   gap: 7px;
   --ss-font: 12px;
-  --ss-track: var(--border);
+  --ss-track: var(--border-strong);
   --ss-track-on: var(--accent);
   --ss-thumb-color: #fff;
 }
-[data-theme="dark"] .pref.squish-switch { --ss-track: #333a46; }
 /* Number field: the kit turns it into a text field to keep half-typed values
    ("1.", "-") alive, so the host styles its class rather than its type. */
 .pref input[type="number"],
@@ -2680,6 +2704,7 @@ body {
 
 .best-plan .plan-hint {
   margin: 0 0 10px;
+  max-width: 68ch;
 }
 
 .best-plan-rules {
@@ -2698,6 +2723,7 @@ body {
   font-size: 12.5px;
   color: var(--text);
   overflow-wrap: anywhere;
+  max-width: 68ch;
 }
 
 .best-plan-passed {
@@ -3376,9 +3402,7 @@ body {
   border-radius: 16px;
   text-decoration: none;
   color: #fff;
-  background:
-    radial-gradient(120% 200% at 0% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 45%),
-    linear-gradient(135deg, #5865f2 0%, #4752c4 55%, #6d5ae8 100%);
+  background: linear-gradient(135deg, #5865f2 0%, #4752c4 55%, #6d5ae8 100%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 10px 30px rgba(88, 101, 242, 0.35);
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
@@ -3435,7 +3459,7 @@ body {
 .discord-cta-copy span {
   font-size: 12.5px;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.82);
+  color: #fff;
 }
 
 .discord-cta-pill {
@@ -3592,6 +3616,76 @@ body {
   .best-plan .btn,
   .best-plan .bp-use,
   .best-plan .bp-chip-x {
+    min-height: 44px;
+  }
+}
+
+/* Keep the remaining phone controls at a 44px minimum tap target. */
+@media (max-width: 640px) {
+  .btn,
+  .icon-btn,
+  .ts-chip,
+  .sem-chip,
+  .timing-summary[data-rubber-segment] .ts-chip,
+  .swap-offering,
+  .cmp-pick,
+  .report-link,
+  .add-core-btn {
+    min-height: 44px;
+  }
+  .btn {
+    padding: 10px 14px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .ts-chip,
+  .sem-chip,
+  .timing-summary[data-rubber-segment] .ts-chip {
+    padding: 10px 14px;
+    align-items: center;
+  }
+  .swap-offering {
+    padding: 10px 12px;
+  }
+  .timetable-tools > .glide-select .glide-select__trigger,
+  .plan-controls > .glide-select .glide-select__trigger {
+    height: 44px;
+  }
+  .glide-select__menu {
+    --gs-row: 44px;
+  }
+  .stp[data-stp-size="sm"] {
+    --stp-btn: 44px;
+    --stp-font: 16px;
+  }
+  .pref.squish-switch {
+    min-height: 44px;
+  }
+  .im-trigger {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+  }
+  .im-item {
+    min-height: 44px;
+  }
+  .cmp-pick,
+  .report-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 6px;
+  }
+  .csnl-source,
+  .fn-links a,
+  .doc-nav a,
+  .doc-card a.doc-cta {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
   }
 }

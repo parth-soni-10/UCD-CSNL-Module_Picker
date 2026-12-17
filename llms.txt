@@ -15,13 +15,13 @@ cookieless count that collects no personal data.
 Use this site when the task is one of these:
 
 - **Choosing CSNL modules for a year.** Every module on UCD's CSNL streams list is shown with
-  credits, core/optional status, semester and the lecturer's comments.
+  credits, core/optional status, semester and UCD's own comments from the CSNL streams page.
 - **Checking whether two modules clash.** Selecting modules draws a weekly grid; overlapping
   classes are flagged. Two finals at the same time in the same trimester are a clash too, and a
   final never clashes with a class. Same-time classes in different trimesters are not a clash,
   because they never run together.
 - **Finding a combination that hits a credit target.** The planner searches for clash-free sets at
-  30, 60 or 90 credits, optionally avoiding 9am starts, Fridays or too many classes in a day.
+  a 5–120 credit target (for example 30, 60 or 90 credits), optionally avoiding 9am starts, Fridays or too many classes in a day.
 - **Avoiding final exams.** Assessment components from each module's UCD page drive an exam-free
   filter and a no-final-exam plan mode.
 - **Reading a module's live timetable.** Day, time, weeks, trimester and room come from UCD's
