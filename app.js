@@ -118,6 +118,7 @@ const els = {
   prefMaxPerDay: document.getElementById("pref-max-per-day"),
   exportSelBtn: document.getElementById("export-sel-btn"),
   importSelInput: document.getElementById("import-sel-input"),
+  importSelBtn: document.getElementById("import-sel-btn"),
   compareBar: document.getElementById("compare-bar"),
   compareTable: document.getElementById("compare-table"),
   addCodeInput: document.getElementById("add-code-input"),
@@ -184,6 +185,9 @@ els.bootRetry.addEventListener("click", () => location.reload());
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+const scrollBehavior = () =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
 function offeringKey(cls) {
   return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
@@ -871,7 +875,7 @@ function renderDataFreshness() {
     const a = serviceHealth.assessments || {};
     if (a.ok && a.generatedAt) bits.push(`exam data refreshed ${ago(Date.parse(a.generatedAt))}`);
     else if (a.ok === false) bits.push("exam data unavailable");
-    if (serviceHealth.verified) bits.push(`catalogue verified ${serviceHealth.pageUpdated || ""}`.trim());
+    if (serviceHealth.verified) bits.push(`UCD CSNL list updated ${serviceHealth.pageUpdated || ""}`.trim());
   } else if (lastAssessAt) {
     bits.push(`exam data refreshed ${ago(lastAssessAt)}`);
   }
@@ -946,6 +950,7 @@ function importSelectionFile(file) {
   reader.readAsText(file);
 }
 if (els.exportSelBtn) els.exportSelBtn.addEventListener("click", exportSelectionFile);
+if (els.importSelBtn) els.importSelBtn.addEventListener("click", () => els.importSelInput && els.importSelInput.click());
 if (els.importSelInput) {
   els.importSelInput.addEventListener("change", () => {
     const f = els.importSelInput.files && els.importSelInput.files[0];
@@ -1031,7 +1036,7 @@ if (els.compareBar) {
   els.compareBar.addEventListener("click", (e) => {
     if (e.target.closest(".btn-compare-go")) {
       renderCompareTable();
-      els.compareTable.scrollIntoView({ behavior: "smooth", block: "center" });
+      els.compareTable.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     } else if (e.target.closest(".btn-compare-clear")) {
       comparePick.clear();
       document.querySelectorAll(".cmp-toggle").forEach((t) => (t.checked = false));
@@ -1315,7 +1320,7 @@ function renderCourseCard(c, over) {
         .map((a) => {
           const d = String(a.description || "");
           const type = d.includes(":") ? d.slice(0, d.indexOf(":")).trim() : d.slice(0, 26).trim();
-          const isExam = /^\s*exam/i.test(d) && /end\s+of\s+(the\s+)?(trimester|semester)/i.test(a.timing || "") || /\bfinal\s+exam/i.test(d);
+          const isExam = clientHasFinalExam([a]);
           const isMidterm = /^\s*exam/i.test(d) && !isExam;
           return `<span class="assess-chip${isExam ? " final" : ""}${isMidterm ? " midterm" : ""}" title="${esc(d)} - ${esc(a.timing)}${a.weight == null ? "" : " · " + a.weight + "%"}">` +
             `${esc(type)}<strong>${a.weight == null ? "" : " " + a.weight + "%"}</strong></span>`;
@@ -1706,7 +1711,7 @@ function evTooltipMarkup(info, data, cls, code) {
     : "";
   const weeks = cls.weeks && cls.weeks.length ? `Weeks ${cls.weeks[0]}-${cls.weeks[cls.weeks.length - 1]}` : "";
   return `
-    <div class="ev-tooltip" role="tooltip">
+    <div class="ev-tooltip" role="group" aria-label="Class details">
       <div class="tt-title">${esc(info.title)} <span class="mono">${esc(code)}</span></div>
       <div class="tt-sub">${data && data.year ? esc(data.year) + " · " : ""}${esc(cls.typeLabel)} ${esc(cls.day)} ${esc(cls.startTime)}-${esc(cls.endTime)}</div>
       <div class="tt-divider"></div>
@@ -1796,30 +1801,35 @@ function renderTimetable() {
           tip.style.bottom = "calc(100% + 8px)";
         }
       };
+      const showTip = () => {
+        placeTip();
+        tip.classList.add("show");
+      };
+      const hideTip = () => tip.classList.remove("show");
       if (window.matchMedia("(pointer: coarse)").matches) {
         // Touch has no hover - a tap toggles the tooltip (tap elsewhere closes).
         el.addEventListener("click", (e) => {
+          if (e.target.closest(".swap-offering")) return;
           e.stopPropagation();
           if (tip.classList.contains("show")) {
-            tip.classList.remove("show");
+            hideTip();
           } else {
             document.querySelectorAll(".ev-tooltip.show").forEach((t) => t.classList.remove("show"));
-            placeTip();
-            tip.classList.add("show");
+            showTip();
           }
         });
       } else {
-        el.addEventListener("mouseenter", () => {
-          placeTip();
-          tip.classList.add("show");
+        el.addEventListener("mouseenter", showTip);
+        el.addEventListener("mouseleave", () => {
+          if (!el.contains(document.activeElement)) hideTip();
         });
-        el.addEventListener("mouseleave", () => tip.classList.remove("show"));
-        el.addEventListener("focus", () => {
-          placeTip();
-          tip.classList.add("show");
-        });
-        el.addEventListener("blur", () => tip.classList.remove("show"));
       }
+      el.addEventListener("focusin", (e) => {
+        if (e.target.matches(":focus-visible") || el.matches(":focus-visible")) showTip();
+      });
+      el.addEventListener("focusout", (e) => {
+        if (!el.contains(e.relatedTarget)) hideTip();
+      });
     }
     events.push({ el, cls, code: s.code, dayIndex, start, end, order: events.length });
   }
@@ -2732,7 +2742,7 @@ function applyPlan(codes) {
   refreshUI();
   syncUrl();
   showToast(`Plan applied - ${sel.length} class${sel.length === 1 ? "" : "es"}.`, () => restoreSelection(snapshot, "Previous selection"));
-  els.planResults.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  els.planResults.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
 }
 
 els.planBtn.addEventListener("click", () => renderPlans(false));
@@ -3062,7 +3072,7 @@ function renderBestPlan(report, ctx) {
     <p class="bp-src muted">Read from this page: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)}, ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked, ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is the one set in Clash-Free Plans. Change any of them and press the button again.</p>
   `;
   el.focus({ preventScroll: true });
-  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  el.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
 }
 
 function runBestPlan() {
@@ -3577,7 +3587,7 @@ function locatePlanModules(codes, noExam) {
       setTimeout(() => card.classList.remove("flash"), 1500);
     }, 120 * i);
   });
-  cards[0].scrollIntoView({ behavior: "smooth", block: "center" });
+  cards[0].scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 }
 
 // Every CSNL module is already listed, so a valid code just jumps to its card.
@@ -3595,7 +3605,7 @@ function revealModule(code) {
   }
   card.classList.add("flash");
   setTimeout(() => card.classList.remove("flash"), 1500);
-  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 }
 
 function addModuleByCode(rawCode) {
@@ -3637,7 +3647,7 @@ els.courseList.addEventListener("click", (e) => {
     const code = report.dataset.report;
     els.suggestText.value = `Problem with ${code}: `;
     els.suggestText.focus();
-    els.suggestText.scrollIntoView({ behavior: "smooth", block: "center" });
+    els.suggestText.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     return;
   }
 });

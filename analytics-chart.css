@@ -87,7 +87,6 @@
 
 .ac-axis {
   fill: var(--ac-ink, currentColor);
-  opacity: .55;
   font-family: inherit;
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
@@ -152,7 +151,6 @@
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   color: var(--ac-ink, currentColor);
-  opacity: .62;
 }
 
 .ac-empty {

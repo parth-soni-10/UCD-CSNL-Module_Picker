@@ -1,7 +1,7 @@
 /**
  * UCD CSNL Module Picker - the routing half of this site's Pages Function.
  *
- * This file only adapts how the four functions under netlify/functions/ are
+ * This file only adapts how the five functions under netlify/functions/ are
  * hosted; Pages compiles this directory (see `functions/[[path]].js`, the
  * catch-all route) and it imports those files, so the scrapers, parsers and
  * caching have exactly one implementation. `node server.js` (the local dev

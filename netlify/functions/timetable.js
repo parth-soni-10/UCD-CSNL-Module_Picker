@@ -469,7 +469,10 @@ async function handler(event) {
   if (codes.length === 0) {
     return {
       statusCode: 200,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=60",
+      },
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
         source: "https://hub.ucd.ie/usis/ (UCD Hub)",
@@ -482,7 +485,10 @@ async function handler(event) {
   payload.results = { ...rejectedResults, ...payload.results };
   return {
     statusCode: 200,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": fresh ? "no-store" : "public, max-age=60",
+    },
     body: JSON.stringify(payload),
   };
 }

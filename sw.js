@@ -18,9 +18,9 @@
 // what stops a new page pairing with old CSS or JS (and the other way round):
 // the shell cache is renamed with the page, not with the worker alone.
 //
-// Everything the shell reads is fetched with `cache: "reload"` or
-// `cache: "no-cache"`, so a long HTTP cache on an asset can never hand this
-// worker the bytes of a previous deploy - see _headers.
+// Shell refills and refreshes use `cache: "reload"` or `cache: "no-cache"`, so a
+// long HTTP cache on an asset can never hand this worker the bytes of a previous
+// deploy - see _headers. The first install may use the browser's normal HTTP cache.
 
 const VERSION = (() => {
   try {
@@ -44,10 +44,10 @@ const shellUrls = (stamp) => [
   ...self.CSNLSite.SHELL_ASSETS,
 ];
 
-/** Fill a cache with one deploy's shell, ignoring any browser HTTP copy. */
-async function fill(name, stamp) {
+/** Fill a cache with one deploy's shell; a refill ignores any browser HTTP copy. */
+async function fill(name, stamp, reload = true) {
   const cache = await caches.open(name);
-  await cache.addAll(shellUrls(stamp).map((url) => new Request(url, { cache: "reload" })));
+  await cache.addAll(shellUrls(stamp).map((url) => new Request(url, reload ? { cache: "reload" } : undefined)));
   return cache;
 }
 
@@ -85,7 +85,7 @@ async function navigate(req, url) {
     const cache = await caches.open(cacheName);
     return (
       (await cache.match(key)) ||
-      (await cache.match("/index.html")) ||
+      (await cache.match("/")) ||
       new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } })
     );
   }
@@ -116,7 +116,7 @@ async function asset(req, url) {
 }
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(fill(cacheName, version).then(() => self.skipWaiting()));
+  event.waitUntil(fill(cacheName, version, false).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

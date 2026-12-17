@@ -93,6 +93,11 @@ label:has(> .squish-switch__input:checked) .squish-switch__track {
   outline-offset: 3px;
 }
 
+.squish-switch__input:focus-visible + .squish-switch__track {
+  outline: 2px solid var(--ss-focus);
+  outline-offset: 3px;
+}
+
 .squish-switch[disabled],
 .squish-switch[aria-disabled='true'] {
   opacity: 0.5;

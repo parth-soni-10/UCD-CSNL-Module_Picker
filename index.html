@@ -52,7 +52,7 @@
          is invented, and the module list is deliberately absent because it
          changes every academic year (read the catalogue endpoint instead).
          A JSON-LD block is data, not a script, so the CSP does not apply to
-         it - tools/check-csp-inline.py is told so explicitly. -->
+         it. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -164,7 +164,7 @@
       <div class="boot-card">
         <div class="boot-mark" aria-hidden="true">CS</div>
         <div class="boot-title">CSNL Module Picker</div>
-        <p id="boot-sub" class="boot-sub">Fetching live timetables from UCD…</p>
+        <p id="boot-sub" class="boot-sub">Plan a clash-free timetable for UCD's Computer Science (Negotiated Learning) master's. Independent, not UCD.</p>
         <div class="boot-track">
           <div id="boot-fill" class="boot-fill"></div>
           <div id="boot-percent" class="boot-percent" aria-hidden="true">0%</div>
@@ -180,7 +180,7 @@
           <div class="brand-mark" aria-hidden="true">CS</div>
           <div>
             <h1>CSNL Module Picker</h1>
-            <p>Build a clash-free timetable from UCD's live module timetables</p>
+            <p>Build a clash-free timetable for UCD's CSNL master's</p>
           </div>
         </div>
         <div class="topbar-actions">
@@ -227,7 +227,7 @@
 
     <div id="fetch-progress" class="fetch-progress hidden">
       <div class="fetch-progress-bar"><div id="fetch-progress-fill" class="fetch-progress-fill"></div></div>
-      <div id="fetch-progress-text" class="fetch-progress-text" aria-live="polite">Fetching live timetables from UCD, 0/70</div>
+      <div id="fetch-progress-text" class="fetch-progress-text" aria-live="polite">Fetching live timetables from UCD…</div>
     </div>
 
     <main class="layout" id="main-content">
@@ -263,9 +263,10 @@
       <section id="best-plan" class="panel best-plan" aria-labelledby="best-plan-title">
         <div class="panel-head">
           <h2 id="best-plan-title">Find my best plan</h2>
-          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning)</span>
+          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning) &middot; Independent, not UCD</span>
         </div>
         <p class="plan-hint">
+          Tick the modules you are considering in Available Modules below, then press the button.
           Builds the plan for you from the modules you have ticked, your semester and the
           modules you have already passed. Nothing is typed twice. It meets the CSNL rules
           first, then fills what you still need, then keeps the fewest timetable clashes and
@@ -356,7 +357,7 @@
             <button id="add-code-btn" class="btn btn-secondary" title="Fetch this module's live timetable from UCD">Add</button>
           </div>
           <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
-          <p class="add-code-hint">Only modules on UCD's CSNL list are offered. Everything is fetched live from UCD on every load.</p>
+          <p class="add-code-hint">Only modules on UCD's CSNL list are offered. Timings come from UCD and can be cached for up to 30 minutes.</p>
           <!-- The status chips are one single-choice filter, so they take Rubber
                Segment: the thumb crosses the gap between two statuses and lands
                on the new chip. The semester row above the timetable keeps Jelly
@@ -414,7 +415,8 @@
             </div>
             <div class="row">
               <button id="export-sel-btn" class="btn btn-ghost grow" title="Download every timetable's selection as a JSON file">Export</button>
-              <label class="btn btn-ghost grow import-label" title="Load a previously exported selection file">Import<input type="file" id="import-sel-input" accept="application/json,.json" hidden /></label>
+              <button type="button" id="import-sel-btn" class="btn btn-ghost grow" title="Load a previously exported selection file">Import</button>
+              <input type="file" id="import-sel-input" accept="application/json,.json" hidden />
             </div>
           </div>
         </div>
@@ -424,7 +426,7 @@
           <div class="panel-head">
             <h2>Clash-Free Plans</h2>
           </div>
-          <p class="plan-hint">Find module combinations that hit a credit target without timetable clashes (uses live UCD timings).</p>
+          <p class="plan-hint">Find module combinations that hit a custom credit target without timetable clashes. For the full 60-taught-credit plan, use Find my best plan above.</p>
           <div class="row plan-controls">
             <!-- The target is set by flicking the dial; the input inside is the
                  value and the keyboard path, so typing still works. -->
@@ -508,6 +510,7 @@
               <label>Leave this field empty: <input name="bot-field" /></label>
             </p>
             <p class="plan-hint">Found a missing module, a bug, or a feature idea? Send it our way.</p>
+            <p class="plan-hint">Stored only to handle your suggestion. See <a href="/privacy">Privacy</a>.</p>
             <label class="suggest-label" for="suggest-name">Name <span class="muted">(optional)</span></label>
             <input
               id="suggest-name"
@@ -596,7 +599,7 @@
           <div id="total-warning" class="total-warning hidden" role="alert" aria-live="polite"></div>
           <!-- tabindex: the grid scrolls sideways on a phone, so the keyboard
                needs to be able to reach the scroller. -->
-          <div class="timetable-wrap" tabindex="0">
+          <div class="timetable-wrap" tabindex="0" role="region" aria-label="Weekly timetable">
             <div id="timetable-grid" class="timetable-grid">
               <div id="timetable-events" class="timetable-events"></div>
             </div>
@@ -608,9 +611,9 @@
         <div class="footnote">
           <span class="fn-dot" aria-hidden="true"></span>
           <span>
-            Timings fetched live from
+            Timings come from
             <a href="https://www.ucd.ie/students/course_search/generalreferencetimetable/" target="_blank" rel="noopener">UCD's General Reference Timetable</a>
-            on every page load. Not an official UCD service. Built by
+            and are cached for up to 30 minutes. Not an official UCD service. Built by
             <a href="https://parth-portfolio-wb.pages.dev/" target="_blank" rel="noopener">Parth</a>.
             <!-- The trust pages and the machine-readable files a reader or an
                  agent checks next. Kept in the footnote so they exist on the
@@ -633,7 +636,7 @@
     <!-- Only one script, and it is same-origin: the deployed CSP is
          script-src 'self'. The service worker is registered from app.js - an
          inline registration here would be blocked by that policy. -->
-    <script src="glide-select.js"></script>
+    <script src="glide-select.js" defer></script>
     <script src="jelly-radio.js" defer></script>
     <script src="rubber-segment.js" defer></script>
     <script src="squish-switch.js" defer></script>
@@ -641,12 +644,12 @@
     <script src="animated-counter.js" defer></script>
     <script src="comet-dial.js" defer></script>
     <script src="analytics-chart.js" defer></script>
-    <script src="time-undo.js"></script>
-    <script src="stepper.js"></script>
-    <script src="inline-menu.js"></script>
+    <script src="time-undo.js" defer></script>
+    <script src="stepper.js" defer></script>
+    <script src="inline-menu.js" defer></script>
     <script src="switch-mode.js" defer></script>
-    <script src="csnl-core.js"></script>
-    <script src="best-plan.js"></script>
-    <script src="app.js?v=16"></script>
+    <script src="csnl-core.js" defer></script>
+    <script src="best-plan.js" defer></script>
+    <script src="app.js?v=17" defer></script>
   </body>
 </html>

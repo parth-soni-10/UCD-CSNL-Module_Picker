@@ -25,7 +25,7 @@
 // unlabelled week-12 in-class tests (COMP31010, COMP40610) or the exam-
 // period EEEN40680 sitting.
 //
-// Persistence: Netlify Blobs in production, in-memory cache locally. The map
+// Persistence: Cloudflare KV in production, in-memory cache locally. The map
 // is refreshed when older than TTL_MS; the scheduled refresh-catalogue run also
 // warms it. If UCD is unreachable the stored map is served with `stale: true`
 // so the UI can fall back gracefully instead of blocking the plan builder.

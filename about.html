@@ -148,7 +148,7 @@
         <p>
           It is for students on UCD's CSNL master's, and for anyone helping them plan. It answers
           one narrow question: if I take these modules, when am I in class, and do they collide? It
-          assumes you know the programme's rules and does not explain them.
+          shows the main credit rules in the planner, but does not replace your programme handbook.
         </p>
 
         <h2>What it does</h2>
@@ -158,8 +158,8 @@
             optional status, semester and UCD's own comments.
           </li>
           <li>
-            <strong>Fetches live class times</strong> for the modules you select: day, time, weeks,
-            trimester and room, read from UCD's General Reference Timetable.
+            <strong>Fetches live class times</strong> for every CSNL module when the page loads: day,
+            time, weeks, trimester and room, read from UCD's General Reference Timetable.
           </li>
           <li>
             <strong>Draws the week</strong> for Autumn, Spring or both, and marks overlapping
@@ -167,7 +167,7 @@
             never clashes with a class.
           </li>
           <li>
-            <strong>Plans toward a credit target</strong> at 30, 60 or 90 credits, and can avoid 9am
+            <strong>Plans toward a credit target</strong> at any 5–120 credit target (for example 30, 60 or 90 credits), and can avoid 9am
             starts, avoid Fridays or cap classes per day.
           </li>
           <li>
@@ -191,7 +191,7 @@
             target="_blank"
             rel="noopener"
             >General Reference Timetable</a
-          >, one module at a time, when you select it.
+          > when the page loads.
         </p>
         <p>
           The catalogue is re-checked when someone opens the site, and refreshed by a scheduled job
@@ -209,9 +209,9 @@
         <h2>How current it is, and what it cannot do</h2>
         <p>
           The module list is correct as of its last successful refresh. A module UCD adds between
-          refreshes can be missing until the next one. Class times are read from UCD each time you
-          build a timetable, so they are as current as UCD's own page at that moment, though UCD can
-          still move a room or a time afterwards. A module with no published timetable says so
+          refreshes can be missing until the next one. Class times are fetched from UCD when the page
+          loads and cached for up to 30 minutes; press Refresh Timings to fetch again. UCD can still
+          move a room or a time afterwards. A module with no published timetable says so
           instead of showing last year's times. Clash detection compares the week numbers UCD
           publishes, so it cannot predict a change UCD has not made yet. If UCD cannot be reached,
           the page reports that instead of showing an old timetable as current.
