@@ -7,7 +7,8 @@
 Live site: https://ucdcsnlmodulepicker.pages.dev/
 Source: https://github.com/parth-soni-10/UCD-CSNL-Module_Picker
 Maintainer: Parth Soni - soni.soni.parth@gmail.com
-Cost: free, no account, no cookies, no analytics.
+Cost: free, no account, no cookies. Page views are counted with Cloudflare Web Analytics, a
+cookieless count that collects no personal data.
 
 ## When to use this
 
@@ -92,5 +93,5 @@ curl -sS 'https://ucdcsnlmodulepicker.pages.dev/.netlify/functions/timetable?cod
 - [Module picker](https://ucdcsnlmodulepicker.pages.dev/): the app.
 - [About](https://ucdcsnlmodulepicker.pages.dev/about): what it does, who runs it, data sources.
 - [Contact](https://ucdcsnlmodulepicker.pages.dev/contact): email, suggestion form, Discord, issues.
-- [Privacy](https://ucdcsnlmodulepicker.pages.dev/privacy): localStorage, the suggestion store, logs.
+- [Privacy](https://ucdcsnlmodulepicker.pages.dev/privacy): localStorage, the suggestion store, logs, the cookieless page-view count.
 - [Sitemap](https://ucdcsnlmodulepicker.pages.dev/sitemap.xml)

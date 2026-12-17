@@ -16,7 +16,7 @@
     <meta property="og:title" content="Privacy - CSNL Module Picker" />
     <meta
       property="og:description"
-      content="No accounts, no cookies, no analytics. Selections stay in your browser; the suggestion form is the only thing stored on the server."
+      content="No accounts, no cookies. Cloudflare Web Analytics counts page views without cookies or personal data; selections stay in your browser."
     />
     <meta property="og:url" content="https://ucdcsnlmodulepicker.pages.dev/privacy" />
     <meta property="og:image" content="https://ucdcsnlmodulepicker.pages.dev/og-image.png" />
@@ -25,7 +25,7 @@
     <meta name="twitter:title" content="Privacy - CSNL Module Picker" />
     <meta
       name="twitter:description"
-      content="No accounts, no cookies, no analytics. What stays in your browser and what the suggestion form stores."
+      content="No accounts, no cookies. Cloudflare Web Analytics counts page views without cookies or personal data. What stays in your browser and what the server stores."
     />
     <meta name="twitter:image" content="https://ucdcsnlmodulepicker.pages.dev/og-image.png" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -118,11 +118,12 @@
         <p class="doc-eyebrow">Privacy</p>
         <h1>What this site keeps, and where</h1>
         <p class="doc-lede">
-          CSNL Module Picker has no accounts, no advertising and no analytics or tracking scripts.
-          Your timetable choices never leave your browser. This page lists the little data the site
+          CSNL Module Picker has no accounts and no advertising. It uses Cloudflare Web Analytics,
+          a cookieless page-view count that collects no personal data and sets no cookies. Your
+          timetable choices never leave your browser. This page lists the little data the site
           does handle, so nothing about it is a surprise.
         </p>
-        <p class="doc-updated">Last updated: 21 October 2026</p>
+        <p class="doc-updated">Last updated: 17 December 2026</p>
 
         <ul class="doc-facts">
           <li>
@@ -131,7 +132,7 @@
           </li>
           <li>
             <span class="fact-label">Analytics</span>
-            <span class="fact-value">None</span>
+            <span class="fact-value">Cookieless page-view count</span>
           </li>
           <li>
             <span class="fact-label">Accounts</span>
@@ -165,9 +166,10 @@
         <p>
           Class times and module pages are fetched by this site's own server-side proxy. Your browser
           does not contact UCD for that data, so UCD does not receive your IP address from those
-          requests. Fonts, scripts and styles are loaded only from this domain. Following a link to
-          UCD, Discord, GitHub or the maintainer's portfolio takes you to that service, which has its
-          own privacy policy.
+          requests. Fonts, styles and the app's own scripts are loaded from this domain; the only
+          third-party script is the Cloudflare Web Analytics beacon described below. Following a
+          link to UCD, Discord, GitHub or the maintainer's portfolio takes you to that service,
+          which has its own privacy policy.
         </p>
 
         <h2>Hosting and logs</h2>
@@ -175,16 +177,23 @@
           The site is hosted on Cloudflare Pages, which processes requests and keeps standard
           operational logs - IP address, user agent, requested URL and timestamp - as any web host
           does, for security and reliability. This project does not build profiles from those logs,
-          combine them with anything else, or sell or share data. There is no third-party embed on
-          any page, so no other company sees your visit through this site.
+          combine them with anything else, or sell or share data.
+        </p>
+
+        <h2>Analytics</h2>
+        <p>
+          This site uses Cloudflare Web Analytics to count page views. A small script from
+          Cloudflare loads on each page and sends the count to Cloudflare. It is cookieless: it
+          sets no cookies and collects no personal data.
         </p>
 
         <h2>Cookies and consent</h2>
         <p>
           This site sets no cookies and runs no consent banner, because there is nothing to consent
-          to: no analytics, no advertising identifiers, no cross-site tracking. The service worker
-          caches the app's own files on your device so it loads quickly; that cache contains no
-          personal data and is cleared with the rest of the site's storage.
+          to: no advertising identifiers, no cross-site tracking and no analytics cookies. The
+          Cloudflare Web Analytics count is cookieless. The service worker caches the app's own
+          files on your device so it loads quickly; that cache contains no personal data and is
+          cleared with the rest of the site's storage.
         </p>
 
         <h2>Your rights</h2>
