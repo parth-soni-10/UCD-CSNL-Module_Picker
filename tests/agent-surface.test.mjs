@@ -351,6 +351,22 @@ test("the CSP allows the beacon script and the endpoint it posts to", async () =
   assert.ok(!/unsafe-inline/.test(csp), "the policy must not need 'unsafe-inline'");
 });
 
+test("the privacy page, its Markdown copy and llms.txt describe the page-view count", async () => {
+  const html = await read("privacy.html");
+  const llms = await read("llms.txt");
+  for (const [name, text] of [
+    ["privacy.html", html],
+    ["privacy.md", PRIVACY_MARKDOWN],
+    ["llms.txt", llms],
+  ]) {
+    assert.match(text, /Cloudflare Web Analytics/, `${name} must name Cloudflare Web Analytics`);
+    assert.match(text, /cookieless/i, `${name} must say the count is cookieless`);
+    assert.doesNotMatch(text, /no analytics(?! cookies)/i, `${name} must not claim there is no analytics`);
+  }
+  assert.ok(html.includes("Last updated: 17 December 2026"));
+  assert.match(PRIVACY_MARKDOWN, /Last updated: 17 December 2026\./);
+});
+
 /* ------------------------------------------------------- trust and files */
 
 test("the trust pages carry real content and navigation", async () => {
