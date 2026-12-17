@@ -457,6 +457,10 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+}
+
+/* Fade only the moving ticker edges; a short, static status stays readable. */
+.status-text.scroll {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
@@ -651,6 +655,7 @@ body {
 }
 
 .col-side {
+  min-width: 0;
   grid-row: span 2;
   position: sticky;
   top: 78px;
@@ -1017,6 +1022,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 13px 16px;
   background: transparent;
   border: none;
@@ -1031,6 +1037,15 @@ body {
 
 .theme-toggle:hover {
   background: var(--surface-2);
+}
+
+.theme-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
 }
 
 .theme-toggle .chev {
@@ -1051,13 +1066,14 @@ body {
 }
 
 .theme-count {
+  flex-shrink: 0;
   font-size: 11.5px;
   font-weight: 500;
   color: var(--text-2);
   background: var(--surface-3);
   border-radius: 999px;
   padding: 1px 8px;
-  margin-left: 8px;
+  margin-left: 0;
   font-family: var(--font-mono);
 }
 
@@ -1070,7 +1086,7 @@ body {
 
 @media (max-width: 560px) {
   .theme-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1117,6 +1133,7 @@ body {
 
 /* ------------------------------------------------------------ course card */
 .course-card {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
@@ -1135,9 +1152,14 @@ body {
 
 .course-card .card-top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
+}
+
+.card-top > div:first-child {
+  min-width: 0;
 }
 
 .card-code-col {
@@ -1598,7 +1620,9 @@ body {
 .plan-item-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  row-gap: 6px;
   margin-bottom: 6px;
 }
 
@@ -2237,7 +2261,12 @@ body {
   color: var(--ok);
   border-style: solid;
   cursor: default;
-  opacity: 0.75;
+}
+
+/* When a theme has no selection meter yet, the core button is the only
+   header item; span both grid columns instead of sharing a row with card 1. */
+.theme-body > .add-core-btn:first-child {
+  grid-column: 1 / -1;
 }
 
 /* Prerequisites badge on cards */
@@ -2411,13 +2440,18 @@ body {
   pointer-events: auto;
 }
 .toast-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   font: inherit;
   font-weight: 600;
   color: var(--accent, #2563eb);
   background: none;
   border: none;
   cursor: pointer;
-  padding: 0;
+  padding: 0 4px;
 }
 
 /* Timetable panel action cluster */
@@ -2444,6 +2478,7 @@ body {
 /* Workload badge on plan cards */
 .plan-badge.wl {
   color: var(--text-2);
+  white-space: nowrap;
 }
 
 /* Exam reason line inside the event tooltip */
@@ -2943,6 +2978,16 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .status-text.scroll {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .status-text.scroll .status-text-track {
+    animation: none !important;
+  }
+  .status-text.scroll .status-text-ghost {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------- mobile */
@@ -2972,13 +3017,6 @@ body {
      .theme-toggle, whose min-content width is set by the longest name). */
   .theme-toggle {
     min-width: 0;
-  }
-  .theme-toggle > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
   }
   .theme {
     min-width: 0;
@@ -3590,12 +3628,15 @@ body {
 .fn-links {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 6px 12px;
   margin-left: 6px;
   font-size: 12.5px;
 }
 
 .fn-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   white-space: nowrap;
 }
 
@@ -3630,8 +3671,12 @@ body {
   .swap-offering,
   .cmp-pick,
   .report-link,
+  .toast-undo,
   .add-core-btn {
     min-height: 44px;
+  }
+  .toast-undo {
+    min-width: 44px;
   }
   .btn {
     padding: 10px 14px;

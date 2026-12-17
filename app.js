@@ -666,6 +666,7 @@ async function fetchAllTimings(fresh, refreshAll) {
 function setStatusText(text) {
   const copies = els.statusText.querySelectorAll(".status-text-copy");
   copies.forEach((el) => (el.textContent = text));
+  els.statusPill.title = text;
   const track = els.statusText.querySelector(".status-text-track");
   const overflow = copies[0].offsetWidth > els.statusText.clientWidth;
   els.statusText.classList.toggle("scroll", overflow);
@@ -739,20 +740,19 @@ function renderTimingSummary() {
 }
 
 function updateStatus() {
-  const liveCount = [...live.entries()]
-    .filter(([code, d]) => d.found && d.classes && d.classes.length)
-    .length;
-  const noTtCount = [...live.entries()].filter(
-    ([, d]) => d.found !== undefined && (d.found === false || !d.classes || d.classes.length === 0)
-  ).length;
-  const total = curatedCodes().length;
+  const stats = timingStats();
+  const liveCount = stats.live;
+  const failedCount = stats.failed;
+  const noTtCount = stats.none;
+  const total = stats.total;
   const ts = new Date();
   const time = ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   els.statusPill.classList.remove("loading", "error");
-  const pending = total - liveCount - noTtCount;
+  const pending = total - liveCount - failedCount - noTtCount;
   const currentSem = getCurrentSemester();
   let status = `Live UCD timings · ${liveCount}/${total} modules`;
   if (currentSem) status += ` · Semester ${currentSem} now`;
+  if (failedCount) status += ` · ${failedCount} failed to load`;
   if (noTtCount) status += ` · ${noTtCount} no timetable yet`;
   if (pending > 0) status += ` · ${pending} pending`;
   status += ` · updated ${time}`;
@@ -1177,7 +1177,8 @@ function render() {
     const alreadyCore = addableCores.length > 0 && addableCores.every((code) => selectedCodeSet().has(code));
     section.innerHTML = `
       <button class="theme-toggle${isExpanded ? "" : " collapsed"}" aria-expanded="${isExpanded}">
-        <span>${esc(themeObj.name)}<span class="theme-count">${themeObj.courses.length}</span></span>
+        <span class="theme-label">${esc(themeObj.name)}</span>
+        <span class="theme-count">${themeObj.courses.length}</span>
         <span class="chev" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </span>
@@ -3494,7 +3495,7 @@ function renderCompare() {
   els.comparePanel.innerHTML =
     `<div class="cmp-head">Compare plans - park the current selection in a slot, build another, compare.</div>` +
     rows.join("");
-  els.compareSel.textContent = `${activeCodes.length} selected`;
+  els.compareSel.textContent = `${activeCodes.length} module${activeCodes.length === 1 ? "" : "s"} in selection`;
 }
 
 function saveComparison(slot) {
