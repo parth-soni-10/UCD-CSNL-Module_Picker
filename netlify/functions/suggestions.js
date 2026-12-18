@@ -59,11 +59,14 @@ function setStore(backend) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Per-IP throttle: at most 8 submissions per 10 minutes. This is an in-memory
-// limit per isolate (KV has no atomic increment); it stops a script hammering
-// the form without adding a dependency.
+// Per-IP throttle: at most 8 submissions per 10 minutes. The recent hits are
+// mirrored to the store under a hashed IP key so the limit holds across
+// isolates, with the in-memory list as the fast path and the fallback when no
+// store is wired. KV has no atomic increment, so simultaneous requests can
+// still race; sequential abuse is stopped.
 const RATE_LIMIT_MAX = 8;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_STORE = "csnl-suggestions-rate";
 const rateBuckets = new Map();
 
 function clientIp(event) {
@@ -77,7 +80,17 @@ function clientIp(event) {
   return String(raw).split(",")[0].trim() || "unknown";
 }
 
-function isRateLimited(ip) {
+async function rateKey(ip) {
+  try {
+    const data = new TextEncoder().encode(ip);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return "ip-" + [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) {
+    return "ip-" + encodeURIComponent(ip);
+  }
+}
+
+async function isRateLimited(ip) {
   const now = Date.now();
   const cutoff = now - RATE_LIMIT_WINDOW_MS;
   if (rateBuckets.size > 1000) {
@@ -85,13 +98,35 @@ function isRateLimited(ip) {
       if (!hits.some((t) => t > cutoff)) rateBuckets.delete(key);
     }
   }
-  const hits = (rateBuckets.get(ip) || []).filter((t) => t > cutoff);
+  const memoryHits = (rateBuckets.get(ip) || []).filter((t) => t > cutoff);
+  let hits = memoryHits;
+  let key = "";
+  if (storeBackend) {
+    key = await rateKey(ip);
+    try {
+      const stored = await storeBackend.get(RATE_STORE, key);
+      if (Array.isArray(stored)) {
+        // The stored list is the shared source of truth; keep duplicate
+        // timestamps because two hits can share the same millisecond.
+        hits = stored.filter((t) => typeof t === "number" && t > cutoff);
+      }
+    } catch (e) {
+      /* the in-memory list still limits this isolate */
+    }
+  }
   if (hits.length >= RATE_LIMIT_MAX) {
     rateBuckets.set(ip, hits);
     return true;
   }
   hits.push(now);
   rateBuckets.set(ip, hits);
+  if (storeBackend) {
+    try {
+      await storeBackend.set(RATE_STORE, key, hits);
+    } catch (e) {
+      /* the in-memory list still limits this isolate */
+    }
+  }
   return false;
 }
 
@@ -207,7 +242,7 @@ exports.handler = async (event) => {
       : json(200, total == null ? { ok: true } : { ok: true, total });
 
   if (event.httpMethod !== "POST") return refuse(405, "Method not allowed");
-  if (isRateLimited(clientIp(event))) {
+  if (await isRateLimited(clientIp(event))) {
     return refuse(429, "Too many suggestions sent. Try again in a few minutes.");
   }
 
