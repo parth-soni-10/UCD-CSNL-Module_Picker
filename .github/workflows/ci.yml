@@ -79,7 +79,7 @@ jobs:
           test -f tools/audit-exam-verdicts.js
 
       - name: Unit tests
-        run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs
+        run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs tests/functions.test.mjs
 
       - name: Sitemap matches the git dates
         run: node tools/build-sitemap.mjs --check

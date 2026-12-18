@@ -28,7 +28,7 @@ Timings and offerings come from UCD's General Reference Timetable; the module li
 - `og-image.png` is a committed image; its generator script is not in this repository.
 
 ```bash
-node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs
+node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs tests/functions.test.mjs
 node tools/deploy-pages.mjs --assets . --out .pages-dist
 node tests/local-agent-server.mjs 8789            # serve the staged upload
 node tests/verify-agent-surface.mjs http://127.0.0.1:8789

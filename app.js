@@ -193,6 +193,43 @@ function offeringKey(cls) {
   return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
 }
 
+// One selection entry for every class in the chosen offering of each required
+// session (lecture, practical, ...). Applying a plan uses this so a module with
+// more than one session keeps all of them.
+function selectionEntriesFromPick(mods, picked) {
+  const entries = [];
+  const seen = new Set();
+  mods.forEach((m, i) => {
+    for (const cls of picked[i] || []) {
+      const key = offeringKey(cls);
+      const id = m.code + "|" + key;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push({ code: m.code, offeringKey: key });
+    }
+  });
+  return entries;
+}
+
+// The first offering of every required session, used when a module is added
+// without a solver (theme cores).
+function defaultSelectionEntries(code, data) {
+  const entries = [];
+  const seen = new Set();
+  for (const session of CSNLCore.classSessionGroups(data.classes)) {
+    const option = session.options[0];
+    if (!option) continue;
+    for (const cls of option) {
+      const key = offeringKey(cls);
+      const id = code + "|" + key;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      entries.push({ code, offeringKey: key });
+    }
+  }
+  return entries;
+}
+
 function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(LS_SELECTION) || "{}");
@@ -1426,7 +1463,9 @@ function addThemeCores(themeName, codes) {
   for (const code of todo) {
     const data = live.get(code);
     if (!data || !data.classes || !data.classes.length) continue;
-    sel.push({ code, offeringKey: offeringKey(data.classes[0]) });
+    const entries = defaultSelectionEntries(code, data);
+    if (!entries.length) continue;
+    for (const entry of entries) sel.push(entry);
     added.push(code);
   }
   if (!added.length) {
@@ -2404,37 +2443,52 @@ function planPool(sem, noExam) {
   return pool;
 }
 
-// Can these two modules be taken together? There must be a class in each
-// whose schedules don't overlap.
+// Can these two modules be taken together? Every required session of each
+// must get an offering, and no chosen classes may clash.
 function modulesCompatible(a, b) {
-  for (const ca of a.data.classes) {
-    for (const cb of b.data.classes) {
-      if (!classesClash(ca, cb)) return true;
-    }
-  }
-  return false;
+  return !!clashFreeAssignment([a, b]);
 }
 
-// Picks one class per module so that no two clash, or null if impossible.
-// Backtracking over each module's offerings - pairwise compatibility is not
-// enough: a set of modules can be pairwise-compatible yet have no single
-// clash-free assignment (e.g. two modules whose only classes both land at
-// Thu 10:00), which would make "Use this plan" produce a clashing timetable.
+// Picks one offering per required session (LEC, PRA, TUT, ...) across the
+// modules so that no two chosen classes clash. Returns one array of classes
+// per module (aligned with `mods`), or null if impossible. Backtracking is
+// needed because pairwise compatibility is not enough: a set of modules can be
+// pairwise-compatible yet have no single clash-free assignment (e.g. two
+// modules whose only classes both land at Thu 10:00), which would make "Use
+// this plan" produce a clashing timetable.
 function clashFreeAssignment(mods) {
-  const groups = mods.map((m) => m.data.classes);
+  const sessions = [];
+  mods.forEach((m, i) => {
+    for (const session of CSNLCore.classSessionGroups(m.data.classes)) {
+      sessions.push({ modIndex: i, options: session.options });
+    }
+  });
   const chosen = [];
+  const perMod = mods.map(() => []);
   function tryAssign(i) {
-    if (i === groups.length) return true;
-    for (const cls of groups[i]) {
-      if (!chosen.some((c) => classesClash(c, cls))) {
+    if (i === sessions.length) return true;
+    for (const option of sessions[i].options) {
+      let ok = true;
+      for (const cls of option) {
+        if (chosen.some((c) => classesClash(c, cls))) {
+          ok = false;
+          break;
+        }
+      }
+      if (!ok) continue;
+      for (const cls of option) {
         chosen.push(cls);
-        if (tryAssign(i + 1)) return true;
+        perMod[sessions[i].modIndex].push(cls);
+      }
+      if (tryAssign(i + 1)) return true;
+      for (const cls of option) {
         chosen.pop();
+        perMod[sessions[i].modIndex].pop();
       }
     }
     return false;
   }
-  return tryAssign(0) ? chosen : null;
+  return tryAssign(0) ? perMod : null;
 }
 
 const PLAN_BATCH = 6; // plans suggested per search, and added per "Show more" click
@@ -2734,9 +2788,7 @@ function applyPlan(codes) {
     if (data && data.classes) mods.push({ code, data });
   }
   const picked = clashFreeAssignment(mods);
-  const sel = picked
-    ? mods.map((m, i) => ({ code: m.code, offeringKey: offeringKey(picked[i]) }))
-    : [];
+  const sel = picked ? selectionEntriesFromPick(mods, picked) : [];
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
@@ -3119,7 +3171,7 @@ function applyBestPlan(codes) {
     if (data && data.classes) mods.push({ code, data });
   }
   const picked = clashFreeAssignment(mods);
-  const sel = picked ? mods.map((m, i) => ({ code: m.code, offeringKey: offeringKey(picked[i]) })) : [];
+  const sel = picked ? selectionEntriesFromPick(mods, picked) : [];
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
@@ -3526,7 +3578,7 @@ function loadComparison(slot) {
   }
   const picked = clashFreeAssignment(mods);
   selection[activeTimetable] = picked
-    ? mods.map((m, i) => ({ code: m.code, offeringKey: offeringKey(picked[i]) }))
+    ? selectionEntriesFromPick(mods, picked)
     : mods.map((m) => ({ code: m.code }));
   saveState();
   refreshUI();

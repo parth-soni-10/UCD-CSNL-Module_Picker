@@ -49,14 +49,19 @@ JSON endpoints (same deployment, no key, no cookies):
   `{ source, pageUpdated, generatedAt, verified, themes: [{ theme, courses: [{ name, credits, kind,
   semester, comments }] }] }`. `name` contains the module code in parentheses. `?action=health`
   returns freshness and counts only.
-- `GET /.netlify/functions/timetable?codes=COMP30960,COMP30030` → live timings for up to 80 codes:
+- `GET /.netlify/functions/timetable?codes=COMP30960,COMP30030` → live timings for up to 20 codes:
   `{ generatedAt, source, cacheTTLMinutes, results: { CODE: { found, title, year, semester,
-  trimesters, classes: [{ day, startTime, endTime, room, weeks, term }] } }, errors }`. A module UCD
-  has not timetabled answers `found: true` with a `reason` and no classes; a code outside the CSNL
-  list answers `found: false`; a request with no codes answers HTTP 400.
-- `GET /.netlify/functions/assessments` → assessment map from UCD module pages (`?force=1` refreshes).
+  trimester, trimesters, reason, scheduleNote, classes: [{ type, typeLabel, day, startTime,
+  endTime, lengthMins, offering, termCode, crn, location, weeks, firstDate, lastDate, term }] } },
+  errors }`. `reason` and `scheduleNote` are optional. A module UCD has not timetabled answers
+  `found: true` with a `reason` and no classes; a code outside the CSNL list answers
+  `found: false`; a request with no codes answers HTTP 400.
+- `GET /.netlify/functions/assessments` → assessment map from UCD module pages.
 - `POST /.netlify/functions/suggestions` → the site's suggestion form (`name`, `email`,
   `suggestion`). Not a general-purpose API.
+- `POST /.netlify/functions/catalogue?force=1`, `POST /.netlify/functions/assessments?force=1` and
+  `POST /.netlify/functions/refresh-catalogue` force a refresh. These three are for the maintainer
+  and the scheduled workflow: each needs the shared `X-Refresh-Secret` header and is rate limited.
 
 `semester` is `"1"` (Autumn), `"2"` (Spring) or `"1, 2"`. A class's `term` is the trimester(s) its
 weeks fall in.

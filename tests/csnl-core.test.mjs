@@ -344,3 +344,43 @@ test("the parser drops a course it cannot read instead of inventing a code", () 
   assert.deepEqual(core.parseCatalogue(null), []);
   assert.deepEqual(core.parseCatalogue({ year: 2026 }), []);
 });
+
+// ---------------------------------------------------------------------------
+// One required session per class type and offering
+// ---------------------------------------------------------------------------
+
+test("classSessionGroups keeps every required session and parallel offerings apart", () => {
+  const groups = core.classSessionGroups([
+    { type: "LEC", offering: "1", day: "Thu" },
+    { type: "LEC", offering: "1", day: "Tue" },
+    { type: "PRA", offering: "1", day: "Thu" },
+    { type: "PRA", offering: "2", day: "Fri" },
+    { type: "TUT", day: "Mon" },
+    { type: "TUT", day: "Tue" },
+  ]);
+  assert.deepEqual(groups.map((g) => g.type), ["LEC", "PRA", "TUT"]);
+  const lec = groups.find((g) => g.type === "LEC");
+  assert.equal(lec.options.length, 1, "two meetings of offering 1 are one choice");
+  assert.equal(lec.options[0].length, 2);
+  const pra = groups.find((g) => g.type === "PRA");
+  assert.equal(pra.options.length, 2, "offering 1 and offering 2 are parallel");
+  assert.equal(pra.options[0][0].day, "Thu");
+  assert.equal(pra.options[1][0].day, "Fri");
+  const tut = groups.find((g) => g.type === "TUT");
+  assert.equal(tut.options.length, 2, "classes with no offering are their own choices");
+  assert.deepEqual(core.classSessionGroups([]), []);
+});
+
+test("the page applies every required session when it applies a plan", async () => {
+  const app = await read("app.js");
+  assert.match(functionSource(app, "clashFreeAssignment"), /CSNLCore\.classSessionGroups\(/);
+  assert.match(functionSource(app, "selectionEntriesFromPick"), /picked\[i\]/);
+  for (const caller of ["applyPlan", "applyBestPlan", "loadComparison"]) {
+    assert.match(
+      functionSource(app, caller),
+      /selectionEntriesFromPick\(/,
+      `${caller} must apply every chosen session`
+    );
+  }
+  assert.match(functionSource(app, "addThemeCores"), /defaultSelectionEntries\(/);
+});

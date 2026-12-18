@@ -14,17 +14,64 @@
 
 "use strict";
 
-const { getCatalogue } = require("./catalogue.js");
-const { getAssessments } = require("./assessments.js");
+const catalogueModule = require("./catalogue.js");
+const assessmentsModule = require("./assessments.js");
+const guard = require("./_guard.js");
+
+// The workflow calls this route three times with a 20-second gap, so the
+// minimum interval between runs stays below that while still stopping a loop
+// of requests.
+const REFRESH_MIN_INTERVAL_MS = 15000;
+
+let storeBackend = null;
+let lastRun = 0;
+
+function setStore(backend) {
+  storeBackend = backend;
+}
+
+async function readLast() {
+  let stored = 0;
+  if (storeBackend) {
+    try {
+      stored = Number(await storeBackend.get("csnl-refresh", "last")) || 0;
+    } catch (e) {
+      /* memory value still applies */
+    }
+  }
+  return Math.max(stored, lastRun);
+}
+
+async function writeLast(value) {
+  lastRun = value;
+  if (storeBackend) {
+    try {
+      await storeBackend.set("csnl-refresh", "last", value);
+    } catch (e) {
+      /* memory value still applies */
+    }
+  }
+}
 
 // One return, at the end: the two refreshes run for their side effects and
 // their logs, and the status is worked out once from what happened.
-exports.handler = async () => {
+exports.handler = async (event) => {
+  if (guard.methodOf(event) !== "POST") return guard.methodNotAllowed();
+  const auth = guard.secretStatus(event);
+  if (!auth.ok) return guard.errorResponse(auth.statusCode, auth.body);
+
+  const now = Date.now();
+  const last = await readLast();
+  if (now - last < REFRESH_MIN_INTERVAL_MS) {
+    return guard.tooMany(Math.ceil((REFRESH_MIN_INTERVAL_MS - (now - last)) / 1000));
+  }
+  await writeLast(now);
+
   let catalogueOk = true;
   try {
     // No `force`: the stamp-compare path re-reads the page and only rewrites
     // the blob when UCD has actually changed the module list.
-    const catalogue = await getCatalogue();
+    const catalogue = await catalogueModule.getCatalogue();
     console.log(
       `Catalogue checked: year=${catalogue.year}, themes=${catalogue.themes.length}, pageUpdated=${catalogue.pageUpdated}, source=${catalogue.source}`
     );
@@ -43,7 +90,7 @@ exports.handler = async () => {
     // the map as the host's subrequest ceiling allows (see subrequestBudget in
     // assessments.js) - the three passes of one scheduled run together cover
     // the whole module list.
-    const assessments = await getAssessments({ force: true });
+    const assessments = await assessmentsModule.getAssessments({ force: true });
     console.log(
       `Assessments refreshed: total=${assessments.total}, ok=${assessments.okCount}, year=${assessments.catalogueYear ?? "?"}`
     );
@@ -55,5 +102,18 @@ exports.handler = async () => {
   // 200 both fine, 207 one half failed, 500 both did. Same statuses as before.
   if (assessmentsOk) return { statusCode: catalogueOk ? 200 : 207, body: "ok" };
   return { statusCode: catalogueOk ? 207 : 500, body: catalogueOk ? "assessments failed" : "failed" };
+};
+
+exports.setStore = setStore;
+// Exposed for tests.
+exports._resetInterval = async () => {
+  lastRun = 0;
+  if (storeBackend) {
+    try {
+      await storeBackend.set("csnl-refresh", "last", 0);
+    } catch (e) {
+      /* ignore */
+    }
+  }
 };
 
