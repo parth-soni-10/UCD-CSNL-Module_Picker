@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7
         with:
           # The sitemap dates come from `git log -- <file>`, so the whole
           # history has to be here; a depth-1 clone has none for most files.
