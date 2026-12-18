@@ -104,23 +104,64 @@
     return true;
   }
 
-  // Two modules can be taken together when at least one class of each can.
-  function modulesCompatible(a, b) {
-    for (var i = 0; i < a.classes.length; i++) {
-      for (var j = 0; j < b.classes.length; j++) {
-        if (!classesClash(a.classes[i], b.classes[j])) return true;
+  // A module has one required session per class type (LEC, PRA, TUT...).
+  // Each session picks one offering; every class in that offering is attended.
+  var sessionGroupsOf = core.classSessionGroups;
+  var sessionCache = typeof WeakMap === "function" ? new WeakMap() : null;
+  function sessionsOf(mod) {
+    if (!sessionCache) return sessionGroupsOf(mod.classes);
+    var hit = sessionCache.get(mod);
+    if (!hit) {
+      hit = sessionGroupsOf(mod.classes);
+      sessionCache.set(mod, hit);
+    }
+    return hit;
+  }
+
+  function optionClashes(option, chosen) {
+    for (var i = 0; i < option.length; i++) {
+      for (var k = 0; k < chosen.length; k++) {
+        if (classesClash(chosen[k], option[i])) return true;
       }
     }
     return false;
   }
 
-  // Weekly contact time, counting parallel groups of one session once (a
-  // student attends one of them, not both).
-  function contactMinutes(mod) {
+  // Can one offering be picked for every required session of these modules
+  // with no clash between any of the chosen classes?
+  function sessionsAssignable(mods) {
+    var queue = [];
+    for (var m = 0; m < mods.length; m++) {
+      var sessions = sessionsOf(mods[m]);
+      for (var s = 0; s < sessions.length; s++) queue.push(sessions[s]);
+    }
+    var chosen = [];
+    function walk(i) {
+      if (i === queue.length) return true;
+      var options = queue[i].options;
+      for (var o = 0; o < options.length; o++) {
+        var option = options[o];
+        if (optionClashes(option, chosen)) continue;
+        for (var c = 0; c < option.length; c++) chosen.push(option[c]);
+        if (walk(i + 1)) return true;
+        for (var c2 = 0; c2 < option.length; c2++) chosen.pop();
+      }
+      return false;
+    }
+    return walk(0);
+  }
+
+  // Two modules can be taken together when every required session of both can
+  // be assigned an offering with no clash.
+  function modulesCompatible(a, b) {
+    return sessionsAssignable([a, b]);
+  }
+
+  function optionMinutes(option) {
     var seen = {};
     var total = 0;
-    for (var i = 0; i < mod.classes.length; i++) {
-      var cls = mod.classes[i];
+    for (var i = 0; i < option.length; i++) {
+      var cls = option[i];
       if (EXAM_TYPES[String(cls.type || "").toUpperCase()]) continue;
       var s = minutes(cls.startTime);
       var e = minutes(cls.endTime);
@@ -129,6 +170,23 @@
       if (seen[key]) continue;
       seen[key] = true;
       total += e - s;
+    }
+    return total;
+  }
+
+  // Weekly contact time: for each required session, the lightest offering
+  // (a student attends one offering, and every class in it).
+  function contactMinutes(mod) {
+    var sessions = sessionGroupsOf(mod.classes);
+    var total = 0;
+    for (var s = 0; s < sessions.length; s++) {
+      var best = Infinity;
+      var options = sessions[s].options;
+      for (var o = 0; o < options.length; o++) {
+        var mins = optionMinutes(options[o]);
+        if (mins < best) best = mins;
+      }
+      if (isFinite(best)) total += best;
     }
     return total;
   }
@@ -210,30 +268,11 @@
       .join(",");
   }
 
-  // Can one class per module be picked with no clash at all? Pairwise
-  // compatibility is not enough for this, so the picked plan is verified the
-  // same way the timetable applies it.
+  // Can every required session of every module be given an offering with no
+  // clash at all? Pairwise compatibility is not enough for this, so the picked
+  // plan is verified the same way the timetable applies it.
   function assignmentExists(mods) {
-    var chosen = [];
-    function walk(i) {
-      if (i === mods.length) return true;
-      var classes = mods[i].classes;
-      for (var c = 0; c < classes.length; c++) {
-        var ok = true;
-        for (var k = 0; k < chosen.length; k++) {
-          if (classesClash(chosen[k], classes[c])) {
-            ok = false;
-            break;
-          }
-        }
-        if (!ok) continue;
-        chosen.push(classes[c]);
-        if (walk(i + 1)) return true;
-        chosen.pop();
-      }
-      return false;
-    }
-    return walk(0);
+    return sessionsAssignable(mods);
   }
 
   function findBestPlan(input) {
@@ -349,6 +388,9 @@
     var timedOut = false;
 
     function consider(mods, clashes, complete) {
+      // Pairwise compatibility can miss a set with no single clash-free pick.
+      // Count such a set as one clash so a genuinely clash-free plan wins.
+      if (clashes === 0 && mods.length > 1 && !sessionsAssignable(mods)) clashes = 1;
       var stats = statsOf(mods, clashes, complete);
       if (!rulesOk(mods)) return;
       var score = { clashes: stats.clashes, minutes: stats.minutes };
@@ -432,7 +474,7 @@
       walk(0, baseCredits, baseMinutes, baseClashes);
     }
 
-    for (var k = 0; k <= MAX_CLASHES && !best && !timedOut; k++) {
+    for (var k = 0; k <= MAX_CLASHES && !(best && best.stats.clashes <= k) && !timedOut; k++) {
       searchExact(k);
     }
 

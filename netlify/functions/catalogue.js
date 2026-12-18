@@ -41,6 +41,8 @@ function setStore(backend) {
 }
 
 const { fetchText, currentCatalogueYear } = require("./_ucd.js");
+const guard = require("./_guard.js");
+const forceInterval = guard.makeInterval(guard.FORCE_MIN_INTERVAL_MS);
 
 const STORE_NAME = "csnl-catalogue";
 const KEY = "modules";
@@ -443,6 +445,13 @@ exports.handler = async (event) => {
     // payload, so the site can show a data-health line and tooling can
     // monitor the scraper without downloading the catalogue.
     const params = (event && event.queryStringParameters) || {};
+    if (params.force === "1") {
+      if (guard.methodOf(event) !== "POST") return guard.methodNotAllowed();
+      const auth = guard.secretStatus(event);
+      if (!auth.ok) return guard.errorResponse(auth.statusCode, auth.body);
+      const slot = forceInterval.check();
+      if (!slot.ok) return guard.tooMany(slot.retryAfter);
+    }
     if (params.action === "health") {
       // Health reads ONLY already-stored data - it never triggers a rebuild
       // (a cold health check would have to fetch the streams page, the UCD
@@ -494,10 +503,11 @@ exports.handler = async (event) => {
       body: JSON.stringify(catalogue),
     };
   } catch (e) {
+    console.error("Catalogue handler failed:", (e && e.stack) || e);
     return {
       statusCode: 500,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: String((e && e.message) || e) }),
+      body: JSON.stringify({ error: "Internal server error" }),
     };
   }
 };
@@ -505,6 +515,11 @@ exports.handler = async (event) => {
 exports.getCatalogue = getCatalogue; // used by the scheduled refresh function
 exports.attachAssessments = attachAssessments; // exposed for tests
 exports.setStore = setStore; // used by functions/_router.js to inject the KV-backed store
+exports.parseNlStreams = parseNlStreams; // exposed for tests
+exports.buildFromStreams = buildFromStreams; // exposed for tests
+exports.verifyCatalogue = verifyCatalogue; // exposed for tests
+exports.cleanCellTagsTight = cleanCellTagsTight; // exposed for tests
+exports._resetForceInterval = () => forceInterval.reset();
 
 // A stored catalogue counts as "warmed" only when it's a real payload.
 function hasStoredData(stored) {

@@ -33,6 +33,11 @@ const mod = (code, credits, classes, extra = {}) => ({
   ...extra,
 });
 
+const offering = (day, startTime, endTime, type, group) => ({
+  ...slot(day, startTime, endTime, type),
+  offering: group,
+});
+
 const base = (over = {}) => ({
   programme: "CSNL",
   semester: "1",
@@ -234,12 +239,7 @@ test("a real-sized module list is solved well under a second", () => {
     const code = `COMP4${String(1000 + i).padStart(4, "0")}`;
     const day = ["Mon", "Tue", "Wed", "Thu", "Fri"][i % 5];
     const hour = 9 + (i % 6);
-    modules.push(
-      mod(code, 5, [
-        slot(day, `${hour}:00`, `${hour + 1}:00`),
-        slot("Fri", `${hour}:00`, `${hour + 1}:00`, "TUT"),
-      ])
-    );
+    modules.push(mod(code, 5, [slot(day, `${hour}:00`, `${hour + 1}:00`)]));
   }
   const started = process.hrtime.bigint();
   const report = findBestPlan(base({ targetCredits: 60, modules }));
@@ -338,4 +338,106 @@ test("when every plan clashes, the closest is shown and marked incomplete", () =
   assert.equal(report.complete, false);
   assert.equal(report.plan.clashes, 1);
   assert.match(report.blockingRule, /clash/);
+});
+
+test("a multi-session module applies every session, so a practical clash is found", () => {
+  // COMP41760-style: a lecture and a practical, both required. The other
+  // module only clashes with the practical; dropping the practical used to
+  // hide this clash.
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [
+          slot("Thu", "11:00", "11:50", "LEC"),
+          slot("Thu", "12:00", "12:50", "PRA"),
+        ]),
+        mod("COMP40002", 5, [slot("Thu", "12:00", "13:00", "LEC")]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, false, "the practical clash makes the plan incomplete");
+  assert.ok(report.plan.clashes >= 1);
+  assert.match(report.blockingRule || "", /clash/i);
+});
+
+test("a multi-session module fits when all its sessions fit", () => {
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [
+          slot("Thu", "11:00", "11:50", "LEC"),
+          slot("Thu", "12:00", "12:50", "PRA"),
+        ]),
+        mod("COMP40002", 5, [slot("Thu", "13:00", "14:00", "LEC")]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, true);
+  assert.equal(report.plan.clashes, 0);
+  assert.equal(report.plan.hours, 2.7, "lecture + practical + partner lecture");
+});
+
+test("parallel offerings: the solver picks the offering that does not clash", () => {
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [
+          offering("Mon", "10:00", "11:00", "TUT", "1"),
+          offering("Wed", "10:00", "11:00", "TUT", "2"),
+        ]),
+        mod("COMP40002", 5, [slot("Mon", "10:00", "11:00", "LEC")]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, true, "the Wed tutorial avoids the Mon clash");
+  assert.equal(report.plan.clashes, 0);
+  assert.equal(report.plan.hours, 2, "one tutorial is attended, not both");
+});
+
+test("parallel offerings: no complete plan when every offering clashes", () => {
+  const report = findBestPlan(
+    base({
+      targetCredits: 15,
+      needed: ["COMP40001", "COMP40002", "COMP40003"],
+      modules: [
+        mod("COMP40001", 5, [
+          offering("Mon", "10:00", "11:00", "TUT", "1"),
+          offering("Wed", "10:00", "11:00", "TUT", "2"),
+        ]),
+        mod("COMP40002", 5, [slot("Mon", "10:00", "11:00", "LEC")]),
+        mod("COMP40003", 5, [slot("Wed", "10:00", "11:00", "LEC")]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, false);
+  assert.ok(report.plan.clashes >= 1);
+});
+
+test("two meetings of one offering are both required, not alternatives", () => {
+  const report = findBestPlan(
+    base({
+      targetCredits: 10,
+      needed: ["COMP40001", "COMP40002"],
+      modules: [
+        mod("COMP40001", 5, [
+          offering("Mon", "10:00", "11:00", "LEC", "1"),
+          offering("Tue", "10:00", "11:00", "LEC", "1"),
+        ]),
+        mod("COMP40002", 5, [slot("Mon", "10:00", "11:00", "LEC")]),
+      ],
+    })
+  );
+
+  assert.equal(report.complete, false, "the Monday lecture in offering 1 clashes");
+  assert.ok(report.plan.clashes >= 1);
 });

@@ -48,14 +48,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Refresh the catalogue and the assessment map
+        env:
+          # Must match the Cloudflare Pages project's REFRESH_SECRET variable.
+          REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
         run: |
           set -euo pipefail
+          if [ -z "${REFRESH_SECRET:-}" ]; then
+            echo "::error::Set the REFRESH_SECRET repository secret to match the Cloudflare Pages REFRESH_SECRET variable"
+            exit 1
+          fi
           url="https://ucdcsnlmodulepicker.pages.dev/.netlify/functions/refresh-catalogue"
           failed=0
           for pass in 1 2 3; do
             # A pass spends its budget fetching module pages one after another,
             # so the timeout is generous rather than tight.
-            code=$(curl -sS --max-time 300 -o "/tmp/refresh-$pass.out" -w '%{http_code}' "$url")
+            code=$(curl -sS --max-time 300 -X POST -H "X-Refresh-Secret: $REFRESH_SECRET" -o "/tmp/refresh-$pass.out" -w '%{http_code}' "$url")
             echo "pass $pass: HTTP $code - $(cat "/tmp/refresh-$pass.out")"
             case "$code" in
               # 200 = catalogue and assessments both refreshed; 207 = the

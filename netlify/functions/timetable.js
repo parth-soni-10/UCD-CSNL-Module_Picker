@@ -17,7 +17,14 @@ const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36";
 const CACHE_TTL_MS = 30 * 60 * 1000; // keep UCD happy between refreshes
 const MAX_CONCURRENCY = 6;
-const MAX_CODES = 80;
+// Each code costs two UCD subrequests (search + launch) and a Pages Function
+// invocation has a ceiling of 44 (see functions/_router.js). Twenty codes use
+// 40, leaving room for the catalogue lookup.
+const MAX_CODES = 20;
+// fresh=1 bypasses the 30-minute cache, so it is throttled: a recent fetch is
+// served from cache instead of asking UCD again within this window.
+const FRESH_COOLDOWN_MS = 60 * 1000;
+const UCD_TIMEOUT_MS = 15000;
 
 const TYPE_LABELS = {
   LEC: "Lecture",
@@ -91,17 +98,35 @@ const cache = new Map(); // code -> { fetchedAt, data }
 
 // --- HTTP helpers ---------------------------------------------------------
 
-async function ucdGet(path) {
-  const res = await fetch(BASE + path, {
-    headers: {
-      "User-Agent": USER_AGENT,
-      Accept: "text/html,application/xhtml+xml",
-      "Accept-Language": "en-GB,en;q=0.9",
-    },
-    redirect: "manual",
-  });
-  const body = await res.text();
-  return { status: res.status, body };
+async function ucdGet(path, timeoutMs = UCD_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(BASE + path, {
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "text/html,application/xhtml+xml",
+        "Accept-Language": "en-GB,en;q=0.9",
+      },
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers && res.headers.get ? res.headers.get("location") : "";
+      throw new Error(
+        `UCD redirected (HTTP ${res.status}${location ? " to " + location : ""})`
+      );
+    }
+    const body = await res.text();
+    return { status: res.status, body };
+  } catch (e) {
+    if (e && e.name === "AbortError") {
+      throw new Error(`UCD did not answer within ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // --- Parsing --------------------------------------------------------------
@@ -396,9 +421,10 @@ function deriveSemester(trimesters) {
 }
 
 async function fetchModuleWithCache(code, fresh) {
-  if (!fresh) {
-    const hit = cache.get(code);
-    if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) return hit.data;
+  const hit = cache.get(code);
+  const age = hit ? Date.now() - hit.fetchedAt : Infinity;
+  if (hit && ((fresh && age < FRESH_COOLDOWN_MS) || (!fresh && age < CACHE_TTL_MS))) {
+    return hit.data;
   }
   const data = await fetchModuleTimetable(code);
   cache.set(code, { fetchedAt: Date.now(), data });
@@ -493,4 +519,15 @@ async function handler(event) {
   };
 }
 
-module.exports = { handler };
+module.exports = {
+  handler,
+  // Exposed for tests.
+  parseSearchResults,
+  parseTimetable,
+  ucdGet,
+  fetchModuleWithCache,
+  cache,
+  MAX_CODES,
+  FRESH_COOLDOWN_MS,
+  UCD_TIMEOUT_MS,
+};

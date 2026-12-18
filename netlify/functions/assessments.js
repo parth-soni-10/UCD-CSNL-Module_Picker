@@ -69,6 +69,8 @@ const TTL_MS = 24 * 60 * 60 * 1000; // a visitor triggers at most one refresh pa
 const CONCURRENCY = 6; // parallel module-page fetches
 
 const { fetchText } = require("./_ucd.js");
+const guard = require("./_guard.js");
+const forceInterval = guard.makeInterval(guard.FORCE_MIN_INTERVAL_MS);
 
 // in-memory cache for the local dev server (long-lived process)
 let memCache = null;
@@ -374,6 +376,13 @@ async function getAssessments(opts) {
 exports.handler = async (event) => {
   try {
     const force = event && event.queryStringParameters && event.queryStringParameters.force === "1";
+    if (force) {
+      if (guard.methodOf(event) !== "POST") return guard.methodNotAllowed();
+      const auth = guard.secretStatus(event);
+      if (!auth.ok) return guard.errorResponse(auth.statusCode, auth.body);
+      const slot = forceInterval.check();
+      if (!slot.ok) return guard.tooMany(slot.retryAfter);
+    }
     const data = await getAssessments({ force });
     const body = JSON.stringify(data);
     return {
@@ -385,10 +394,11 @@ exports.handler = async (event) => {
       body,
     };
   } catch (e) {
+    console.error("Assessments handler failed:", (e && e.stack) || e);
     return {
       statusCode: 500,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify({ error: String((e && e.message) || e) }),
+      body: JSON.stringify({ error: "Internal server error" }),
     };
   }
 };
@@ -402,3 +412,4 @@ exports.parseAssessment = parseAssessment;
 // ~10-30s scrape inside a catalogue request.
 exports.peekStored = readStored;
 exports.setStore = setStore; // used by functions/_router.js to inject the KV-backed store
+exports._resetForceInterval = () => forceInterval.reset();

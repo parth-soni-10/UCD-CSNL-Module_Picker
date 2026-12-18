@@ -1,0 +1,440 @@
+/**
+ * Fixture tests for the five function handlers and their parsers.
+ *
+ *   node --test tests/functions.test.mjs
+ *
+ * Each parser is fed a small HTML fixture from tests/fixtures (shaped like the
+ * UCD pages it reads), and the handlers are checked for validation, auth,
+ * method handling and rate limits without touching the live UCD site.
+ */
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+
+const require = createRequire(import.meta.url);
+const fixture = (name) => readFile(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+
+const catalogue = require("../netlify/functions/catalogue.js");
+const assessments = require("../netlify/functions/assessments.js");
+const timetable = require("../netlify/functions/timetable.js");
+const suggestions = require("../netlify/functions/suggestions.js");
+
+function memoryStore() {
+  const map = new Map();
+  return {
+    async get(store, key) {
+      return map.has(`${store}/${key}`) ? map.get(`${store}/${key}`) : null;
+    },
+    async set(store, key, value) {
+      map.set(`${store}/${key}`, value);
+    },
+  };
+}
+
+/* ------------------------------------------------------------- parsers */
+
+test("parseNlStreams reads the streams table, title and duplicate rows", async () => {
+  const html = await fixture("nlstreams.html");
+  const { streams, pageUpdated } = catalogue.parseNlStreams(html);
+
+  assert.equal(pageUpdated, "10/12/2026");
+  assert.equal(streams.length, 2);
+  assert.equal(streams[0].name, "Artificial Intelligence");
+  assert.deepEqual(
+    streams[0].modules.map((m) => [m.code, m.kind, m.credits, m.semester]),
+    [
+      ["COMP41760", "core", 5, "Autumn"],
+      ["COMP47980", "optional", 5, "Spring"],
+    ]
+  );
+  assert.equal(streams[0].modules[0].title, "Artificial/Human Intelligence");
+  assert.equal(streams[0].modules[1].title, "Generative AI & Language Models");
+  // The fixture has the same module twice in one stream; one row survives.
+  assert.equal(streams[1].modules.length, 1);
+
+  const built = catalogue.buildFromStreams(streams, pageUpdated);
+  assert.equal(built.verified, true);
+  assert.equal(built.themes[0].courses[0].name, "Artificial/Human Intelligence (COMP41760)");
+  assert.equal(built.themes[0].courses[1].comments, "Optional note");
+});
+
+test("parseSearchResults and parseTimetable read the CM802/CM801 fixtures", async () => {
+  const searchHtml = await fixture("timetable-search.html");
+  const parsed = timetable.parseSearchResults(searchHtml);
+  assert.deepEqual(parsed.years, ["2025/26", "2026/27"]);
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.rows[0].code, "COMP41760");
+  assert.equal(parsed.rows[0].title, "Artificial/Human Intelligence");
+  assert.match(parsed.rows[0].links[1], /p_report=CM801&p_parameters=A1B2C3D4/);
+  assert.equal(parsed.titlesByCode.COMP41760, "Artificial/Human Intelligence");
+  assert.equal(parsed.notTimetabled, false);
+
+  const notTimetabled = timetable.parseSearchResults(
+    '<table id="CM802-1Q"><tr><td>x</td><td>y</td></tr><tr><td colspan="2">This module is currently not timetabled</td></tr></table>'
+  );
+  assert.equal(notTimetabled.notTimetabled, true);
+
+  const pageHtml = await fixture("timetable-page.html");
+  const tt = timetable.parseTimetable(pageHtml, "COMP41760", "2026/27");
+  assert.deepEqual(tt.trimesters, ["Autumn"]);
+  assert.equal(tt.trimester, "Autumn");
+  assert.equal(tt.classes.length, 2);
+
+  const [lec, pra] = tt.classes;
+  assert.equal(lec.type, "LEC");
+  assert.equal(lec.day, "Thu");
+  assert.equal(lec.startTime, "11:00");
+  assert.equal(lec.endTime, "11:50");
+  assert.equal(lec.location, "G-08.AG");
+  assert.equal(lec.termCode, "202600");
+  assert.equal(lec.crn, "40136");
+  assert.deepEqual(lec.weeks, [1, 2]);
+  assert.equal(lec.term, "1");
+
+  assert.equal(pra.type, "PRA");
+  assert.equal(pra.startTime, "12:00");
+  assert.equal(pra.endTime, "12:50");
+  assert.equal(pra.location, "L1.04-LEA");
+  // The row lists two years; the current page year's term and CRN win.
+  assert.equal(pra.termCode, "202600");
+  assert.equal(pra.crn, "40137");
+  assert.deepEqual(pra.weeks, [1]);
+});
+
+test("parseAssessment and hasFinalExam read the assessment fixture", async () => {
+  const html = await fixture("assessment.html");
+  const components = assessments.parseAssessment(html);
+  assert.equal(components.length, 2);
+  assert.equal(components[0].description, "Exam (In-person): 120 minutes final exam");
+  assert.equal(components[0].timing, "End of trimester 2 hr");
+  assert.equal(components[0].weight, 60);
+  assert.equal(components[1].weight, 40);
+  assert.equal(assessments.hasFinalExam(components), true);
+
+  const midterm = assessments.parseAssessment(
+    '<table id="CB100-30Q"><tr><td>In-class test</td><td>Week 9</td><td>No</td><td>No</td><td>20</td></tr></table>'
+  );
+  assert.equal(assessments.hasFinalExam(midterm), false);
+  assert.equal(assessments.parseAssessment("<html><body>none</body></html>"), null);
+});
+
+/* --------------------------------------------------------- suggestions */
+
+test("suggestions validates input and stores one record", async () => {
+  const store = memoryStore();
+  suggestions.setStore(store);
+  suggestions._resetRateLimit();
+
+  const post = (fields, { ip = "198.51.100.21", type = "application/x-www-form-urlencoded", raw } = {}) =>
+    suggestions.handler({
+      httpMethod: "POST",
+      headers: { "content-type": type, "cf-connecting-ip": ip },
+      body: raw != null ? raw : new URLSearchParams(fields || {}).toString(),
+    });
+
+  const wrongMethod = await suggestions.handler({ httpMethod: "GET", headers: {} });
+  assert.equal(wrongMethod.statusCode, 405);
+
+  const empty = await post({});
+  assert.equal(empty.statusCode, 400);
+  assert.match(JSON.parse(empty.body).error, /Write a suggestion first/);
+
+  const badEmail = await post({ suggestion: "Add a module", email: "not-an-email" });
+  assert.equal(badEmail.statusCode, 400);
+  assert.match(JSON.parse(badEmail.body).error, /email address/);
+
+  const tooLarge = await post({}, { raw: "x".repeat(9000), ip: "198.51.100.22" });
+  assert.equal(tooLarge.statusCode, 413);
+
+  const bot = await post({ suggestion: "spam", "bot-field": "filled" }, { ip: "198.51.100.23" });
+  assert.equal(bot.statusCode, 200);
+  assert.equal(await store.get("csnl-suggestions", "list"), null, "a honeypot hit is dropped");
+
+  const ok = await post(
+    { name: "Student", email: "student@example.com", suggestion: "Please add COMP41730" },
+    { ip: "198.51.100.24" }
+  );
+  assert.equal(ok.statusCode, 200);
+  const body = JSON.parse(ok.body);
+  assert.equal(body.ok, true);
+  assert.equal(body.total, 1);
+  const saved = await store.get("csnl-suggestions", "list");
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].suggestion, "Please add COMP41730");
+
+  const asJson = await post(
+    { suggestion: "JSON body works" },
+    { ip: "198.51.100.25", type: "application/json", raw: JSON.stringify({ suggestion: "JSON body works" }) }
+  );
+  assert.equal(asJson.statusCode, 200);
+  suggestions.setStore(null);
+});
+
+test("suggestions limits one IP to 8 submissions per 10 minutes", async () => {
+  suggestions.setStore(memoryStore());
+  suggestions._resetRateLimit();
+  const post = (ip) =>
+    suggestions.handler({
+      httpMethod: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": ip },
+      body: new URLSearchParams({ suggestion: "A valid suggestion" }).toString(),
+    });
+
+  for (let i = 0; i < 8; i++) {
+    assert.equal((await post("203.0.113.5")).statusCode, 200, `submission ${i + 1}`);
+  }
+  const blocked = await post("203.0.113.5");
+  assert.equal(blocked.statusCode, 429);
+  assert.match(JSON.parse(blocked.body).error, /Too many suggestions/);
+
+  // Another address still works.
+  assert.equal((await post("203.0.113.6")).statusCode, 200);
+  suggestions.setStore(null);
+  suggestions._resetRateLimit();
+});
+
+/* ------------------------------------------------------------- guard */
+
+test("the refresh route requires POST, the shared secret and a minimum interval", async () => {
+  const realGetCatalogue = catalogue.getCatalogue;
+  const realGetAssessments = assessments.getAssessments;
+  let catCalls = 0;
+  let assCalls = 0;
+  catalogue.getCatalogue = async () => {
+    catCalls++;
+    return { year: 2026, themes: [], pageUpdated: "10/12/2026", source: "fixture" };
+  };
+  assessments.getAssessments = async () => {
+    assCalls++;
+    return { total: 0, okCount: 0, catalogueYear: 2026 };
+  };
+  const refresh = require("../netlify/functions/refresh-catalogue.js");
+  const savedSecret = process.env.REFRESH_SECRET;
+  delete process.env.REFRESH_SECRET;
+
+  try {
+    await refresh._resetInterval();
+    const request = (method, secret, env = { REFRESH_SECRET: "fixture-secret" }) => ({
+      httpMethod: method,
+      headers: secret ? { "x-refresh-secret": secret } : {},
+      env,
+    });
+
+    assert.equal((await refresh.handler(request("GET", "fixture-secret"))).statusCode, 405);
+    assert.equal((await refresh.handler(request("POST"))).statusCode, 401);
+    assert.equal((await refresh.handler(request("POST", "wrong"))).statusCode, 401);
+    assert.equal(
+      (await refresh.handler(request("POST", "fixture-secret", {}))).statusCode,
+      503,
+      "no configured secret refuses the request"
+    );
+
+    const ok = await refresh.handler(request("POST", "fixture-secret"));
+    assert.equal(ok.statusCode, 200);
+    assert.equal(catCalls, 1);
+    assert.equal(assCalls, 1);
+
+    const soon = await refresh.handler(request("POST", "fixture-secret"));
+    assert.equal(soon.statusCode, 429);
+    assert.ok(soon.headers["Retry-After"], "a throttled refresh says when to retry");
+    assert.equal(catCalls, 1);
+  } finally {
+    catalogue.getCatalogue = realGetCatalogue;
+    assessments.getAssessments = realGetAssessments;
+    refresh.setStore(null);
+    await refresh._resetInterval();
+    if (savedSecret !== undefined) process.env.REFRESH_SECRET = savedSecret;
+  }
+});
+
+test("force=1 on the catalogue is POST-only, secret-guarded and throttled", async () => {
+  const savedFetch = globalThis.fetch;
+  const savedSecret = process.env.REFRESH_SECRET;
+  delete process.env.REFRESH_SECRET;
+  const store = memoryStore();
+  catalogue.setStore(store);
+  catalogue._resetForceInterval();
+  const html = await fixture("nlstreams.html");
+
+  try {
+    const request = (method, secret, query = { force: "1" }) => ({
+      httpMethod: method,
+      queryStringParameters: query,
+      headers: secret ? { "x-refresh-secret": secret } : {},
+      env: { REFRESH_SECRET: "fixture-secret" },
+    });
+
+    assert.equal((await catalogue.handler(request("GET", "fixture-secret"))).statusCode, 405);
+    assert.equal((await catalogue.handler(request("POST"))).statusCode, 401);
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("nlstreams")) {
+        return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+      }
+      return new Response("unavailable", { status: 500 });
+    };
+
+    const ok = await catalogue.handler(request("POST", "fixture-secret"));
+    assert.equal(ok.statusCode, 200);
+    const body = JSON.parse(ok.body);
+    assert.equal(body.themes.length, 2);
+
+    const soon = await catalogue.handler(request("POST", "fixture-secret"));
+    assert.equal(soon.statusCode, 429);
+
+    // A normal public request is not affected by the force guard.
+    const normal = await catalogue.handler({
+      httpMethod: "GET",
+      queryStringParameters: {},
+      headers: {},
+      env: {},
+    });
+    assert.equal(normal.statusCode, 200);
+  } finally {
+    globalThis.fetch = savedFetch;
+    catalogue.setStore(null);
+    catalogue._resetForceInterval();
+    if (savedSecret !== undefined) process.env.REFRESH_SECRET = savedSecret;
+  }
+});
+
+test("force=1 on assessments is POST-only and secret-guarded", async () => {
+  const savedSecret = process.env.REFRESH_SECRET;
+  delete process.env.REFRESH_SECRET;
+  assessments._resetForceInterval();
+  try {
+    const request = (method, secret) => ({
+      httpMethod: method,
+      queryStringParameters: { force: "1" },
+      headers: secret ? { "x-refresh-secret": secret } : {},
+      env: { REFRESH_SECRET: "fixture-secret" },
+    });
+    assert.equal((await assessments.handler(request("GET", "fixture-secret"))).statusCode, 405);
+    assert.equal((await assessments.handler(request("POST"))).statusCode, 401);
+  } finally {
+    assessments._resetForceInterval();
+    if (savedSecret !== undefined) process.env.REFRESH_SECRET = savedSecret;
+  }
+});
+
+/* ----------------------------------------------------------- timetable */
+
+test("ucdGet reports a redirect and times out a slow UCD response", async () => {
+  const savedFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () =>
+      new Response(null, { status: 302, headers: { location: "https://hub.ucd.ie/login" } });
+    await assert.rejects(
+      () => timetable.ucdGet("W_HU_REPORTING.P_LAUNCH_REPORT"),
+      /UCD redirected \(HTTP 302 to https:\/\/hub\.ucd\.ie\/login\)/
+    );
+
+    globalThis.fetch = (url, options) =>
+      new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => {
+          const error = new Error("aborted");
+          error.name = "AbortError";
+          reject(error);
+        });
+      });
+    await assert.rejects(
+      () => timetable.ucdGet("W_HU_REPORTING.P_LAUNCH_REPORT", 20),
+      /did not answer within/
+    );
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("the timetable handler caps codes at 20 and serves a fixture timetable", async () => {
+  const savedFetch = globalThis.fetch;
+  const searchHtml = await fixture("timetable-search.html");
+  const pageHtml = await fixture("timetable-page.html");
+  timetable.cache.clear();
+
+  try {
+    const requested = [];
+    for (let i = 0; i < 25; i++) requested.push(`FAKE${String(i).padStart(5, "0")}`);
+    globalThis.fetch = async () => new Response("unavailable", { status: 500 });
+    const rejected = await timetable.handler({
+      queryStringParameters: { codes: requested.join(",") },
+      headers: {},
+      env: {},
+    });
+    assert.equal(rejected.statusCode, 200);
+    const rejectedBody = JSON.parse(rejected.body);
+    assert.equal(timetable.MAX_CODES, 20);
+    assert.equal(Object.keys(rejectedBody.results).length, 20, "only 20 codes are accepted");
+
+    let calls = 0;
+    globalThis.fetch = async (url) => {
+      calls++;
+      const u = String(url);
+      if (u.includes("p_report=CM802")) {
+        return new Response(searchHtml, { status: 200, headers: { "content-type": "text/html" } });
+      }
+      if (u.includes("p_report=CM801")) {
+        return new Response(pageHtml, { status: 200, headers: { "content-type": "text/html" } });
+      }
+      return new Response("unavailable", { status: 500 });
+    };
+    const response = await timetable.handler({
+      queryStringParameters: { codes: "COMP41760" },
+      headers: {},
+      env: {},
+    });
+    assert.equal(response.statusCode, 200);
+    const payload = JSON.parse(response.body);
+    assert.equal(payload.errors && Object.keys(payload.errors).length, 0);
+    const result = payload.results.COMP41760;
+    assert.equal(result.found, true);
+    assert.equal(result.classes.length, 2);
+    assert.equal(result.classes[0].location, "G-08.AG");
+    assert.equal(calls, 2, "one search and one timetable request");
+
+    // fresh=1 inside the cooldown reuses the cached copy instead of asking UCD.
+    const fresh = await timetable.fetchModuleWithCache("COMP41760", true);
+    assert.equal(fresh.classes.length, 2);
+    assert.equal(calls, 2, "fresh=1 must be throttled inside the cooldown");
+    assert.ok(timetable.FRESH_COOLDOWN_MS >= 1000);
+  } finally {
+    globalThis.fetch = savedFetch;
+    timetable.cache.clear();
+  }
+});
+
+/* ------------------------------------------------------ public errors */
+
+test("public handlers return a fixed error message, not raw exception text", async () => {
+  const router = await readFile(new URL("../functions/_router.js", import.meta.url), "utf8");
+  const cat = await readFile(new URL("../netlify/functions/catalogue.js", import.meta.url), "utf8");
+  const ass = await readFile(new URL("../netlify/functions/assessments.js", import.meta.url), "utf8");
+  for (const [name, text] of [
+    ["functions/_router.js", router],
+    ["catalogue.js", cat],
+    ["assessments.js", ass],
+  ]) {
+    assert.ok(text.includes('"Internal server error"'), `${name} must return a fixed message`);
+    assert.doesNotMatch(
+      text,
+      /error:\s*String\(\([a-z]+ && [a-z]+\.message\) \|\| [a-z]+\)/,
+      `${name} must not echo an exception message`
+    );
+  }
+});
+
+test("agent docs name the real timetable fields and the 20-code cap", async () => {
+  const llms = await readFile(new URL("../llms.txt", import.meta.url), "utf8");
+  const docs = await readFile(new URL("../functions/_agent-docs.js", import.meta.url), "utf8");
+  for (const [name, text] of [
+    ["llms.txt", llms],
+    ["functions/_agent-docs.js", docs],
+  ]) {
+    assert.match(text, /up to 20/, `${name} must state the 20-code cap`);
+    assert.match(text, /location/, `${name} must name the location field`);
+    assert.doesNotMatch(text, /endTime, room/, `${name} must not name a room field`);
+    assert.match(text, /typeLabel/, `${name} must list the real class fields`);
+    assert.match(text, /X-Refresh-Secret/, `${name} must describe the refresh guard`);
+  }
+});

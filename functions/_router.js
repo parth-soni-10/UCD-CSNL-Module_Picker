@@ -117,6 +117,7 @@ function wireStorage(env, ctx) {
   catalogueModule.setStore(backend);
   assessmentsModule.setStore(backend);
   suggestionsModule.setStore(backend);
+  refreshModule.setStore(backend);
 }
 
 /** Fetch a negotiated HTML document, falling back to its `.html` file: Pages
@@ -221,6 +222,7 @@ export default {
     const event = {
       httpMethod: request.method,
       queryStringParameters: Object.fromEntries(url.searchParams),
+      env,
     };
     // Only the suggestions endpoint reads a body, and reading it for every
     // request would consume the stream for the handlers that do not.
@@ -237,7 +239,7 @@ export default {
       });
     } catch (error) {
       console.error(`${url.pathname} failed:`, (error && error.stack) || error);
-      return new Response(JSON.stringify({ error: String((error && error.message) || error) }), {
+      return new Response(JSON.stringify({ error: "Internal server error" }), {
         status: 500,
         headers: { "Content-Type": "application/json; charset=utf-8" },
       });

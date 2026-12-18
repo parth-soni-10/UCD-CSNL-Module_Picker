@@ -59,6 +59,42 @@ function setStore(backend) {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Per-IP throttle: at most 8 submissions per 10 minutes. This is an in-memory
+// limit per isolate (KV has no atomic increment); it stops a script hammering
+// the form without adding a dependency.
+const RATE_LIMIT_MAX = 8;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const rateBuckets = new Map();
+
+function clientIp(event) {
+  const headers = event.headers || {};
+  const raw =
+    headers["cf-connecting-ip"] ||
+    headers["CF-Connecting-IP"] ||
+    headers["x-forwarded-for"] ||
+    headers["X-Forwarded-For"] ||
+    "";
+  return String(raw).split(",")[0].trim() || "unknown";
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  if (rateBuckets.size > 1000) {
+    for (const [key, hits] of rateBuckets) {
+      if (!hits.some((t) => t > cutoff)) rateBuckets.delete(key);
+    }
+  }
+  const hits = (rateBuckets.get(ip) || []).filter((t) => t > cutoff);
+  if (hits.length >= RATE_LIMIT_MAX) {
+    rateBuckets.set(ip, hits);
+    return true;
+  }
+  hits.push(now);
+  rateBuckets.set(ip, hits);
+  return false;
+}
+
 const json = (statusCode, body) => ({
   statusCode,
   headers: {
@@ -171,6 +207,9 @@ exports.handler = async (event) => {
       : json(200, total == null ? { ok: true } : { ok: true, total });
 
   if (event.httpMethod !== "POST") return refuse(405, "Method not allowed");
+  if (isRateLimited(clientIp(event))) {
+    return refuse(429, "Too many suggestions sent. Try again in a few minutes.");
+  }
 
   const { fields, malformed, tooLarge } = readBody(event);
   if (tooLarge) return refuse(413, "That suggestion is too long to accept.");
@@ -213,3 +252,5 @@ exports.handler = async (event) => {
 };
 
 exports.setStore = setStore;
+// Exposed for tests.
+exports._resetRateLimit = () => rateBuckets.clear();

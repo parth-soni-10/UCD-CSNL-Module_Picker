@@ -234,6 +234,43 @@
     return null;
   }
 
+  // The sessions a student must attend for one module's classes.
+  //
+  // A class type (LEC, PRA, TUT, LAB...) is a required session. Classes of one
+  // type under the same UCD offering number form one group: taking that
+  // offering means attending every class in the group (two lectures a week,
+  // say). Different offering numbers of the same type are parallel choices -
+  // pick one. A class with no offering number is its own choice. The return is
+  // [{ type, options: [[class, ...], ...] }], one entry per required type.
+  function classSessionGroups(classes) {
+    var list = Array.isArray(classes) ? classes : [];
+    var byType = {};
+    var order = [];
+    for (var i = 0; i < list.length; i++) {
+      var cls = list[i];
+      if (!cls) continue;
+      var type = String(cls.type || "").toUpperCase();
+      if (!byType[type]) {
+        byType[type] = {};
+        order.push(type);
+      }
+      var offer =
+        cls.offering != null && String(cls.offering) !== "" ? "o:" + String(cls.offering) : "c:" + i;
+      if (!byType[type][offer]) byType[type][offer] = [];
+      byType[type][offer].push(cls);
+    }
+    var sessions = [];
+    for (var t = 0; t < order.length; t++) {
+      var groups = byType[order[t]];
+      var options = [];
+      for (var key in groups) {
+        if (Object.prototype.hasOwnProperty.call(groups, key)) options.push(groups[key]);
+      }
+      sessions.push({ type: order[t], options: options });
+    }
+    return sessions;
+  }
+
   // ---------------------------------------------------------------------------
   // The page's query string
   // ---------------------------------------------------------------------------
@@ -264,6 +301,7 @@
     classTerms: classTerms,
     moduleTerms: moduleTerms,
     moduleUnavailableReason: moduleUnavailableReason,
+    classSessionGroups: classSessionGroups,
     pageQuery: pageQuery,
   };
 });

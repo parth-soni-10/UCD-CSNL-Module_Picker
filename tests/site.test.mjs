@@ -129,7 +129,7 @@ test("the service worker shell derives its page URLs and assets from the one lis
   assert.match(sw, /self\.CSNLSite\.shellPageUrls\(\)/, "shell pages come from the page list");
   assert.match(sw, /self\.CSNLSite\.SHELL_ASSETS/, "shell assets come from the site list");
   assert.match(sw, /`\/app\.js\?v=\$\{stamp\}`/, "the shell still follows the stamp");
-  assert.deepEqual(site.shellPageUrls(), ["/"]);
+  assert.deepEqual(site.shellPageUrls(), ["/", "/about", "/contact", "/privacy"]);
 
   // The pages in the shell are exactly the pages marked `shell`.
   assert.ok(site.PAGES.some((page) => page.shell));
