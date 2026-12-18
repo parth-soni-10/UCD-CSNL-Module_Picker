@@ -184,6 +184,9 @@ test("suggestions limits one IP to 8 submissions per 10 minutes", async () => {
   for (let i = 0; i < 8; i++) {
     assert.equal((await post("203.0.113.5")).statusCode, 200, `submission ${i + 1}`);
   }
+  // Simulate the next request landing on another Worker isolate: the in-memory
+  // list is empty, but the stored bucket must still refuse the 9th submission.
+  suggestions._resetRateLimit();
   const blocked = await post("203.0.113.5");
   assert.equal(blocked.statusCode, 429);
   assert.match(JSON.parse(blocked.body).error, /Too many suggestions/);
