@@ -629,6 +629,54 @@
         </div>
       </section>
       </div>
+
+      <!-- Server-rendered guide: what the picker does, how to use it, what the
+           timetable shows and facts from the committed module catalogue. It is
+           in the HTML so a reader or crawler gets the same explanation without
+           running app.js; the interactive panels above do not depend on it. -->
+      <section id="how-it-works" class="panel guide" aria-labelledby="how-it-works-title">
+        <div class="panel-head">
+          <h2 id="how-it-works-title">How this picker works</h2>
+          <span class="muted">CSNL &middot; Computer Science (Negotiated Learning)</span>
+        </div>
+        <p class="guide-lede">
+          CSNL Module Picker is an independent planner for UCD's Computer Science (Negotiated Learning) master's. It lists the modules on UCD's CSNL streams page with their credits, core or optional status, semester and UCD comments, then fetches each module's class times from UCD's General Reference Timetable for the current academic year. It uses that data to draw a weekly timetable, flag clashes and search for clash-free sets of modules. It is not an official UCD service and cannot register you for modules.
+        </p>
+        <div class="guide-grid">
+          <div class="guide-block">
+            <h3>How to use it</h3>
+            <ol>
+              <li>Find modules under Available Modules. Expand a stream, or search by module name or code. Each offering shows the class type, day, time, weeks and room that UCD publishes.</li>
+              <li>Tick the classes you want. Selection totals their credits and checks the CSNL limits; Weekly Timetable draws them, and overlapping classes are flagged. Two finals at the same day and time in the same trimester count as a clash too.</li>
+              <li>Use <strong>Find my best plan</strong> to fill what you still need from the modules you ticked and the modules you have already passed. It meets the CSNL rules first (60 taught credits in the year plus the 30-credit thesis, at most 20 credits at Level 3 or below, at most 15 credits from non-COMP modules), then keeps the fewest timetable clashes and class hours. <strong>Clash-Free Plans</strong> searches at a target from 5 to 120 credits, with optional no-9am, no-Friday and classes-per-day limits, and <strong>Build No-Exam Plan</strong> limits the result to modules with no final exam.</li>
+              <li>Keep or share the selection: save named timetables in this browser's localStorage, export or import them as JSON, download the selected classes as an .ics calendar file, copy a share link, or print the timetable as a PDF.</li>
+            </ol>
+          </div>
+          <div class="guide-block">
+            <h3>What the timetable means</h3>
+            <p>
+              The weekly grid runs Monday to Friday across the top, with hourly rows from 08:00 down the side. Each block is one selected class meeting, labelled with the module title, class type and start and end time. Hover or tap a block for its weeks, room, offering and CRN. A clash is two classes whose times overlap in the same trimester, or two finals at the same day and time; a final never clashes with a class. Same-time classes in different trimesters are not a clash.
+            </p>
+            <p>
+              <strong>All</strong>, <strong>Autumn</strong> and <strong>Spring</strong> choose which semester the grid shows. <strong>With timetable</strong> means UCD has published at least one class for the module this year; <strong>Not published yet</strong> means it has none yet; <strong>Load failed</strong> means the timetable request did not answer. <strong>Exam-free</strong> means no final exam was found on the module's UCD page: it is a filter, not a guarantee about continuous assessment. Timings are cached for up to 30 minutes, and UCD's own pages remain the source of truth.
+            </p>
+          </div>
+          <div class="guide-block guide-facts">
+            <h3>CSNL streams and real modules</h3>
+            <p>
+              UCD's CSNL list groups modules into five streams: Artificial Intelligence; Machine Learning and Data Science; Networks and Distributed Computing; Software Engineering; and Information and Communication Sciences, and Languages. Catalogue modules carry 5 or 10 credits and are marked core or optional; a module runs in Semester 1 (Autumn), Semester 2 (Spring), or both. Examples of core modules in the committed catalogue:
+            </p>
+            <ul class="guide-module-list">
+              <li data-module="COMP41730"><strong>Text Analytics (COMP41730)</strong> &middot; Artificial Intelligence &middot; core &middot; 5 credits &middot; Semester 1</li>
+              <li data-module="COMP47750"><strong>Machine Learning w/ Python (COMP47750)</strong> &middot; Machine Learning and Data Science &middot; core &middot; 5 credits &middot; Semesters 1 and 2</li>
+              <li data-module="COMP47780"><strong>Cloud Computing (COMP47780)</strong> &middot; Networks and Distributed Computing &middot; core &middot; 10 credits &middot; Semester 1</li>
+              <li data-module="COMP41670"><strong>Software Engineering (COMP41670)</strong> &middot; Software Engineering &middot; core &middot; 5 credits &middot; Semester 1</li>
+              <li data-module="COMP30940"><strong>Information Security (COMP30940)</strong> &middot; Information and Communication Sciences, and Languages &middot; core &middot; 5 credits &middot; Semester 1</li>
+            </ul>
+            <p class="guide-note">The catalogue is refreshed from UCD twice a month. The picker reads the current list when it loads; the stream names and module facts above are from the committed catalogue.</p>
+          </div>
+        </div>
+      </section>
     </main>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -649,6 +697,6 @@
     <script src="switch-mode.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=25" defer></script>
+    <script src="app.js?v=26" defer></script>
   </body>
 </html>
