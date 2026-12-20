@@ -3613,31 +3613,49 @@ body {
   --tu-progress-ink: var(--danger);
 }
 
-/* The phone block above gives .btn a 40px height. The best-plan panel keeps
-   every tap target at 44px, so a thumb can hit it without aiming. */
-@media (max-width: 640px) {
+/* The phone block above gives .btn a smaller height. On a tablet or phone
+   every control keeps a 44x44 minimum target, so a thumb can hit it without
+   aiming. The desktop pointer layout above 960px keeps its denser sizes. */
+@media (max-width: 960px) {
   .best-plan .btn,
   .best-plan .bp-use,
-  .best-plan .bp-chip-x {
-    min-height: 44px;
-  }
-}
-
-/* Keep the remaining phone controls at a 44px minimum tap target. */
-@media (max-width: 640px) {
+  .best-plan .bp-chip-x,
   .btn,
   .icon-btn,
   .ts-chip,
-  .sem-chip,
   .timing-summary[data-rubber-segment] .ts-chip,
   .swap-offering,
   .cmp-pick,
   .report-link,
   .toast-undo,
-  .add-core-btn {
+  .add-core-btn,
+  .retry-module,
+  .theme-toggle,
+  .input,
+  .search,
+  select.input,
+  .skip-link,
+  .doc-brand,
+  .doc-nav a,
+  .fn-links a,
+  .csnl-source,
+  .doc-card a.doc-cta,
+  .im-item,
+  .sr-action,
+  .offering,
+  .glide-select__trigger {
     min-height: 44px;
   }
-  .toast-undo {
+  .btn,
+  .icon-btn,
+  .swap-offering,
+  .toast-undo,
+  .add-core-btn,
+  .retry-module,
+  .csnl-source,
+  .doc-nav a,
+  .fn-links a,
+  .doc-card a.doc-cta {
     min-width: 44px;
   }
   .btn {
@@ -3648,16 +3666,22 @@ body {
     height: 44px;
   }
   .ts-chip,
-  .sem-chip,
   .timing-summary[data-rubber-segment] .ts-chip {
+    padding: 10px 14px;
+    align-items: center;
+    min-width: 44px;
+  }
+  /* Jelly Radio rests at scale(0.96); 46px is 44.16px after that transform. */
+  .sem-chip {
+    min-height: 46px;
+    min-width: 46px;
     padding: 10px 14px;
     align-items: center;
   }
   .swap-offering {
     padding: 10px 12px;
   }
-  .timetable-tools > .glide-select .glide-select__trigger,
-  .plan-controls > .glide-select .glide-select__trigger {
+  .glide-select__trigger {
     height: 44px;
   }
   .glide-select__menu {
@@ -3687,12 +3711,27 @@ body {
     align-items: center;
     padding: 10px 6px;
   }
+  .cmp-clear {
+    min-width: 44px;
+  }
   .csnl-source,
   .fn-links a,
   .doc-nav a,
-  .doc-card a.doc-cta {
+  .doc-card a.doc-cta,
+  .skip-link,
+  .doc-brand {
     display: inline-flex;
     align-items: center;
+  }
+  .fn-links a {
+    justify-content: center;
+  }
+  .summary-item .s-x {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
     min-height: 44px;
+    padding: 0;
+    margin: -6px 0;
   }
 }
