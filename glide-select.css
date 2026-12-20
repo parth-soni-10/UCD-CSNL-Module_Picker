@@ -60,7 +60,7 @@
   margin: 0 0 6px;
   color: var(--gs-text);
   opacity: 0.7;
-  font-size: calc(var(--gs-font) - 1px);
+  font-size: max(12px, calc(var(--gs-font) - 1px));
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -287,7 +287,7 @@
   max-width: 45%;
   overflow: hidden;
   color: var(--gs-text);
-  font-size: calc(var(--gs-font) - 2px);
+  font-size: max(12px, calc(var(--gs-font) - 2px));
   opacity: 0.55;
   white-space: nowrap;
   text-overflow: ellipsis;

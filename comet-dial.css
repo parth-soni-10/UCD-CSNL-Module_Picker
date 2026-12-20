@@ -103,9 +103,8 @@
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 10.5px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   color: var(--cd-muted, #6d655a);
   pointer-events: none;
 }

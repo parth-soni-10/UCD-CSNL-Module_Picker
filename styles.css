@@ -243,8 +243,6 @@
   }
 
   :root:not([data-theme]) .csnl-badge.warn {
-    background: rgba(251, 191, 36, 0.09);
-    border-color: rgba(251, 191, 36, 0.32);
     color: #f2d48f;
   }
 
@@ -431,10 +429,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 5px 12px;
+  padding: 0;
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text-2);
@@ -732,35 +727,19 @@ body {
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--ok);
-  background: var(--ok-soft);
-  border: 1px solid var(--ok-border);
-  border-radius: 999px;
-  padding: 2px 9px;
   cursor: help;
   white-space: nowrap;
 }
 
-.csnl-badge::before {
-  content: "\2713";
-}
-
 .csnl-badge.warn {
   color: #7c4a03;
-  background: #fffbeb;
-  border-color: #f2d48f;
-}
-
-.csnl-badge.warn::before {
-  content: "\26A0";
 }
 
 [data-theme="dark"] .csnl-badge.warn {
-  background: rgba(251, 191, 36, 0.09);
-  border-color: rgba(251, 191, 36, 0.32);
   color: #f2d48f;
 }
 
@@ -768,7 +747,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-2);
   text-decoration: none;
@@ -872,6 +851,10 @@ body {
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
+.ts-chip {
+  border-radius: 6px;
+}
+
 .ts-chip:hover,
 .sem-chip:hover {
   border-color: var(--border-strong);
@@ -881,7 +864,7 @@ body {
 .ts-chip .ts-count {
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 
@@ -1067,12 +1050,9 @@ body {
 
 .theme-count {
   flex-shrink: 0;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--text-2);
-  background: var(--surface-3);
-  border-radius: 999px;
-  padding: 1px 8px;
+  color: var(--text-3);
   margin-left: 0;
   font-family: var(--font-mono);
 }
@@ -1197,7 +1177,7 @@ body {
 }
 
 .badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 999px;
@@ -1346,7 +1326,7 @@ body {
 }
 
 .offering .off-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 2px;
   font-family: var(--font-mono);
@@ -1381,7 +1361,7 @@ body {
   border: 1px solid var(--danger-border);
   background: transparent;
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   font-family: inherit;
   padding: 3px 10px;
@@ -1464,7 +1444,7 @@ body {
 }
 
 .cb-cell .cb-label {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--text-3);
   white-space: nowrap;
 }
@@ -1507,7 +1487,7 @@ body {
 
 .summary-item .s-detail {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
   font-family: var(--font-mono);
   margin-top: 1px;
 }
@@ -1591,7 +1571,7 @@ body {
 }
 
 .plan-kind-note {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-family: var(--font-mono);
   padding: 2px 7px;
@@ -1631,7 +1611,7 @@ body {
 }
 
 .plan-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-family: var(--font-mono);
   padding: 2px 7px;
@@ -1646,14 +1626,14 @@ body {
 }
 
 .plan-locate {
-  font-size: 11px;
+  font-size: 12px;
   padding: 4px 9px;
 }
 
 .plan-use {
   margin-left: auto;
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .plan-mods {
@@ -1672,11 +1652,11 @@ body {
 
 .plan-mod .mono {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .plan-credits {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   font-family: var(--font-mono);
   background: var(--surface-3);
@@ -1811,7 +1791,7 @@ body {
 
 .time-slot {
   grid-column: 1 / 2;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   text-align: right;
   padding-right: 10px;
@@ -1877,7 +1857,7 @@ body {
   opacity: 0.85;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1924,11 +1904,11 @@ body {
 
 .ev-tooltip .tt-title .mono {
   color: var(--text-3);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .ev-tooltip .tt-sub {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 2px;
 }
@@ -1944,13 +1924,13 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   margin-top: 3px;
 }
 
 .ev-tooltip .tt-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-family: var(--font-mono);
   padding: 1px 7px;
@@ -1998,7 +1978,7 @@ body {
 }
 
 .policy-warning .policy-note {
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: 0.85;
   margin: 2px 0 6px;
 }
@@ -2016,7 +1996,7 @@ body {
 
 .policy-warning .policy-mod {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   background: #ffffff;
   border: 1px solid #ecd9ac;
@@ -2057,7 +2037,7 @@ body {
 }
 
 .total-warning .tw-note {
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: 0.85;
   margin-top: 2px;
 }
@@ -2103,7 +2083,6 @@ body {
   background: var(--ok);
   flex-shrink: 0;
   margin-top: 5px;
-  animation: pulse 1.5s ease-in-out infinite;
 }
 
 .footnote a {
@@ -2206,7 +2185,7 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text);
@@ -2280,7 +2259,7 @@ body {
 /* Why a module is (not) exam-free - one quiet line on the card */
 .exam-why {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
   margin: 6px 2px 0;
 }
@@ -2329,7 +2308,7 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 5px;
 }
@@ -2409,7 +2388,7 @@ body {
 }
 .cmp-actions .btn {
   padding: 4px 9px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* Toast (undo + copy/export feedback) */
@@ -2484,7 +2463,7 @@ body {
 /* Exam reason line inside the event tooltip */
 .tt-why {
   color: var(--text-3);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* ------------------------------------------------- batch-3 feature styles */
@@ -2500,7 +2479,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-family: var(--font-mono);
   padding: 2px 7px;
   border-radius: 999px;
@@ -2529,7 +2508,7 @@ body {
   background: var(--exam-soft, rgba(185, 28, 28, 0.05));
 }
 .off-clash {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--exam, #b91c1c);
   margin-top: 2px;
 }
@@ -2578,7 +2557,7 @@ body {
 
 /* Theme completion meter */
 .theme-meter {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ok, #16a34a);
   margin: 0 2px 6px;
 }
@@ -2614,7 +2593,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 4px;
   cursor: pointer;
@@ -2665,11 +2644,11 @@ body {
 }
 .cmp-exam-why {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-3);
 }
 .cmp-assess {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
 }
 .cmp-assess strong {
@@ -2679,7 +2658,7 @@ body {
 /* Report link on cards */
 .report-link {
   display: inline-block;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-3);
   margin-top: 4px;
   text-decoration: none;
@@ -2704,7 +2683,7 @@ body {
 }
 .swap-offering {
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-family: var(--font-mono);
   padding: 3px 8px;
   border-radius: 8px;
@@ -2731,7 +2710,7 @@ body {
 
 .best-plan-programme {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-2);
   min-width: 0;
   overflow-wrap: anywhere;
@@ -2791,7 +2770,7 @@ body {
   border-radius: 999px;
   background: var(--surface-2);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .bp-chip-x {
@@ -2873,7 +2852,7 @@ body {
 .bp-plan-label {
   margin: 0 0 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -2899,7 +2878,7 @@ body {
 
 .bp-credits {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -2909,7 +2888,7 @@ body {
 }
 
 .bp-code {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-2);
 }
 
@@ -3074,8 +3053,8 @@ body {
     max-width: none;
     flex: 1;
     min-width: 0;
-    font-size: 11.5px;
-    padding: 6px 10px;
+    font-size: 12px;
+    padding: 0;
   }
   .status-pill #status-text {
     min-width: 0;
@@ -3382,7 +3361,7 @@ body {
   }
 
   .pi-sub {
-    font-size: 11.5px;
+    font-size: 12px;
     color: #555c66;
     margin: 2px 0 10px;
   }
@@ -3397,7 +3376,7 @@ body {
     display: flex;
     align-items: baseline;
     gap: 8px;
-    font-size: 10.5px;
+    font-size: 12px;
     padding: 1.5px 0;
   }
 
@@ -3420,7 +3399,7 @@ body {
 
   .pi-total {
     margin-top: 6px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: #111;
   }
@@ -3437,30 +3416,23 @@ body {
   gap: 14px;
   margin-bottom: 18px;
   padding: 14px 18px;
-  border-radius: 16px;
+  border-radius: 12px;
   text-decoration: none;
-  color: #fff;
-  background: linear-gradient(135deg, #5865f2 0%, #4752c4 55%, #6d5ae8 100%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 10px 30px rgba(88, 101, 242, 0.35);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s ease;
 }
 
 .discord-cta:hover,
 .discord-cta:focus-visible {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 38px rgba(88, 101, 242, 0.45);
-  filter: saturate(1.08);
-  color: #fff;
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .discord-cta:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-}
-
-.discord-cta:active {
-  transform: translateY(0);
 }
 
 .discord-cta-icon {
@@ -3470,15 +3442,15 @@ body {
   width: 46px;
   height: 46px;
   flex: none;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
 }
 
 .discord-cta-icon svg {
   width: 27px;
   height: 27px;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18));
 }
 
 .discord-cta-copy {
@@ -3490,42 +3462,31 @@ body {
 
 .discord-cta-copy strong {
   font-size: 15.5px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.01em;
+  color: var(--text);
 }
 
 .discord-cta-copy span {
   font-size: 12.5px;
   line-height: 1.45;
-  color: #fff;
+  color: var(--text-2);
 }
 
 .discord-cta-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   margin-left: auto;
   flex: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #4752c4;
-  background: #fff;
-  border-radius: 999px;
-  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
-}
-
-.discord-cta-pill::before {
-  content: "\2726";
-  font-size: 10px;
 }
 
 .discord-cta-arrow {
   display: flex;
   flex: none;
-  transition: transform 0.18s ease;
+  color: var(--text-3);
+  transition: transform 0.18s ease, color 0.15s ease;
 }
 
 .discord-cta-arrow svg {
@@ -3535,6 +3496,7 @@ body {
 
 .discord-cta:hover .discord-cta-arrow,
 .discord-cta:focus-visible .discord-cta-arrow {
+  color: var(--text-2);
   transform: translate(3px, -3px);
 }
 
@@ -3560,8 +3522,8 @@ body {
     transition: none;
   }
 
-  .discord-cta:hover,
-  .discord-cta:focus-visible {
+  .discord-cta:hover .discord-cta-arrow,
+  .discord-cta:focus-visible .discord-cta-arrow {
     transform: none;
   }
 }

@@ -204,10 +204,9 @@
 
 .stp-unit {
   margin-left: .4em;
-  /* 58% measured 4.35:1 on white at 8.4px; 66% is 5.7:1 and still reads as a
-     lighter unit label. */
+  /* The unit label keeps the 12px floor; 66% still reads as a lighter label. */
   color: var(--stp-unit-ink, color-mix(in srgb, currentColor 66%, transparent));
-  font-size: .6em;
+  font-size: 12px;
   font-weight: 550;
   letter-spacing: .01em;
   white-space: nowrap;

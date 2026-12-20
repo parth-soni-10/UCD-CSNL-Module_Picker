@@ -182,6 +182,43 @@ test("the offline shell caches every local file the shell page loads", async () 
   }
 });
 
+test("the design rules hold: flat Discord card, plain counts, static footnote dot, 12px floor", async () => {
+  const cssFiles = (await readdir(ROOT)).filter((name) => name.endsWith(".css"));
+  const rule = (css, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+    return match ? match[1] : "";
+  };
+  const css = await read("styles.css");
+
+  // S1: flat card with a 1px rule, no gradient, glow or shadow.
+  const cta = rule(css, ".discord-cta");
+  assert.ok(cta, ".discord-cta must have a base rule");
+  assert.match(cta, /border:\s*1px solid/);
+  assert.doesNotMatch(cta, /gradient|box-shadow|text-shadow/);
+  assert.doesNotMatch(css, /\.discord-cta-pill::before/);
+
+  // S2: real filters are 6px, counts and badge are plain, status is dot + text.
+  assert.match(css, /\n\.ts-chip\s*\{[^}]*border-radius:\s*6px/);
+  assert.match(await read("index.html"), /data-rs-radius="6"/);
+  assert.doesNotMatch(rule(css, ".theme-count"), /border-radius|background/);
+  assert.doesNotMatch(rule(css, ".csnl-badge"), /border-radius|background|border:/);
+  assert.doesNotMatch(rule(css, ".status-pill"), /border-radius|background|border:/);
+
+  // S3: the footnote dot is static.
+  assert.doesNotMatch(rule(css, ".fn-dot"), /animation/);
+
+  // S4: no visible text below 12px in any stylesheet.
+  for (const file of cssFiles) {
+    const source = await read(file);
+    for (const match of source.matchAll(/font-size:\s*([0-9.]+)px/g)) {
+      const size = Number(match[1]);
+      assert.ok(size === 0 || size >= 12, `${file} sets font-size ${size}px`);
+    }
+  }
+  assert.match(await read("index.html"), /data-dial-unit="Credits"/);
+});
+
 test("every page carries the links and alternates its page-list entry names", async () => {
   const routed = site.PAGES.filter((page) => page.path !== null);
   for (const page of routed) {
