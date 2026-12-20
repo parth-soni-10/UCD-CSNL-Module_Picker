@@ -299,6 +299,9 @@ test("the homepage JSON-LD is valid and complete", async () => {
   assert.ok(app.description.length > 40);
   assert.equal(app.applicationCategory, "EducationalApplication");
   assert.equal(app.isAccessibleForFree, true);
+  // browserRequirements is a WebApplication property, so Schema.org's validator
+  // reports it as an unknown field on SoftwareApplication.
+  assert.ok(!("browserRequirements" in app), "browserRequirements is not valid on SoftwareApplication");
   assert.equal(app.offers.price, "0");
 
   assert.equal(organization.contactPoint["@type"], "ContactPoint");
