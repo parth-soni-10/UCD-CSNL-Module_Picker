@@ -219,6 +219,105 @@ test("the design rules hold: flat Discord card, plain counts, static footnote do
   assert.match(await read("index.html"), /data-dial-unit="Credits"/);
 });
 
+test("the tablet and phone controls keep a 44px minimum tap target", async () => {
+  const css = await read("styles.css");
+  const marker = "@media (max-width: 960px)";
+  const start = css.lastIndexOf(marker);
+  assert.ok(start >= 0, "styles.css must keep the <=960px tap-target block");
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    }
+  }
+  assert.ok(end > open, "the <=960px tap-target block must be closed");
+  const block = css.slice(open + 1, end);
+  assert.doesNotMatch(block, /@media/, "the tap-target block must not nest another media query");
+  const clean = block.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [];
+  for (const match of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of match[1].split(",")) {
+      rules.push({ selector: selector.trim(), body: match[2] });
+    }
+  }
+  const bodyFor = (selector) => rules.filter((rule) => rule.selector === selector).map((rule) => rule.body);
+  const floor = (selector, property) => {
+    let value = 0;
+    for (const body of bodyFor(selector)) {
+      const match = new RegExp(`(?:^|[;\\s])${property}:\\s*([0-9.]+)px`).exec(body);
+      if (match) value = Math.max(value, Number(match[1]));
+    }
+    return value;
+  };
+  const heightAtLeast = (selector, minimum = 44) => {
+    const height = Math.max(floor(selector, "min-height"), floor(selector, "height"));
+    assert.ok(height >= minimum, `${selector} must be at least ${minimum}px high in the <=960px block, got ${height}px`);
+  };
+  const widthAtLeast = (selector, minimum = 44) => {
+    const width = Math.max(floor(selector, "min-width"), floor(selector, "width"));
+    assert.ok(width >= minimum, `${selector} must be at least ${minimum}px wide in the <=960px block, got ${width}px`);
+  };
+
+  // Targets that must be 44px in both directions.
+  for (const selector of [
+    ".btn",
+    ".icon-btn",
+    ".ts-chip",
+    ".timing-summary[data-rubber-segment] .ts-chip",
+    ".swap-offering",
+    ".toast-undo",
+    ".add-core-btn",
+    ".retry-module",
+    ".fn-links a",
+    ".csnl-source",
+    ".doc-nav a",
+    ".doc-card a.doc-cta",
+    ".im-trigger",
+    ".summary-item .s-x",
+  ]) {
+    heightAtLeast(selector);
+    widthAtLeast(selector);
+  }
+  // The compare clear button is also a .btn, so its height comes from .btn;
+  // its width needs its own floor because the label is only one character.
+  widthAtLeast(".cmp-clear");
+  // Jelly Radio shrinks its resting chip to 0.96; 46px becomes 44.16px.
+  heightAtLeast(".sem-chip", 46);
+  widthAtLeast(".sem-chip", 46);
+
+  // Targets that span their row only need a height floor.
+  for (const selector of [
+    ".best-plan .btn",
+    ".best-plan .bp-use",
+    ".best-plan .bp-chip-x",
+    ".cmp-pick",
+    ".report-link",
+    ".theme-toggle",
+    ".input",
+    ".search",
+    "select.input",
+    ".skip-link",
+    ".doc-brand",
+    ".im-item",
+    ".sr-action",
+    ".offering",
+    ".glide-select__trigger",
+    ".pref.squish-switch",
+  ]) {
+    heightAtLeast(selector);
+  }
+  // Component sizes that come from a token rather than a CSS box property.
+  assert.match(rules.find((rule) => rule.selector === ".glide-select__menu")?.body || "", /--gs-row:\s*44px/);
+  assert.match(rules.find((rule) => rule.selector === '.stp[data-stp-size="sm"]')?.body || "", /--stp-btn:\s*44px/);
+});
+
 test("every page carries the links and alternates its page-list entry names", async () => {
   const routed = site.PAGES.filter((page) => page.path !== null);
   for (const page of routed) {
