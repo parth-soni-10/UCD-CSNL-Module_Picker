@@ -2060,6 +2060,76 @@ body {
   color: #f87171;
 }
 
+/* ------------------------------------------------------- how it works */
+.guide {
+  margin-top: 18px;
+}
+
+.guide .panel-head {
+  flex-wrap: wrap;
+}
+
+.guide-lede {
+  margin: 0;
+  max-width: 82ch;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px 28px;
+  margin-top: 16px;
+}
+
+.guide-block h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.guide-block p,
+.guide-block li {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.guide-block p {
+  margin: 0 0 10px;
+  max-width: 68ch;
+}
+
+.guide-block ol,
+.guide-block ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  max-width: 68ch;
+}
+
+.guide-block li {
+  margin: 0 0 7px;
+}
+
+.guide-block li::marker {
+  color: var(--text-3);
+}
+
+.guide-block strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.guide-block .guide-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
 /* --------------------------------------------------------------- footnote */
 .footnote {
   display: flex;
@@ -2112,6 +2182,13 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+}
+
+/* With scripting off the loader would never clear, so reveal the page. */
+@media (scripting: none) {
+  .boot-screen {
+    display: none;
+  }
 }
 
 .boot-card {

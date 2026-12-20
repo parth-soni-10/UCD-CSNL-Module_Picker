@@ -322,6 +322,56 @@ test("the homepage carries every metadata signal an agent checks", async () => {
   assert.match(html, /<title>CSNL Module Picker - UCD CS Timetable Builder<\/title>/);
 });
 
+test("the homepage has real server-rendered text about the picker and its modules", async () => {
+  const html = await read("index.html");
+  const catalogue = JSON.parse(await read("modules.json"));
+  const start = html.indexOf('id="how-it-works"');
+  assert.ok(start > 0, "index.html must carry the static how-it-works section");
+  const end = html.indexOf("</section>", start);
+  assert.ok(end > start, "the how-it-works section must close");
+  const raw = html.slice(start, end);
+  const guide = visibleText(raw);
+
+  // The guide is in the HTML itself, not in a script-rendered template.
+  assert.ok(guide.length >= 700, `how-it-works has only ${guide.length} characters of text`);
+  assert.ok(visibleText(html).length >= 950, "the home page still has too little HTML text");
+  assert.match(guide, /General Reference Timetable/, "the guide must name the timetable source");
+  assert.match(guide, /not an official UCD service/i, "the guide must say it is independent");
+  assert.match(guide, /localStorage/, "the guide must explain where selections are kept");
+
+  // Every stream in the committed catalogue is named.
+  for (const theme of catalogue) {
+    assert.ok(guide.includes(theme.theme), `the guide must name the ${theme.theme} stream`);
+  }
+
+  // Every module fact in the guide must match the committed module list.
+  const byCode = new Map();
+  for (const theme of catalogue) {
+    for (const course of theme.courses) {
+      const match = /\(([A-Z0-9]+)\)$/.exec(course.name);
+      if (match) byCode.set(match[1], { ...course, theme: theme.theme });
+    }
+  }
+  const facts = [...raw.matchAll(/<li data-module="([A-Z0-9]+)">([\s\S]*?)<\/li>/g)];
+  assert.ok(facts.length >= 5, "the guide needs real module examples from the catalogue");
+  for (const [, code, inner] of facts) {
+    const course = byCode.get(code);
+    assert.ok(course, `${code} in the guide is not in modules.json`);
+    const fact = visibleText(inner);
+    assert.ok(fact.includes(course.name), `${code} title must match modules.json`);
+    assert.ok(fact.includes(course.theme), `${code} stream must match modules.json`);
+    assert.match(fact, new RegExp(`\\b${course.credits} credits\\b`), `${code} credits must match modules.json`);
+    assert.ok(fact.includes(course.kind), `${code} kind must match modules.json`);
+    const semester =
+      course.semester === "1" ? "Semester 1" : course.semester === "2" ? "Semester 2" : "Semesters 1 and 2";
+    assert.ok(fact.includes(semester), `${code} semester must match modules.json`);
+  }
+
+  // Without scripting the loader must not cover the static page.
+  const css = await read("styles.css");
+  assert.match(css, /@media \(scripting: none\)\s*\{\s*\.boot-screen\s*\{\s*display:\s*none;/);
+});
+
 test("the homepage JSON-LD is valid and complete", async () => {
   const html = await read("index.html");
   const match = html.match(
