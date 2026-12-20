@@ -63,6 +63,14 @@ function assetsStub() {
       if (path === "/about.html") return HTML_PAGE("About");
       if (path === "/contact") return HTML_PAGE("Contact");
       if (path === "/privacy.html") return HTML_PAGE("Privacy");
+      // Pages resolves `/404` to 404.html with a 200 status; the router must
+      // turn that into a real 404.
+      if (path === "/404") {
+        return new Response(NOT_FOUND_PAGE, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        });
+      }
       if (path === "/llms.txt") {
         return new Response("# CSNL Module Picker\n", {
           headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -202,6 +210,45 @@ test("a missing path for a browser keeps the HTML 404", async () => {
   assert.equal(response.status, 404);
   assert.match(response.headers.get("Content-Type"), /^text\/html/);
   assert.equal(await response.text(), NOT_FOUND_PAGE);
+});
+
+test("the /404 address returns HTTP 404 with the real not-found page", async () => {
+  const notFoundHtml = await read("404.html");
+  const pageEnv = {
+    ...env,
+    ASSETS: {
+      async fetch(request) {
+        if (new URL(request.url).pathname === "/404") {
+          return new Response(notFoundHtml, {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          });
+        }
+        return env.ASSETS.fetch(request);
+      },
+    },
+  };
+  const response = await router.fetch(
+    new Request(`${SITE}/404`, { headers: { Accept: "text/html" } }),
+    pageEnv,
+    ctx
+  );
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("Content-Type"), /^text\/html/);
+  assert.equal(response.headers.get("Vary"), "Accept");
+  const body = await response.text();
+  assert.equal(body, notFoundHtml);
+  assert.match(body, /That page does not exist/);
+  assert.match(body, /noindex/);
+
+  const markdown = await router.fetch(
+    new Request(`${SITE}/404`, { headers: { Accept: "text/markdown" } }),
+    pageEnv,
+    ctx
+  );
+  assert.equal(markdown.status, 404);
+  assert.match(markdown.headers.get("Content-Type"), /^text\/markdown/);
+  assert.match(await markdown.text(), /^# Page not found/);
 });
 
 test("the 404 body is safe when the path contains backticks", () => {

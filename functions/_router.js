@@ -168,6 +168,18 @@ function withVary(response) {
   });
 }
 
+/** Pages serves 404.html at `/404` with status 200, so give that address a real
+    404 status while keeping the same body. HEAD keeps its empty body. */
+function withNotFoundStatus(response, method) {
+  const headers = new Headers(response.headers);
+  mergeVary(headers);
+  return new Response(method === "HEAD" ? null : response.body, {
+    status: 404,
+    statusText: "Not Found",
+    headers,
+  });
+}
+
 /** Serve one of the agent-facing documents: alias, negotiated Markdown, or the
     real HTML page. Returns null when the pathname is not one of them. */
 async function serveDocument(request, env, pathname) {
@@ -207,11 +219,16 @@ export default {
         if (document) return document;
 
         const response = await env.ASSETS.fetch(request);
-        if (response.status === 404) {
+        // `/404` is the address Pages serves 404.html from, and Pages answers it
+        // with 200. Treat it as a missing page so it keeps the same body but
+        // gets the status every not-found page should carry.
+        const notFoundAddress = url.pathname === "/404" || url.pathname === "/404/";
+        if (response.status === 404 || (notFoundAddress && response.status === 200)) {
           if (negotiate(request.headers.get("Accept")) === "markdown") {
             return markdownResponse(notFoundMarkdown(url.pathname), 404, request.method);
           }
-          return withVary(response);
+          if (response.status === 404) return withVary(response);
+          return withNotFoundStatus(response, request.method);
         }
         return response;
       }
