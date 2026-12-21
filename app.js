@@ -189,6 +189,28 @@ els.bootRetry.addEventListener("click", () => location.reload());
 const scrollBehavior = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
+// View Transitions API for in-page filter and section redraws. Where the
+// browser does not support it, or the visitor prefers reduced motion, the same
+// redraw runs at once with no transition.
+function withViewTransition(update) {
+  if (typeof update !== "function") return update;
+  if (
+    typeof document.startViewTransition !== "function" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return update();
+  }
+  try {
+    const started = document.startViewTransition(update);
+    if (started && started.updateCallbackDone && started.updateCallbackDone.catch) {
+      started.updateCallbackDone.catch(() => {});
+    }
+    return started;
+  } catch (err) {
+    return update();
+  }
+}
+
 function offeringKey(cls) {
   return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
 }
@@ -1475,8 +1497,10 @@ function addThemeCores(themeName, codes) {
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast(
     `Added ${added.length} core module${added.length > 1 ? "s" : ""} - one offering each; swap offerings in the list if you prefer another group.`,
     () => restoreSelection(snapshot, "Previous selection"),
@@ -1495,8 +1519,10 @@ function toggleOffering(code, key, checked) {
   }
   selection[activeTimetable] = sel;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1623,6 +1649,7 @@ function renderLevelChart() {
 
 // Progress toward the ~90-credit CSNL year, shown as a bar next to the
 // numeric breakdown so "how far along am I" needs no mental arithmetic.
+let creditBarPainted = false;
 function renderCreditProgress(credits) {
   const el = document.getElementById("credit-progress");
   if (!el) return;
@@ -1638,14 +1665,26 @@ function renderCreditProgress(credits) {
           : `${TOTAL_YEAR_TARGET - credits} credits to the ~${TOTAL_YEAR_TARGET}-credit year`;
   el.innerHTML = `
     <div class="cp-track"><div class="cp-fill zone-${zone}"></div></div>
-    <div class="cp-meta"><span>${pct}% of ~${TOTAL_YEAR_TARGET}</span><span>${esc(label)}</span></div>
+    <div class="cp-meta"><span data-countup data-countup-key="cp-pct">${pct}% of ~${TOTAL_YEAR_TARGET}</span><span>${esc(label)}</span></div>
   `;
   // Width through CSSOM rather than a style="…" attribute: the deployed CSP is
   // `style-src 'self'` with no 'unsafe-inline', which blocks style attributes
   // parsed out of markup. CSSOM writes are not governed by CSP, so the bar
   // still animates and the policy stays strict.
   const fill = el.querySelector(".cp-fill");
-  if (fill) fill.style.width = `${pct}%`;
+  if (!fill) return;
+  // The bar grows from zero once on first paint; later updates set the width
+  // at once so repeated redraws stay quiet.
+  if (!creditBarPainted && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    fill.style.width = "0%";
+    fill.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      fill.style.width = `${pct}%`;
+    });
+  } else {
+    fill.style.width = `${pct}%`;
+  }
+  creditBarPainted = true;
 }
 
 // Live credit breakdown in the Selection panel: COMP vs non-COMP, and
@@ -1671,14 +1710,14 @@ function renderCreditsBreakdown() {
     if (lvl <= 3) level3 += cr;
     else level4 += cr;
   }
-  const cell = (label, value, over) =>
+  const cell = (label, value, over, key) =>
     `<div class="cb-cell${over ? " over" : ""}" title="${esc(label)}">` +
-    `<span class="cb-val">${value}</span><span class="cb-label">${esc(label)}</span></div>`;
+    `<span class="cb-val" data-countup data-countup-key="${key}">${value}</span><span class="cb-label">${esc(label)}</span></div>`;
   el.innerHTML = `
-    ${cell("COMP", `${comp} cr`)}
-    ${cell("Non-COMP", `${nonComp} cr`, nonComp > POLICY_MAX_NON_COMP)}
-    ${cell("Level ≤3", `${level3} cr`, level3 > POLICY_MAX_LEVEL3)}
-    ${cell("Level 4+", `${level4} cr`)}
+    ${cell("COMP", `${comp} cr`, false, "cb-comp")}
+    ${cell("Non-COMP", `${nonComp} cr`, nonComp > POLICY_MAX_NON_COMP, "cb-noncomp")}
+    ${cell("Level ≤3", `${level3} cr`, level3 > POLICY_MAX_LEVEL3, "cb-level3")}
+    ${cell("Level 4+", `${level4} cr`, false, "cb-level4")}
   `;
 }
 
@@ -2005,8 +2044,10 @@ function switchOffering(code, fromKey, toKey) {
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast("Offering switched.", () => restoreSelection(snapshot, "Previous selection"), 3500);
 }
 document.addEventListener("click", (e) => {
@@ -2763,7 +2804,7 @@ function renderPlans(noExam, append) {
     const planCodes = JSON.stringify(plan.modules.map((m) => m.code));
     item.innerHTML = `
       <div class="plan-item-head">
-        <strong class="plan-total">${plan.total} credits</strong>
+        <strong class="plan-total" data-countup>${plan.total} credits</strong>
         ${badge}
         ${wlBadge}
         <button class="btn btn-ghost plan-locate" data-plan="${esc(planCodes)}" title="Scroll to these modules in the list">Show in list</button>
@@ -2792,19 +2833,21 @@ function applyPlan(codes) {
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast(`Plan applied - ${sel.length} class${sel.length === 1 ? "" : "es"}.`, () => restoreSelection(snapshot, "Previous selection"));
   els.planResults.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
 }
 
-els.planBtn.addEventListener("click", () => renderPlans(false));
+els.planBtn.addEventListener("click", () => withViewTransition(() => renderPlans(false)));
 els.planNoExamBtn.addEventListener("click", async () => {
   if (!examMapLoaded) {
     els.planResults.innerHTML = `<p class="muted">Checking UCD module pages for final exams…</p>`;
     await loadAssessments();
   }
-  renderPlans(true);
+  withViewTransition(() => renderPlans(true));
 });
 
 // Preference filters re-run the current plan search with the new constraints
@@ -2831,7 +2874,7 @@ for (const el of [els.prefNoEarly, els.prefNoFriday, els.prefMaxPerDay]) {
       // re-run the active search with the new preferences
       const [, , noExamStr] = planSession.key.split("|");
       planSession = null;
-      renderPlans(noExamStr === "1");
+      withViewTransition(() => renderPlans(noExamStr === "1"));
     }
   });
 }
@@ -2856,13 +2899,13 @@ els.planResults.addEventListener("click", (e) => {
     more.textContent = "Searching…";
     setTimeout(() => {
       const noExam = planSession ? planSession.key.endsWith("|1") : false;
-      renderPlans(noExam, true);
+      withViewTransition(() => renderPlans(noExam, true));
     }, 30);
     return;
   }
 });
 els.planTarget.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") renderPlans();
+  if (e.key === "Enter") withViewTransition(() => renderPlans());
 });
 els.planResults.addEventListener("click", (e) => {
   const locate = e.target.closest(".plan-locate");
@@ -3058,7 +3101,7 @@ function bestPlanCard(plan, label, report) {
   return `<div class="bp-card"${label ? ` aria-label="${esc(label)}"` : ""}>
     ${label ? `<p class="bp-plan-label">${esc(label)}</p>` : ""}
     <ul class="bp-mods">${rows || '<li class="bp-mod"><span class="bp-why">No module fits yet.</span></li>'}</ul>
-    <p class="bp-totals">${plan.credits} credits · ${fmtHours(plan.minutes)} a week · ${plan.days} day${plan.days === 1 ? "" : "s"} on campus</p>
+    <p class="bp-totals"><span data-countup>${plan.credits} credits</span> · <span data-countup>${fmtHours(plan.minutes)}</span> a week · <span data-countup>${plan.days} day${plan.days === 1 ? "" : "s"}</span> on campus</p>
     <div class="row bp-card-actions">
       <button class="btn btn-primary bp-use" type="button" data-plan="${esc(JSON.stringify(plan.modules.map((m) => m.code)))}">Use this plan</button>
     </div>
@@ -3175,12 +3218,14 @@ function applyBestPlan(codes) {
   const snapshot = snapshotSelection();
   selection[activeTimetable] = sel;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast(`Plan applied - ${sel.length} class${sel.length === 1 ? "" : "es"}.`, () => restoreSelection(snapshot, "Previous selection"));
 }
 
-if (els.bestPlanBtn) els.bestPlanBtn.addEventListener("click", runBestPlan);
+if (els.bestPlanBtn) els.bestPlanBtn.addEventListener("click", () => withViewTransition(runBestPlan));
 if (els.bestPlanPassedAdd) {
   els.bestPlanPassedAdd.addEventListener("click", () => {
     const code = els.bestPlanPassedSelect.value;
@@ -3231,8 +3276,10 @@ els.semSelector.addEventListener("click", (e) => {
   } catch (err) {
     /* ignore */
   }
-  syncUrl();
-  refreshUI();
+  withViewTransition(() => {
+    syncUrl();
+    refreshUI();
+  });
 });
 
 // Timing-summary chips double as list filters: click to show only modules
@@ -3242,13 +3289,17 @@ els.timingSummary.addEventListener("click", (e) => {
   if (!chip) return;
   const f = chip.dataset.ts;
   timingFilter = timingFilter === f ? "all" : f;
-  render();
-  renderTimingSummary();
+  withViewTransition(() => {
+    render();
+    renderTimingSummary();
+  });
 });
 
 els.search.addEventListener("input", () => {
-  render();
-  syncUrl();
+  withViewTransition(() => {
+    render();
+    syncUrl();
+  });
 });
 
 els.courseList.addEventListener("change", (e) => {
@@ -3285,8 +3336,10 @@ els.summaryList.addEventListener("click", (e) => {
   const code = btn.dataset.code;
   selection[activeTimetable] = currentSelection().filter((s) => s.code !== code);
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
 });
 
 els.addTimetableBtn.addEventListener("click", () => {
@@ -3296,16 +3349,20 @@ els.addTimetableBtn.addEventListener("click", () => {
     activeTimetable = name;
     els.newTimetableName.value = "";
     saveState();
-    refreshUI();
-    syncUrl();
+    withViewTransition(() => {
+      refreshUI();
+      syncUrl();
+    });
   }
 });
 
 els.timetableSwitcher.addEventListener("change", (e) => {
   activeTimetable = e.target.value;
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
 });
 
 // The timetable is deleted at once, and the button that deleted it becomes the
@@ -3353,8 +3410,10 @@ els.clearBtn.addEventListener("click", () => {
   const snapshot = snapshotSelection();
   selection[activeTimetable] = [];
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast(`Cleared ${n} selected class${n > 1 ? "es" : ""}.`, () => restoreSelection(snapshot, "Selection"));
 });
 
@@ -3581,8 +3640,10 @@ function loadComparison(slot) {
     ? selectionEntriesFromPick(mods, picked)
     : mods.map((m) => ({ code: m.code }));
   saveState();
-  refreshUI();
-  syncUrl();
+  withViewTransition(() => {
+    refreshUI();
+    syncUrl();
+  });
   showToast(`Loaded plan ${slot} - offering picks re-solved clash-free.`, () => restoreSelection(snapshot, "Previous selection"), 5000);
 }
 
@@ -3594,11 +3655,11 @@ function clearComparison(slot) {
 
 els.comparePanel.addEventListener("click", (e) => {
   const save = e.target.closest(".cmp-save");
-  if (save) return saveComparison(save.dataset.slot);
+  if (save) return withViewTransition(() => saveComparison(save.dataset.slot));
   const load = e.target.closest(".cmp-load");
-  if (load) return loadComparison(load.dataset.slot);
+  if (load) return withViewTransition(() => loadComparison(load.dataset.slot));
   const clr = e.target.closest(".cmp-clear");
-  if (clr) return clearComparison(clr.dataset.slot);
+  if (clr) return withViewTransition(() => clearComparison(clr.dataset.slot));
 });
 // Re-render the events with the print stylesheet's compact grid metrics
 // (read from the CSS variables), then restore the screen layout.

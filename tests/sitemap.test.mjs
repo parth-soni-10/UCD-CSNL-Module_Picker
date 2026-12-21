@@ -100,11 +100,11 @@ test("every file the page's HTML points at is counted", () => {
 
 test("the home page lists the files that decide what a visitor gets", () => {
   const home = sourcesOf(PAGES[0]);
-  for (const file of ["index.html", "styles.css", "app.js", "best-plan.js", "switch-mode.js", "sw.js"]) {
+  for (const file of ["index.html", "styles.css", "app.js", "best-plan.js", "switch-mode.js", "motion.js", "sw.js"]) {
     assert.ok(home.includes(file), `home should count ${file}`);
   }
   assert.ok(!home.includes("modules.json"), "catalogue data is not a page edit");
-  assert.deepEqual(sourcesOf(PAGES[1]), ["about.html", "styles.css", "pages.css"]);
+  assert.deepEqual(sourcesOf(PAGES[1]), ["about.html", "styles.css", "pages.css", "motion.js"]);
 });
 
 test("a commit that touches only app.js moves the date of every page that loads it", () => {
