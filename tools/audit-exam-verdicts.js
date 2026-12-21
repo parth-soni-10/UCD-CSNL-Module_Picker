@@ -25,13 +25,11 @@
 
 const { getCatalogue } = require("../netlify/functions/catalogue.js");
 const { parseAssessment, hasFinalExam } = require("../netlify/functions/assessments.js");
+const { fetchText } = require("../netlify/functions/_ucd.js");
 
 // Recorded verdict counts. The harness fails if the live audit drifts from
 // these numbers without this constant being updated (deliberate rule change).
 const AUDIT_BASELINE = { included: 40, excluded: 28 };
-
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 const REASON_END = /end\s+of\s+(the\s+)?(trimester|semester)/i;
 const REASON_FINAL = /\bfinal\s+exam/i;
@@ -56,16 +54,12 @@ function classify(comp) {
   return { included: false, why };
 }
 
+// Uses the shared UCD fetch helper so the audit is paced alongside the rest of
+// the harness and handles gzip bodies the same way the functions do.
 async function fetchPage(code) {
-  const res = await fetch(`https://www.ucd.ie/modules/${code}`, {
-    headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
-    redirect: "follow",
+  return fetchText(`https://www.ucd.ie/modules/${code}`, {
+    accept: "text/html,application/xhtml+xml",
   });
-  if (!res.ok) {
-    const body = (await res.text()).replace(/\s+/g, " ").trim().slice(0, 180);
-    throw new Error(`HTTP ${res.status} from ${res.url || "www.ucd.ie"} [${body}]`);
-  }
-  return res.text();
 }
 
 // Fetches every catalogue module page once and returns:
