@@ -30,6 +30,12 @@ jobs:
       # No install step: the repository has no dependencies (package.json lists
       # none), and the harness and the dev server run on Node's built-ins only.
       - name: Run the timetable harness
+        # UCD's Hub returns HTTP 500 to a fast burst of requests from one
+        # address (about 150 requests, then a multi-minute block). The harness
+        # reads every module page and timetable in one job, so it paces its
+        # requests to one per second; the code reads this gap in _ucd.js.
+        env:
+          UCD_MIN_REQUEST_GAP_MS: "1000"
         run: |
           set -e
           node server.js &

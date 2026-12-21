@@ -285,7 +285,18 @@ async function main() {
     Object.assign(errors, json.errors || {});
   }
   const bad = Object.keys(errors);
-  if (bad.length) console.log(`Fetch errors: ${bad.join(", ")}`);
+  if (bad.length) {
+    console.log(`Fetch errors: ${bad.join(", ")}`);
+    const reasons = new Map();
+    for (const code of bad) {
+      const r = String(errors[code] || "unknown");
+      if (!reasons.has(r)) reasons.set(r, []);
+      reasons.get(r).push(code);
+    }
+    for (const [reason, list] of reasons) {
+      console.log(`  ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
+    }
+  }
 
   const live = new Map();
   for (const code of codes) {
@@ -866,6 +877,17 @@ async function main() {
     if (audit.errors.length) {
       auditFails += audit.errors.length;
       console.log(`  FAIL — ${audit.errors.length} module page(s) could not be fetched: ${audit.errors.sort().join(", ")}`);
+      if (audit.errorDetails) {
+        const reasons = new Map();
+        for (const code of audit.errors) {
+          const r = String(audit.errorDetails.get(code) || "unknown");
+          if (!reasons.has(r)) reasons.set(r, []);
+          reasons.get(r).push(code);
+        }
+        for (const [reason, list] of reasons) {
+          console.log(`    ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
+        }
+      }
     }
     if (audit.nodata.length) {
       auditFails += audit.nodata.length;

@@ -25,13 +25,11 @@
 
 const { getCatalogue } = require("../netlify/functions/catalogue.js");
 const { parseAssessment, hasFinalExam } = require("../netlify/functions/assessments.js");
+const { fetchText } = require("../netlify/functions/_ucd.js");
 
 // Recorded verdict counts. The harness fails if the live audit drifts from
 // these numbers without this constant being updated (deliberate rule change).
 const AUDIT_BASELINE = { included: 40, excluded: 28 };
-
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 const REASON_END = /end\s+of\s+(the\s+)?(trimester|semester)/i;
 const REASON_FINAL = /\bfinal\s+exam/i;
@@ -56,12 +54,12 @@ function classify(comp) {
   return { included: false, why };
 }
 
+// Uses the shared UCD fetch helper so the audit is paced alongside the rest of
+// the harness and handles gzip bodies the same way the functions do.
 async function fetchPage(code) {
-  const res = await fetch(`https://www.ucd.ie/modules/${code}`, {
-    headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
+  return fetchText(`https://www.ucd.ie/modules/${code}`, {
+    accept: "text/html,application/xhtml+xml",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
 }
 
 // Fetches every catalogue module page once and returns:
@@ -83,6 +81,7 @@ async function runAudit() {
   const excluded = [];
   const nodata = [];
   const errors = [];
+  const errorDetails = new Map();
   const verdicts = new Map();
   const comps = new Map();
   let i = 0;
@@ -91,17 +90,22 @@ async function runAudit() {
       const code = codes[i++];
       let rows = null;
       let failed = false;
+      let lastError = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           rows = parseAssessment(await fetchPage(code));
           break;
         } catch (e) {
+          lastError = e;
           if (attempt === 1) failed = true;
           else await new Promise((r) => setTimeout(r, 800));
         }
       }
       if (!rows) {
-        if (failed) errors.push(code);
+        if (failed) {
+          errors.push(code);
+          errorDetails.set(code, lastError && lastError.message ? lastError.message : String(lastError));
+        }
         nodata.push(code);
         continue;
       }
@@ -113,7 +117,7 @@ async function runAudit() {
   }
   await Promise.all(Array.from({ length: 6 }, worker));
 
-  return { codes, included, excluded, nodata, errors, verdicts, comps };
+  return { codes, included, excluded, nodata, errors, errorDetails, verdicts, comps };
 }
 
 // Human-readable verdict detail for one module from its parsed rows.

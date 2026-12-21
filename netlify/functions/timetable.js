@@ -43,7 +43,7 @@ const TYPE_LABELS = {
 // Only timetables for THIS year are ever served - a module whose newest
 // published schedule is older is reported as "not timetabled" rather than
 // showing stale times.
-const { currentCatalogueYear } = require("./_ucd.js");
+const { currentCatalogueYear, reserveUcdSlot } = require("./_ucd.js");
 const { yearLabel } = require("../../csnl-core.js");
 
 function targetYearString() {
@@ -99,6 +99,7 @@ const cache = new Map(); // code -> { fetchedAt, data }
 // --- HTTP helpers ---------------------------------------------------------
 
 async function ucdGet(path, timeoutMs = UCD_TIMEOUT_MS) {
+  await reserveUcdSlot();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
