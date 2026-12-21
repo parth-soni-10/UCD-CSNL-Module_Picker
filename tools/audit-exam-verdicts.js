@@ -59,8 +59,9 @@ function classify(comp) {
 async function fetchPage(code) {
   const res = await fetch(`https://www.ucd.ie/modules/${code}`, {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
+    redirect: "follow",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status} from ${res.url || "www.ucd.ie"}`);
   return res.text();
 }
 
@@ -83,6 +84,7 @@ async function runAudit() {
   const excluded = [];
   const nodata = [];
   const errors = [];
+  const errorDetails = new Map();
   const verdicts = new Map();
   const comps = new Map();
   let i = 0;
@@ -91,17 +93,22 @@ async function runAudit() {
       const code = codes[i++];
       let rows = null;
       let failed = false;
+      let lastError = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           rows = parseAssessment(await fetchPage(code));
           break;
         } catch (e) {
+          lastError = e;
           if (attempt === 1) failed = true;
           else await new Promise((r) => setTimeout(r, 800));
         }
       }
       if (!rows) {
-        if (failed) errors.push(code);
+        if (failed) {
+          errors.push(code);
+          errorDetails.set(code, lastError && lastError.message ? lastError.message : String(lastError));
+        }
         nodata.push(code);
         continue;
       }
@@ -113,7 +120,7 @@ async function runAudit() {
   }
   await Promise.all(Array.from({ length: 6 }, worker));
 
-  return { codes, included, excluded, nodata, errors, verdicts, comps };
+  return { codes, included, excluded, nodata, errors, errorDetails, verdicts, comps };
 }
 
 // Human-readable verdict detail for one module from its parsed rows.
