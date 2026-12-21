@@ -4,19 +4,22 @@ const H = { "User-Agent": UA, Accept: "text/html,application/xhtml+xml", "Accept
 const URLC = "https://hub.ucd.ie/usis/W_HU_REPORTING.P_LAUNCH_REPORT?p_report=CM802&p_filter1=ACM40290&p_BUTTON=Search";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+let seq = 0;
 async function one() {
+  const n = ++seq;
   try {
     const res = await fetch(URLC, { headers: H, redirect: "manual" });
-    await res.arrayBuffer();
-    return res.status;
+    const b = await res.text();
+    return { n, status: res.status, len: b.length };
   } catch (e) {
-    return "ERR:" + e.message;
+    return { n, status: "ERR " + e.message };
   }
 }
 
-async function burst(label, total, conc, gapMs) {
+async function run(label, total, conc, gapMs) {
   const t0 = Date.now();
   const counts = {};
+  const firstBad = [];
   let next = 0;
   let nextStart = 0;
   const worker = async () => {
@@ -29,12 +32,13 @@ async function burst(label, total, conc, gapMs) {
         nextStart = at + gapMs;
         if (at > now) await sleep(at - now);
       }
-      const s = await one();
-      counts[s] = (counts[s] || 0) + 1;
+      const r = await one();
+      counts[r.status] = (counts[r.status] || 0) + 1;
+      if (r.status !== 200) firstBad.push(`${r.n}@${Date.now() - t0}ms:${r.status}`);
     }
   };
   await Promise.all(Array.from({ length: conc }, worker));
-  console.log(`${label}: ${JSON.stringify(counts)} in ${Date.now() - t0}ms`);
+  console.log(`${label}: ${JSON.stringify(counts)} in ${Date.now() - t0}ms; bad: ${firstBad.slice(0, 8).join(" ")}`);
 }
 
 (async () => {
@@ -42,11 +46,11 @@ async function burst(label, total, conc, gapMs) {
     const ip = await fetch("https://api.ipify.org?format=json").then((r) => r.json());
     console.log("runner egress IP:", ip.ip);
   } catch (e) {}
-  await burst("A conc6 total24 no-gap", 24, 6, 0);
-  await sleep(3000);
-  await burst("B conc6 total24 gap150", 24, 6, 150);
-  await sleep(3000);
-  await burst("C conc3 total12 gap150", 12, 3, 150);
-  await sleep(3000);
-  await burst("D conc1 total12 gap500", 12, 1, 500);
+  await run("A burst conc6 total160", 160, 6, 0);
+  console.log("waiting 20s");
+  await sleep(20000);
+  await run("B after 20s: conc2 total20 gap200", 20, 2, 200);
+  console.log("waiting 30s");
+  await sleep(30000);
+  await run("C after 30s: conc1 total20 gap500", 20, 1, 500);
 })();
