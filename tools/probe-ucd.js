@@ -21,19 +21,31 @@ async function one() {
   } catch (e) {}
   const gap = Number(process.argv[2] || 250);
   const total = Number(process.argv[3] || 240);
+  const conc = Number(process.argv[4] || 6);
   let ok = 0;
   let firstBadAt = 0;
+  let next = 0;
+  let nextStart = 0;
   const t0 = Date.now();
-  for (let i = 1; i <= total; i++) {
-    const s = await one();
-    if (s === 200) ok++;
-    else if (!firstBadAt) {
-      firstBadAt = i;
-      console.log(`first non-200 (${s}) at request ${i}, ${Date.now() - t0}ms`);
-      break;
+  const worker = async () => {
+    while (true) {
+      const i = next++;
+      if (i >= total || firstBadAt) return;
+      const now = Date.now();
+      const at = Math.max(now, nextStart);
+      nextStart = at + gap;
+      if (at > now) await sleep(at - now);
+      if (firstBadAt) return;
+      const s = await one();
+      if (s === 200) {
+        ok++;
+        if (ok % 40 === 0) console.log(`  ${ok} ok at ${Date.now() - t0}ms`);
+      } else if (!firstBadAt) {
+        firstBadAt = ok + 1;
+        console.log(`first non-200 (${s}) after ${ok} ok at ${Date.now() - t0}ms`);
+      }
     }
-    if (i % 40 === 0) console.log(`  ${i} ok at ${Date.now() - t0}ms`);
-    await sleep(gap);
-  }
-  console.log(`paced gap=${gap}ms: ok=${ok}/${total} firstBad=${firstBadAt || "none"} in ${Date.now() - t0}ms`);
+  };
+  await Promise.all(Array.from({ length: conc }, worker));
+  console.log(`paced gap=${gap}ms conc=${conc} total=${total}: ok=${ok} firstBad=${firstBadAt || "none"} in ${Date.now() - t0}ms`);
 })();
