@@ -110,6 +110,7 @@
     "/stepper.js",
     "/inline-menu.js",
     "/switch-mode.js",
+    "/motion.js",
     "/csnl-core.js",
     "/best-plan.js",
     "/manifest.webmanifest",

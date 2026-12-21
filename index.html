@@ -311,7 +311,7 @@
           <div class="panel-head">
             <h2>Available Modules</h2>
             <div class="panel-head-meta">
-              <span id="module-count" class="muted" aria-live="polite">0 modules</span>
+              <span id="module-count" class="muted" aria-live="polite" data-countup data-countup-key="module-count">0 modules</span>
               <span
                 id="csnl-badge"
                 class="csnl-badge"
@@ -364,11 +364,11 @@
           <div id="timing-summary" class="timing-summary" role="group" aria-label="Timetable status"
                data-rubber-segment data-rs-key="timing-status" data-rs-size="sm"
                data-rs-inset="0" data-rs-radius="6" data-rs-stretch="85" data-rs-squash="2">
-            <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count">0</strong></button>
-            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">Not published yet <strong class="ts-count">0</strong></button>
-            <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count">0</strong></button>
-            <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count">0</strong></button>
-            <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count">0</strong></button>
+            <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
+            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">Not published yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
+            <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
+            <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">0</strong></button>
+            <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
           </div>
           <!-- Skeleton: five collapsed stream rows, the size the loaded list
                actually renders at (45px a row, 12px apart, 47px a row under
@@ -470,7 +470,7 @@
         <div class="panel">
           <div class="panel-head">
             <h2>Compare Plans</h2>
-            <span id="compare-sel" class="muted">0 modules in selection</span>
+            <span id="compare-sel" class="muted" data-countup data-countup-key="compare-sel">0 modules in selection</span>
           </div>
           <div id="compare-panel" class="compare-panel"></div>
         </div>
@@ -695,8 +695,9 @@
     <script src="stepper.js" defer></script>
     <script src="inline-menu.js" defer></script>
     <script src="switch-mode.js" defer></script>
+    <script src="motion.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=26" defer></script>
+    <script src="app.js?v=27" defer></script>
   </body>
 </html>

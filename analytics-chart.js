@@ -30,6 +30,7 @@
   var doc = global.document;
   var NS = 'http://www.w3.org/2000/svg';
   var observers = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var drawnOnce = typeof WeakSet === 'function' ? new WeakSet() : null;
   var sessions = [];
 
   function reduced() {
@@ -225,8 +226,10 @@
         var line = svg('path', { class: 'ac-line', d: path, pathLength: 1 });
         chart.appendChild(line);
         // The draw is a stroke trace: it tells you the chart is new without
-        // hiding any of it. Reduced motion paints it complete.
-        if (!reduced()) {
+        // hiding any of it. It runs once on the chart's first paint, not on
+        // every redraw; reduced motion paints it complete.
+        if (!reduced() && !(drawnOnce && drawnOnce.has(el))) {
+          if (drawnOnce) drawnOnce.add(el);
           line.style.strokeDasharray = '1 1';
           line.style.strokeDashoffset = '1';
           line.getBoundingClientRect();                 // commit the start state
