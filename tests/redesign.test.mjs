@@ -1,0 +1,147 @@
+/**
+ * Redesign guard tests: the timetable sheet design system.
+ *
+ *   node --test tests/redesign.test.mjs
+ *
+ * Checks the semantic tokens, the shadcn-style primitives, the real markup that
+ * uses them and the art-direction rules (no glass, no gradients, no 3D). These
+ * are guards against drift, not visual tests.
+ */
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { test } from "node:test";
+
+import site from "../site.js";
+
+const ROOT = new URL("../", import.meta.url);
+const read = (name) => readFile(new URL(name, ROOT), "utf8");
+
+test("ui.css defines the semantic tokens in light, explicit dark and OS dark", async () => {
+  const css = await read("ui.css");
+  const roles = [
+    "--background",
+    "--foreground",
+    "--card",
+    "--muted",
+    "--muted-foreground",
+    "--border",
+    "--accent",
+    "--ring",
+  ];
+  for (const role of roles) {
+    const count = css.split(role + ":").length - 1;
+    assert.ok(count >= 3, `${role} must be defined for light, explicit dark and OS dark (found ${count})`);
+  }
+  assert.match(css, /--radius:\s*0\.625rem/);
+  assert.match(css, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#141613/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
+  assert.match(css, /--radius:\s*0\.625rem/);
+});
+
+test("ui.css carries every requested component primitive", async () => {
+  const css = await read("ui.css");
+  for (const selector of [
+    ".ui-card",
+    ".ui-input",
+    ".ui-label",
+    ".ui-select",
+    ".ui-combobox-list",
+    ".ui-badge",
+    ".ui-table",
+    ".ui-tabs",
+    ".ui-dialog",
+    ".ui-toast",
+    ".ui-skeleton",
+  ]) {
+    assert.ok(css.includes(selector), `ui.css must style ${selector}`);
+  }
+});
+
+test("the art direction stays flat and calm: no glass, gradients or 3D", async () => {
+  const css = await read("ui.css");
+  assert.doesNotMatch(css, /backdrop-filter\s*:\s*blur/);
+  assert.doesNotMatch(css, /linear-gradient|radial-gradient|conic-gradient/);
+  assert.doesNotMatch(css, /perspective\s*:|rotateX\(|rotateY\(|translateZ\(/);
+  assert.doesNotMatch(css, /#(?:[0-9a-f]{2})?(?:[0-9a-f]{2})?(?:ff00ff|8b5cf6|a855f7|7c3aed)/i);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test("the homepage uses the new real markup and one h1", async () => {
+  const html = await read("index.html");
+  assert.match(html, /<link rel="stylesheet" href="ui\.css" \/>/);
+  assert.ok(html.includes('id="masthead-title"'), "masthead h1 exists");
+  assert.equal((html.match(/<h1\b/g) || []).length, 1, "exactly one h1");
+  assert.ok(html.includes('class="brand-name"'), "brand is not the h1");
+  assert.match(html, /fonts\/Newsreader-SemiBold\.woff2/);
+
+  // Real tabs: four triggers, each pointing at an existing tabpanel.
+  const tabs = [...html.matchAll(/role="tab"[^>]*aria-controls="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(tabs.length, 4, "four sidebar tabs");
+  for (const id of tabs) {
+    assert.ok(html.includes(`id="${id}"`), `${id} panel exists`);
+    assert.ok(html.includes(`role="tabpanel"`) && new RegExp(`id="${id}"[^>]*role="tabpanel"`).test(html), `${id} is a tabpanel`);
+  }
+  assert.ok(html.includes('role="tablist"'));
+
+  // Combobox: the search input controls a real listbox.
+  assert.match(html, /id="search"[\s\S]*?aria-controls="search-suggest"/);
+  assert.match(html, /<ul id="search-suggest" class="ui-combobox-list" role="listbox"/);
+
+  // Dialog: a named dialog, with the shortcuts button that opens it.
+  assert.match(html, /<dialog id="shortcuts-dialog" class="ui-dialog" aria-labelledby="shortcuts-title">/);
+  assert.ok(html.includes('id="shortcuts-title"'));
+  assert.ok(html.includes('id="shortcuts-btn"'));
+
+  // The primitives are actually used by the markup.
+  for (const cls of ["ui-card", "ui-input", "ui-tabs", "ui-toast", "ui-skeleton", "ui-dialog", "ui-combobox"]) {
+    assert.ok(html.includes(cls), `index.html uses ${cls}`);
+  }
+  assert.ok(!/\sstyle="/.test(html), "no inline style attributes");
+});
+
+test("ui.js loads before app.js and keeps its progressive hooks", async () => {
+  const html = await read("index.html");
+  const ui = html.indexOf('src="ui.js"');
+  const app = html.indexOf('src="app.js?v=');
+  assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
+  assert.match(html, /app\.js\?v=28/);
+
+  const js = await read("ui.js");
+  assert.match(js, /prefers-reduced-motion/);
+  assert.match(js, /role="tab"/);
+  assert.match(js, /aria-expanded/);
+  assert.match(js, /showModal/);
+  assert.match(js, /modules\.json/);
+  assert.doesNotMatch(js, /innerHTML\s*=\s*[`"'][^`"']*<[a-z]/i, "no HTML string injection");
+});
+
+test("every page loads the new sheet and the shell caches the new files", async () => {
+  for (const file of ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]) {
+    const html = await read(file);
+    assert.ok(html.includes("ui.css"), `${file} loads ui.css`);
+    assert.ok(html.includes("ui.js"), `${file} loads ui.js`);
+    assert.ok(html.includes("#f3f0e8"), `${file} light theme-color`);
+    assert.ok(html.includes("#141613"), `${file} dark theme-color`);
+    assert.ok(html.includes("Newsreader-SemiBold.woff2"), `${file} preloads or names the display font`);
+  }
+  for (const asset of ["/ui.css", "/ui.js", "/fonts/Newsreader-SemiBold.woff2"]) {
+    assert.ok(site.SHELL_ASSETS.includes(asset), `shell caches ${asset}`);
+    const info = await stat(new URL("." + asset, ROOT));
+    assert.ok(info.isFile(), `${asset} exists`);
+  }
+  const fontCss = await read("ui.css");
+  for (const match of fontCss.matchAll(/url\("([^"]+\.woff2)"\)/g)) {
+    const path = "/" + match[1].replace(/^\.?\/+/, "");
+    assert.ok(site.SHELL_ASSETS.includes(path), `ui.css loads ${path} and the shell caches it`);
+  }
+});
+
+test("dark document pages follow the OS preference through the semantic tokens", async () => {
+  const css = await read("ui.css");
+  const start = css.indexOf("@media (prefers-color-scheme: dark)");
+  assert.ok(start > 0);
+  const block = css.slice(start, css.indexOf("/* --------------------------------------------------------------- base */", start));
+  for (const role of ["--background", "--card", "--foreground", "--border", "--accent", "--muted"]) {
+    assert.ok(block.includes(role + ":"), `OS dark block sets ${role}`);
+  }
+});

@@ -98,6 +98,7 @@
     "/switch-mode.css",
     "/styles.css",
     "/pages.css",
+    "/ui.css",
     "/glide-select.js",
     "/jelly-radio.js",
     "/rubber-segment.js",
@@ -111,6 +112,7 @@
     "/inline-menu.js",
     "/switch-mode.js",
     "/motion.js",
+    "/ui.js",
     "/csnl-core.js",
     "/best-plan.js",
     "/manifest.webmanifest",
@@ -125,6 +127,7 @@
     "/fonts/Geist-Bold.woff2",
     "/fonts/GeistMono-Regular.woff2",
     "/fonts/GeistMono-Medium.woff2",
+    "/fonts/Newsreader-SemiBold.woff2",
   ];
 
   // The page addresses the offline shell caches: each marked page's canonical

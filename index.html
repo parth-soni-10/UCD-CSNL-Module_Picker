@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f5f7" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101216" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f0e8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141613" />
     <meta
       name="description"
       content="Plan your UCD Computer Science (NL) master's year: browse every CSNL module, see clash-free timetables and build a no-exam plan. Independent, not UCD."
@@ -133,6 +133,7 @@
       }
     </script>
     <link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/Newsreader-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <!-- The component's own defaults load first so the host stylesheet, which
          maps the --gs-* variables onto this site's tokens, can win. -->
@@ -149,6 +150,7 @@
     <link rel="stylesheet" href="inline-menu.css" />
     <link rel="stylesheet" href="switch-mode.css" />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="ui.css" />
   <meta name="google-site-verification" content="HkazW2pbKNbaIJp901Sa-uoQz8MDAvnu9Sk01uhfFCo">
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "8a9b7c164ec8444ab8e307624eebc57e"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -178,7 +180,7 @@
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">CS</div>
           <div>
-            <h1>CSNL Module Picker</h1>
+            <span class="brand-name">CSNL Module Picker</span>
             <p>Build a clash-free timetable for UCD's CSNL master's</p>
           </div>
         </div>
@@ -230,6 +232,13 @@
     </div>
 
     <main class="layout" id="main-content">
+      <section class="masthead" aria-labelledby="masthead-title">
+        <p class="masthead-kicker">UCD &middot; Computer Science (Negotiated Learning)</p>
+        <h1 id="masthead-title" class="masthead-title">A week that fits,<span>before you register.</span></h1>
+        <p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD's General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>
+        <hr class="masthead-rule" />
+      </section>
+
       <!-- Discord community banner -->
       <a
         class="discord-cta"
@@ -259,7 +268,7 @@
       <!-- Best plan: one click, built from what this page already knows. The
            rules are written out here so that without script the panel still
            says what the button does and which rules a plan must meet. -->
-      <section id="best-plan" class="panel best-plan" aria-labelledby="best-plan-title">
+      <section id="best-plan" class="panel ui-card best-plan" aria-labelledby="best-plan-title">
         <div class="panel-head">
           <h2 id="best-plan-title">Find my best plan</h2>
           <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning) &middot; Independent, not UCD</span>
@@ -307,7 +316,7 @@
       <div id="compare-bar" class="compare-bar hidden" role="status"></div>
       <!-- Module catalogue -->
       <section class="col-modules">
-        <div class="panel">
+        <div class="panel ui-card">
           <div class="panel-head">
             <h2>Available Modules</h2>
             <div class="panel-head-meta">
@@ -331,21 +340,28 @@
               </a>
             </div>
           </div>
-          <input
-            type="search"
-            id="search"
-            name="search"
-            class="search"
-            placeholder="Search by module name or code…"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Search modules"
-          />
+          <div class="search-wrap ui-combobox">
+            <input
+              type="search"
+              id="search"
+              name="search"
+              class="search ui-input"
+              role="combobox"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              aria-controls="search-suggest"
+              placeholder="Search by module name or code…"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Search modules"
+            />
+            <ul id="search-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
+          </div>
           <div class="row add-code-row">
             <input
               id="add-code-input"
               name="module-code"
-              class="input grow"
+              class="input ui-input grow"
               placeholder="Jump to a module on the CSNL list, e.g. COMP30960…"
               autocomplete="off"
               autocapitalize="off"
@@ -377,7 +393,7 @@
                the timetable below it do not move when the real rows replace
                it. app.js clears this on its first render. -->
           <div id="course-list" class="course-list">
-            <div class="course-skeleton" aria-hidden="true">
+            <div class="course-skeleton ui-skeleton" aria-hidden="true">
               <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
               <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
               <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
@@ -390,8 +406,15 @@
 
       <!-- Sidebar -->
       <aside class="col-side">
+        <div class="side-tabs" data-ui-tabs>
+          <div class="ui-tabs" role="tablist" aria-label="Plan tools">
+            <button type="button" class="ui-tab" id="side-tab-selection" role="tab" aria-selected="true" aria-controls="side-panel-selection">Selection</button>
+            <button type="button" class="ui-tab" id="side-tab-plans" role="tab" aria-selected="false" aria-controls="side-panel-plans">Plans</button>
+            <button type="button" class="ui-tab" id="side-tab-compare" role="tab" aria-selected="false" aria-controls="side-panel-compare">Compare</button>
+            <button type="button" class="ui-tab" id="side-tab-suggest" role="tab" aria-selected="false" aria-controls="side-panel-suggest">Suggest</button>
+          </div>
         <!-- Selection summary -->
-        <div class="panel">
+        <div class="panel ui-card side-panel" id="side-panel-selection" role="tabpanel" aria-labelledby="side-tab-selection">
           <div class="panel-head">
             <h2>Selection</h2>
             <!-- The badge is the odometer: app.js still writes the number where it
@@ -421,7 +444,7 @@
         </div>
 
         <!-- Clash-free plan builder -->
-        <div class="panel">
+        <div class="panel ui-card side-panel" id="side-panel-plans" role="tabpanel" aria-labelledby="side-tab-plans">
           <div class="panel-head">
             <h2>Clash-Free Plans</h2>
           </div>
@@ -467,7 +490,7 @@
         </div>
 
         <!-- Compare plans -->
-        <div class="panel">
+        <div class="panel ui-card side-panel" id="side-panel-compare" role="tabpanel" aria-labelledby="side-tab-compare">
           <div class="panel-head">
             <h2>Compare Plans</h2>
             <span id="compare-sel" class="muted" data-countup data-countup-key="compare-sel">0 modules in selection</span>
@@ -476,7 +499,7 @@
         </div>
 
         <!-- Suggestions -->
-        <div class="panel">
+        <div class="panel ui-card side-panel" id="side-panel-suggest" role="tabpanel" aria-labelledby="side-tab-suggest">
           <div class="panel-head">
             <h2>Suggestions</h2>
           </div>
@@ -543,6 +566,7 @@
             <p id="suggest-done" class="suggest-done hidden" role="status">Thanks. Your suggestion is on its way. If you left an email, you'll hear back once it's addressed.</p>
           </form>
         </div>
+        </div>
       </aside>
 
       <!-- Module comparison table -->
@@ -550,10 +574,16 @@
 
       <!-- Weekly timetable -->
       <section class="col-timetable">
-        <div class="panel">
+        <div class="panel ui-card">
           <div class="panel-head">
             <h2>Weekly Timetable</h2>
             <div class="tt-actions">
+              <button
+                id="shortcuts-btn"
+                class="btn btn-ghost"
+                type="button"
+                title="Show keyboard shortcuts"
+              >Shortcuts</button>
               <button
                 id="ics-btn"
                 class="btn btn-secondary"
@@ -634,7 +664,7 @@
            timetable shows and facts from the committed module catalogue. It is
            in the HTML so a reader or crawler gets the same explanation without
            running app.js; the interactive panels above do not depend on it. -->
-      <section id="how-it-works" class="panel guide" aria-labelledby="how-it-works-title">
+      <section id="how-it-works" class="panel ui-card guide" aria-labelledby="how-it-works-title">
         <div class="panel-head">
           <h2 id="how-it-works-title">How this picker works</h2>
           <span class="muted">CSNL &middot; Computer Science (Negotiated Learning)</span>
@@ -679,7 +709,23 @@
       </section>
     </main>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast ui-toast" role="status" aria-live="polite"></div>
+    <dialog id="shortcuts-dialog" class="ui-dialog" aria-labelledby="shortcuts-title">
+      <div class="ui-dialog-head">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <button type="button" class="ui-dialog-close" data-ui-dialog-close aria-label="Close keyboard shortcuts">&times;</button>
+      </div>
+      <dl class="shortcut-list">
+        <dt><kbd>/</kbd></dt><dd>Focus the module search.</dd>
+        <dt><kbd>&darr;</kbd> <kbd>&uarr;</kbd></dt><dd>Move through search suggestions, then press <kbd>Enter</kbd> to jump to a module.</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next visible module card.</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Close an open tooltip, the comparison bar, or the search suggestions.</dd>
+        <dt><kbd>?</kbd></dt><dd>Open this list.</dd>
+      </dl>
+      <form method="dialog" class="ui-dialog-foot">
+        <button class="btn btn-secondary" type="submit">Close</button>
+      </form>
+    </dialog>
     <!-- Only one script, and it is same-origin: the deployed CSP is
          script-src 'self'. The service worker is registered from app.js - an
          inline registration here would be blocked by that policy. -->
@@ -696,8 +742,9 @@
     <script src="inline-menu.js" defer></script>
     <script src="switch-mode.js" defer></script>
     <script src="motion.js" defer></script>
+    <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=27" defer></script>
+    <script src="app.js?v=28" defer></script>
   </body>
 </html>

@@ -104,7 +104,7 @@ test("the home page lists the files that decide what a visitor gets", () => {
     assert.ok(home.includes(file), `home should count ${file}`);
   }
   assert.ok(!home.includes("modules.json"), "catalogue data is not a page edit");
-  assert.deepEqual(sourcesOf(PAGES[1]), ["about.html", "styles.css", "pages.css", "motion.js"]);
+  assert.deepEqual(sourcesOf(PAGES[1]), ["about.html", "styles.css", "pages.css", "ui.css", "ui.js", "motion.js"]);
 });
 
 test("a commit that touches only app.js moves the date of every page that loads it", () => {

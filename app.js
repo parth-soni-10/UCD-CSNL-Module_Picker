@@ -1088,7 +1088,7 @@ function renderCompareTable() {
     const days = [...new Set(d.classes.map((x) => x.day).filter((x) => DAYS.includes(x)))];
     return cell(days.length ? esc(days.join(" ")) : "-");
   }).join("")}</tr>`);
-  els.compareTable.innerHTML = `<table class="cmp-table">${rows.join("")}</table>`;
+  els.compareTable.innerHTML = `<table class="cmp-table ui-table">${rows.join("")}</table>`;
 }
 
 if (els.compareBar) {
@@ -1302,7 +1302,7 @@ const UCD_MODULE_BASE = "https://www.ucd.ie/modules/";
 function renderCourseCard(c, over) {
   const data = live.get(c.code);
   const card = document.createElement("div");
-  card.className = "course-card";
+  card.className = "course-card ui-card";
   card.dataset.code = c.code;
 
   // highlight if module matches current semester
@@ -1364,7 +1364,7 @@ function renderCourseCard(c, over) {
 
   const overBadge =
     over && (over.level3.has(c.code) || over.nonComp.has(c.code))
-      ? `<span class="badge over-limit-badge" title="This module pushes your selection over the CSNL credit limits. Consider swapping it out.">⚠ Over limit</span>`
+      ? `<span class="badge ui-badge over-limit-badge" title="This module pushes your selection over the CSNL credit limits. Consider swapping it out.">⚠ Over limit</span>`
       : "";
 
   // Report-a-problem link (module-specific): prefills the suggestions form.
@@ -1401,7 +1401,7 @@ function renderCourseCard(c, over) {
         <h3><a class="module-link" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(liveTitle(c.code))}</a></h3>
         <div class="badges">
           ${overBadge}
-          ${badges.map((b) => `<span class="badge${b.cls ? " " + esc(b.cls) : ""}${data && data.found ? " live" : ""}">${esc(b.text !== undefined ? b.text : b)}</span>`).join("")}
+          ${badges.map((b) => `<span class="badge ui-badge${b.cls ? " " + esc(b.cls) : ""}${data && data.found ? " live" : ""}">${esc(b.text !== undefined ? b.text : b)}</span>`).join("")}
         </div>
       </div>
       <div class="card-code-col">
