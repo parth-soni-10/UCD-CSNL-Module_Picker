@@ -61,7 +61,10 @@ async function fetchPage(code) {
     headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
     redirect: "follow",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status} from ${res.url || "www.ucd.ie"}`);
+  if (!res.ok) {
+    const body = (await res.text()).replace(/\s+/g, " ").trim().slice(0, 180);
+    throw new Error(`HTTP ${res.status} from ${res.url || "www.ucd.ie"} [${body}]`);
+  }
   return res.text();
 }
 
