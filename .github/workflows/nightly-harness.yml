@@ -44,4 +44,4 @@ jobs:
             if curl -sf -o /dev/null http://localhost:8787/; then break; fi
             sleep 1
           done
-          node tools/test-timetables.js
+          node tools/probe-ucd.js
