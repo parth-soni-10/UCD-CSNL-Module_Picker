@@ -24,20 +24,23 @@ const DEFAULT_TIMEOUT_MS = 20000;
 
 // UCD's Hub answers a fast burst of requests from one address with Apache
 // HTTP 500 "Internal Server Error" (observed after about 150 requests, with
-// the block lasting several minutes), so request starts are spaced out. The
-// default is short enough for a normal timetable request; the nightly harness
-// sets UCD_MIN_REQUEST_GAP_MS to a slower pace because it walks every module
-// through every endpoint in one job.
+// the block lasting several minutes), so request starts are spaced out. A
+// normal 20-module timetable request makes about 39 upstream requests; a
+// 100 ms gap keeps that load to about 4 requests per second, well under the
+// burst that fails. The nightly harness sets UCD_MIN_REQUEST_GAP_MS to a
+// slower pace (1 s) because it walks every module through every endpoint in
+// one job.
+const DEFAULT_GAP_MS = 100;
 function configuredGapMs() {
   const raw = typeof process !== "undefined" && process.env ? process.env.UCD_MIN_REQUEST_GAP_MS : undefined;
   const gap = Number(raw);
-  return Number.isFinite(gap) && gap >= 0 ? gap : 250;
+  return Number.isFinite(gap) && gap >= 0 ? gap : DEFAULT_GAP_MS;
 }
 const MIN_REQUEST_GAP_MS = configuredGapMs();
 let nextRequestSlot = 0;
 
 async function reserveUcdSlot() {
-  const gap = Number.isFinite(MIN_REQUEST_GAP_MS) ? MIN_REQUEST_GAP_MS : 250;
+  const gap = Number.isFinite(MIN_REQUEST_GAP_MS) ? MIN_REQUEST_GAP_MS : DEFAULT_GAP_MS;
   if (gap <= 0) return;
   const now = Date.now();
   const at = Math.max(now, nextRequestSlot);
