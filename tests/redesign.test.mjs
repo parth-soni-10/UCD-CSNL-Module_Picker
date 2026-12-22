@@ -104,7 +104,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const ui = html.indexOf('src="ui.js"');
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=28/);
+  assert.match(html, /app\.js\?v=29/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);
@@ -113,6 +113,43 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   assert.match(js, /showModal/);
   assert.match(js, /modules\.json/);
   assert.doesNotMatch(js, /innerHTML\s*=\s*[`"'][^`"']*<[a-z]/i, "no HTML string injection");
+});
+
+test("the loading screen is one centered column", async () => {
+  const html = await read("index.html");
+  const from = html.indexOf('<div id="boot-screen"');
+  const to = html.indexOf('<header class="topbar">', from);
+  assert.ok(from > 0 && to > from, "the boot screen markup exists");
+  const boot = html.slice(from, to);
+
+  // One column, top to bottom, with the percentage outside the bar so it
+  // sits on the same center axis in normal flow.
+  assert.match(
+    boot,
+    /<div class="boot-meter">\s*<div class="boot-track">\s*<div id="boot-fill" class="boot-fill"><\/div>\s*<\/div>\s*<div id="boot-percent" class="boot-percent" aria-hidden="true">0%<\/div>\s*<\/div>/
+  );
+  const order = [
+    'class="boot-mark"',
+    'class="boot-title"',
+    'id="boot-sub"',
+    'class="boot-meter"',
+    'class="boot-count mono"',
+    'id="boot-retry"',
+  ];
+  let last = -1;
+  for (const part of order) {
+    const at = boot.indexOf(part);
+    assert.ok(at > last, `${part} comes next in the boot column`);
+    last = at;
+  }
+
+  const css = await read("ui.css");
+  assert.match(css, /\.boot-card\s*\{[^}]*width:\s*100%;[^}]*align-items:\s*center;[^}]*text-align:\s*center;/);
+  assert.match(css, /\.boot-sub\s*\{[^}]*max-width:\s*300px;[^}]*margin-inline:\s*auto;[^}]*text-align:\s*center;/);
+  assert.match(css, /\.boot-meter\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*align-items:\s*center;/);
+  assert.match(css, /\.boot-track\s*\{[^}]*width:\s*100%;/);
+  assert.match(css, /\.boot-percent\s*\{[^}]*position:\s*static;[^}]*transform:\s*none;[^}]*text-align:\s*center;/);
+  assert.match(css, /\.boot-count\s*\{[^}]*text-align:\s*center;/);
 });
 
 test("every page loads the new sheet and the shell caches the new files", async () => {
