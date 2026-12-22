@@ -1076,9 +1076,9 @@ function renderCompareBar() {
   }
   els.compareBar.classList.remove("hidden");
   els.compareBar.innerHTML =
-    `<span>Comparing ${comparePick.size} module${comparePick.size > 1 ? "s" : ""}</span>` +
-    `<button class="btn btn-primary btn-compare-go" type="button">Compare</button>` +
-    `<button class="btn btn-ghost btn-compare-clear" type="button">Clear</button>`;
+    `<span>${comparePick.size} module${comparePick.size > 1 ? "s" : ""} picked to compare</span>` +
+    `<button class="btn btn-primary btn-compare-go" type="button">Compare modules</button>` +
+    `<button class="btn btn-ghost btn-compare-clear" type="button">Clear comparison</button>`;
 }
 
 function toggleComparePick(code, on) {
@@ -1134,7 +1134,9 @@ function renderCompareTable() {
     const days = [...new Set(d.classes.map((x) => x.day).filter((x) => DAYS.includes(x)))];
     return cell(days.length ? esc(days.join(" ")) : "-");
   }).join("")}</tr>`);
-  els.compareTable.innerHTML = `<table class="cmp-table ui-table">${rows.join("")}</table>`;
+  els.compareTable.innerHTML =
+    `<h2 class="cmp-table-title">Compare modules</h2>` +
+    `<table class="cmp-table ui-table">${rows.join("")}</table>`;
 }
 
 if (els.compareBar) {
@@ -1576,7 +1578,7 @@ function renderCourseCard(c, over, alsoIn) {
       </div>
       <div class="card-code-col">
         <span class="badge">${esc(c.code)}</span>
-        <label class="cmp-pick" title="Add to module comparison"><input type="checkbox" class="cmp-toggle" data-code="${esc(c.code)}" ${comparePick.has(c.code) ? "checked" : ""} /> cmp</label>
+        <label class="cmp-pick" title="Add to compare modules"><input type="checkbox" class="cmp-toggle" data-code="${esc(c.code)}" aria-label="Add ${esc(c.title || moduleTitle(c.code))} to compare modules" ${comparePick.has(c.code) ? "checked" : ""} /> compare</label>
         ${reportLink}
       </div>
     </div>
@@ -2299,6 +2301,7 @@ function pageUrl() {
     t: activeTimetable !== "Default Timetable" ? activeTimetable : "",
     tm: viewTerm !== "all" ? viewTerm : "",
     s: sel.length ? encodeSelection(sel) : "",
+    p: CSNLCore.passedToParam(passedModules),
   });
   return qs ? `${location.pathname}?${qs}` : location.pathname;
 }
@@ -2307,7 +2310,7 @@ function syncUrl() {
   history.replaceState(null, "", pageUrl());
 }
 
-// Apply ?q= / ?t= / ?s= from a shared link before the first render.
+// Apply ?q= / ?f= / ?t= / ?s= / ?p= / ?tm= from a shared link before the first render.
 function readUrlParams() {
   const params = new URLSearchParams(location.search);
   const q = (params.get("q") || "").trim();
@@ -2323,6 +2326,11 @@ function readUrlParams() {
   if (s) {
     const sel = decodeSelection(s);
     if (sel.length) selection[activeTimetable] = sel;
+  }
+  const p = params.get("p");
+  if (p !== null) {
+    const passed = CSNLCore.passedFromParam(p);
+    if (passed.length) passedModules = passed;
   }
   const tm = params.get("tm");
   if (tm === "1" || tm === "2" || tm === "all") viewTerm = tm;
@@ -3490,6 +3498,7 @@ if (els.bestPlanPassedAdd) {
     if (!code || passedModules.includes(code)) return;
     passedModules.push(code);
     savePassedModules();
+    syncUrl();
     els.bestPlanPassedSelect.value = "";
     renderBestPlanSituation();
   });
@@ -3506,6 +3515,7 @@ if (els.bestPlanPassedList) {
     if (!btn) return;
     passedModules = passedModules.filter((c) => c !== btn.dataset.code);
     savePassedModules();
+    syncUrl();
     renderBestPlanSituation();
   });
 }
@@ -3749,6 +3759,12 @@ els.printBtn.addEventListener("click", () => window.print());
 // The link is built by pageUrl, the same builder syncUrl puts in the address
 // bar, so the text copied here is exactly the link the student sees.
 async function copyShareLink() {
+  // A plan with no selected classes and no passed modules has nothing to
+  // share. Say what is missing and what to do instead of copying an empty link.
+  if (!currentSelection().length && !passedModules.length) {
+    showToast("Nothing to share yet - select a module in Available Modules or add a module you have passed, then try again.", null, 5000);
+    return;
+  }
   syncUrl();
   const url = new URL(pageUrl(), location.href).href;
   let ok = false;
@@ -3770,7 +3786,7 @@ async function copyShareLink() {
       ok = false;
     }
   }
-  if (ok) showToast("Link copied - it opens this exact selection.", null, 3500);
+  if (ok) showToast("Link copied - it opens this exact plan.", null, 3500);
   else showToast("Couldn't copy automatically - copy the address bar link instead.", null, 5000);
 }
 els.shareBtn.addEventListener("click", copyShareLink);
@@ -4159,6 +4175,7 @@ function purgeNonCsnl() {
   if (keptPassed.length !== passedModules.length) {
     passedModules = keptPassed;
     savePassedModules();
+    syncUrl();
     passedOptionsKey = ""; // put the dropped codes back in the picker's list
   }
   // Comparison slots keep codes too, and a saved slot can outlive a module.

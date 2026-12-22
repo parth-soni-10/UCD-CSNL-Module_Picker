@@ -730,3 +730,75 @@ test("one timetable label is used for the chip, badge, status line and snapshot"
   assert.doesNotMatch(app, /Not published yet/);
   assert.match(core.timingStatus({ live: 12, none: 56, failed: 0, total: 68 }, { semester: "1", time: "18:30" }), /56 no timetable yet/);
 });
+
+// ---------------------------------------------------------------------------
+// Batch D: compare bar and share links
+// ---------------------------------------------------------------------------
+
+test("the compare bar sits outside the layout grid", async () => {
+  const html = await read("index.html");
+  const css = await read("styles.css");
+  const ui = await read("ui.css");
+  const topStart = html.indexOf('<div class="layout-top">');
+  const modulesStart = html.indexOf('<section class="col-modules">');
+  assert.ok(topStart > -1 && modulesStart > topStart);
+  const barAt = html.indexOf('id="compare-bar"');
+  assert.ok(barAt > -1 && barAt < topStart, "the bar comes before .layout-top");
+  assert.ok(!html.slice(topStart, modulesStart).includes("compare-bar"), "the bar is not a grid child");
+  const barRule = css.slice(css.indexOf(".compare-bar {"), css.indexOf(".compare-bar.hidden"));
+  assert.match(barRule, /margin-bottom:/);
+  assert.match(barRule, /flex-wrap:\s*wrap/);
+  assert.match(ui, /\.cmp-table-title\s*\{[^}]*padding:/);
+});
+
+test("module comparison labels say what the feature does", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const bar = functionSource(app, "renderCompareBar");
+  assert.match(bar, /Compare modules<\/button>/);
+  assert.match(bar, /Clear comparison<\/button>/);
+  assert.doesNotMatch(bar, />Compare<\/button>/);
+  assert.doesNotMatch(bar, />Clear<\/button>/);
+  const table = functionSource(app, "renderCompareTable");
+  assert.match(table, /<h2 class="cmp-table-title">Compare modules<\/h2>/);
+  assert.match(html, /id="compare-table"[^>]*aria-label="Compare modules"/);
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /to compare modules/);
+  assert.match(card, /> compare<\/label>/);
+  assert.doesNotMatch(card, /> cmp<\/label>/);
+});
+
+test("passed modules travel in the share link and old links still work", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const codes = core.parseCatalogue(raw).flatMap((t) => t.courses.map((c) => c.code));
+  assert.ok(codes.includes("COMP41730") && codes.includes("COMP47670"));
+  assert.equal(core.passedToParam(["COMP41730", "COMP47670"]), "COMP41730,COMP47670");
+  assert.equal(core.passedToParam(["comp41730", " COMP41730 ", "bad", "", null, "COMP41730"]), "COMP41730");
+  assert.deepEqual(core.passedFromParam("COMP41730,COMP47670"), ["COMP41730", "COMP47670"]);
+  assert.deepEqual(core.passedFromParam("COMP41730, COMP41730, not-a-code,123"), ["COMP41730"]);
+  assert.deepEqual(core.passedFromParam("not-a-code,123"), []);
+  assert.deepEqual(core.passedFromParam(""), []);
+  assert.deepEqual(core.passedFromParam(null), []);
+  assert.equal(core.pageQuery({ p: core.passedToParam(["COMP41730", "COMP47670"]) }), "p=COMP41730%2CCOMP47670");
+  // Old links carry no p; the parser leaves them alone.
+  assert.equal(core.pageQuery({ q: "ai", s: "COMP30960" }), "q=ai&s=COMP30960");
+
+  const app = await read("app.js");
+  assert.match(functionSource(app, "pageUrl"), /p: CSNLCore\.passedToParam\(passedModules\)/);
+  const readParams = functionSource(app, "readUrlParams");
+  assert.match(readParams, /const p = params\.get\("p"\);/);
+  assert.match(readParams, /const passed = CSNLCore\.passedFromParam\(p\);/);
+  assert.match(readParams, /if \(passed\.length\) passedModules = passed;/);
+  assert.match(readParams, /const s = params\.get\("s"\);/);
+  assert.equal((app.match(/savePassedModules\(\);\n\s+syncUrl\(\);/g) || []).length, 3, "adding, removing or purging a passed module updates the link");
+});
+
+test("sharing an empty plan says what is missing instead of copying a link", async () => {
+  const app = await read("app.js");
+  const copy = functionSource(app, "copyShareLink");
+  assert.match(copy, /if \(!currentSelection\(\)\.length && !passedModules\.length\)/);
+  assert.match(copy, /Nothing to share yet - select a module in Available Modules or add a module you have passed, then try again\./);
+  assert.ok(copy.indexOf("Nothing to share yet") < copy.indexOf("navigator.clipboard.writeText"), "the guard runs before the copy");
+  assert.match(copy, /Link copied - it opens this exact plan\./);
+  assert.match(copy, /pageUrl\(\)/);
+});

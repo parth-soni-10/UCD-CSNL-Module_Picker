@@ -344,9 +344,10 @@
         ></div>
       </section>
 
-      <div class="layout-top">
-      <!-- Module comparison staging bar (appears when 1+ modules ticked) -->
+      <!-- Compare modules staging bar (appears when 1+ modules ticked). It sits
+           above the layout grid, not inside it, so it never takes a grid cell. -->
       <div id="compare-bar" class="compare-bar hidden" role="status"></div>
+      <div class="layout-top">
       <!-- Module catalogue -->
       <section class="col-modules">
         <div class="panel ui-card">
@@ -631,7 +632,7 @@
       </aside>
 
       <!-- Module comparison table -->
-      <section id="compare-table" class="compare-table hidden" aria-label="Module comparison"></section>
+      <section id="compare-table" class="compare-table hidden" aria-label="Compare modules"></section>
 
       <!-- Weekly timetable -->
       <section class="col-timetable">
@@ -780,7 +781,7 @@
         <dt><kbd>/</kbd></dt><dd>Focus the module search.</dd>
         <dt><kbd>&darr;</kbd> <kbd>&uarr;</kbd></dt><dd>Move through search suggestions, then press <kbd>Enter</kbd> to jump to a module.</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next visible module card.</dd>
-        <dt><kbd>Esc</kbd></dt><dd>Close an open tooltip, the comparison bar, or the search suggestions.</dd>
+                        <dt><kbd>Esc</kbd></dt><dd>Close an open tooltip, the Compare modules bar, or the search suggestions.</dd>
         <dt><kbd>?</kbd></dt><dd>Open this list.</dd>
       </dl>
       <form method="dialog" class="ui-dialog-foot">
@@ -806,6 +807,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=33" defer></script>
+    <script src="app.js?v=34" defer></script>
   </body>
 </html>

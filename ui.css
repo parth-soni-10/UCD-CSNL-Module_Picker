@@ -1809,6 +1809,13 @@ select.input {
 }
 
 /* table primitive: horizontal rules only, calm header */
+.cmp-table-title {
+  font-size: var(--text-lg);
+  margin: 0;
+  padding: 14px 16px 10px;
+  color: var(--text);
+}
+
 .ui-table,
 .cmp-table {
   width: 100%;

@@ -454,6 +454,26 @@
   // The page's query string
   // ---------------------------------------------------------------------------
 
+  // Passed modules in a share link: valid module codes only, upper-cased and
+  // listed once. A malformed token is dropped, never invented.
+  function passedToParam(list) {
+    var items = Array.isArray(list) ? list : String(list == null ? "" : list).split(",");
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < items.length; i++) {
+      var code = String(items[i] == null ? "" : items[i]).trim().toUpperCase();
+      if (!/^[A-Z]{2,5}\d{3,6}$/.test(code) || seen[code]) continue;
+      seen[code] = true;
+      out.push(code);
+    }
+    return out.join(",");
+  }
+
+  function passedFromParam(raw) {
+    var packed = passedToParam(String(raw == null ? "" : raw).split(","));
+    return packed ? packed.split(",") : [];
+  }
+
   // One builder for the page's query, so the address bar that syncUrl writes
   // and the link that copyShareLink copies cannot differ. Empty values are left
   // out; the caller escapes nothing extra.
@@ -492,6 +512,8 @@
     timingStatus: timingStatus,
     timetableNote: timetableNote,
     noteText: noteText,
+    passedToParam: passedToParam,
+    passedFromParam: passedFromParam,
     pageQuery: pageQuery,
   };
 });
