@@ -3870,6 +3870,8 @@ body {
   .best-plan .btn,
   .best-plan .bp-use,
   .best-plan .bp-chip-x,
+  .filter-chip,
+  .filter-clear,
   .btn,
   .icon-btn,
   .ts-chip,
@@ -3920,6 +3922,12 @@ body {
     padding: 10px 14px;
     align-items: center;
     min-width: 44px;
+  }
+  .filter-chip,
+  .filter-clear {
+    padding: 10px 12px;
+    min-width: 44px;
+    justify-content: center;
   }
   /* Jelly Radio rests at scale(0.96); 46px is 44.16px after that transform. */
   .sem-chip {

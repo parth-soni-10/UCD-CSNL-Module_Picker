@@ -467,3 +467,124 @@ test("the best plan and clash-free plan stop with one sentence when no module ha
   assert.match(plans, /Not published yet chip/);
   assert.match(plans, /No clash-free plans can be made/);
 });
+
+// ---------------------------------------------------------------------------
+// Search and list filters (batch B)
+// ---------------------------------------------------------------------------
+
+test("the list and the dropdown use one search rule over title, code, description and comments", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  const stats = courses.filter((c) => core.searchMatches(c, "statistics"));
+  assert.equal(stats.length, 4, "statistics matches the 4 modules that mention it");
+  // None of them has "statistics" in its title or code: the hit comes from the description or comments.
+  const titleOnly = courses.filter((c) => core.searchMatches({ title: c.title, code: c.code }, "statistics"));
+  assert.equal(titleOnly.length, 0);
+  assert.ok(stats.every((c) => /statistic/i.test(`${c.description || ""} ${c.comments || ""}`)));
+  // Initials, code and title still match.
+  assert.ok(core.searchMatches({ title: "Machine Learning", code: "COMP40001" }, "ml"));
+  assert.ok(core.searchMatches({ title: "Text Analytics", code: "COMP41730" }, "comp41730"));
+  assert.ok(core.searchMatches({ title: "Artificial Intelligence", code: "COMP41760" }, "ai"));
+  assert.equal(core.searchMatches({ title: "Text Analytics", code: "COMP41730" }, ""), false);
+});
+
+test("search words for the exam-free filter are recognised", () => {
+  for (const term of ["no exam", "No exam", "no exams", "without exam", "without final exam", "exam free", "exam-free", "examfree"]) {
+    assert.equal(core.isExamFreeSearch(term), true, term);
+  }
+  for (const term of ["exam", "statistics", "no", "free", ""]) {
+    assert.equal(core.isExamFreeSearch(term), false, term);
+  }
+});
+
+test("the filter row state round-trips through the URL and filters the real list", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  assert.equal(core.filtersToParam(core.defaultListFilters()), "");
+  assert.equal(core.listFiltersActive(core.defaultListFilters()), false);
+
+  const all = core.filtersFromParam("");
+  assert.deepEqual(all, core.defaultListFilters());
+  assert.equal(courses.filter((c) => core.coursePassesFilters(c, all)).length, courses.length);
+
+  const one = core.filtersFromParam("sem-autumn,core,5cr,level4");
+  assert.deepEqual(one, { sem: "1", kind: "core", credits: "5", level: "4", nonComp: false });
+  assert.equal(core.filtersToParam(one), "sem-autumn,core,5cr,level4");
+  assert.equal(core.listFiltersActive(one), true);
+  const picked = courses.filter((c) => core.coursePassesFilters(c, one));
+  assert.ok(picked.length > 0);
+  for (const c of picked) {
+    assert.equal(c.kind, "core");
+    assert.equal(c.credits, 5);
+    assert.ok(c.semester.split(",").map((s) => s.trim()).includes("1"));
+    assert.ok(Number(c.code.match(/\d+/)[0][0]) >= 4);
+  }
+  assert.ok(picked.some((c) => c.code === "COMP41730"));
+
+  // Both means runs in both semesters only.
+  const both = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("sem-both")));
+  assert.ok(both.length > 0);
+  assert.ok(both.every((c) => c.semester === "1, 2"));
+  // Spring excludes Autumn-only modules and keeps the shared ones.
+  const spring = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("sem-spring")));
+  assert.ok(spring.some((c) => c.semester === "1, 2"));
+  assert.ok(spring.every((c) => c.semester.split(",").map((s) => s.trim()).includes("2")));
+  // Level 3 or lower and Level 4 split the list exactly.
+  const low = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("level3")));
+  const high = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("level4")));
+  assert.equal(low.length + high.length, courses.length);
+  assert.ok(low.every((c) => Number(c.code.match(/\d+/)[0][0]) <= 3));
+  assert.ok(high.every((c) => Number(c.code.match(/\d+/)[0][0]) >= 4));
+  // 10 credits and non-COMP.
+  const ten = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("10cr")));
+  assert.ok(ten.length > 0 && ten.every((c) => c.credits === 10));
+  const nonComp = courses.filter((c) => core.coursePassesFilters(c, core.filtersFromParam("noncomp")));
+  assert.ok(nonComp.length > 0 && nonComp.every((c) => !c.code.startsWith("COMP")));
+  // Unknown tokens are ignored.
+  assert.deepEqual(core.filtersFromParam("bogus,,sem-both"), { sem: "both", kind: "all", credits: "all", level: "all", nonComp: false });
+});
+
+test("search opens matching streams, the filter row is wired to the URL, and the count names listings", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const ui = await read("ui.js");
+  const css = await read("ui.css");
+
+  // Finding 5: a search term expands every stream that has a match.
+  const render = functionSource(app, "render");
+  assert.match(render, /const isExpanded =\s*timingFilter !== "all" \|\| !!term \|\| examFreeTerm \|\| filtersOn \|\| expanded\.has\(themeObj\.name\);/);
+  assert.match(render, /CSNLCore\.coursePassesFilters\(c, listFilters\)/);
+  assert.match(render, /const examFreeTerm = CSNLCore\.isExamFreeSearch\(rawTerm\)/);
+  assert.match(render, /Showing exam-free modules only/);
+
+  // Finding 8: the filter row exists with every real choice.
+  assert.match(html, /id="list-filters"/);
+  for (const token of ['data-f="sem" data-v="all"', 'data-f="sem" data-v="1"', 'data-f="sem" data-v="2"', 'data-f="sem" data-v="both"', 'data-f="kind" data-v="core"', 'data-f="kind" data-v="optional"', 'data-f="cr" data-v="5"', 'data-f="cr" data-v="10"', 'data-f="lvl" data-v="4"', 'data-f="lvl" data-v="low"', 'data-f="nc" data-v="1"']) {
+    assert.ok(html.includes(token), token);
+  }
+  for (const label of [">All<", ">Autumn<", ">Spring<", ">Both<", ">Core<", ">Optional<", ">5 cr<", ">10 cr<", ">Level 4<", ">Level 3 or lower<", ">non-COMP<"]) {
+    assert.ok(html.includes(label), label);
+  }
+  assert.match(functionSource(app, "pageUrl"), /f: CSNLCore\.filtersToParam\(listFilters\)/);
+  assert.match(functionSource(app, "readUrlParams"), /params\.get\("f"\)/);
+  assert.match(functionSource(app, "readUrlParams"), /CSNLCore\.filtersFromParam\(f\)/);
+  assert.match(app, /els\.listFilters\.addEventListener\("click"/);
+  assert.match(app, /els\.filterClear\.addEventListener\("click"/);
+  assert.match(functionSource(app, "renderFilterChips"), /els\.filterClear\.classList\.toggle\("hidden"/);
+
+  // Finding 6: the suggestion list sits in the panel flow, so it cannot cover stream rows.
+  assert.match(css, /\.ui-combobox-list\s*\{[^}]*position:\s*static;/);
+  assert.doesNotMatch(css, /\.ui-combobox-list\s*\{[^}]*position:\s*absolute;/);
+  assert.match(ui, /window\.CSNLSearch/);
+  assert.match(ui, /api\.matches\(item, q\)/);
+  assert.match(ui, /isExamFreeSearch\(q\)/);
+
+  // Finding 10: singular/plural and both numbers.
+  assert.match(render, /module\$\{n === 1 \? "" : "s"\}/);
+  assert.match(render, /shownCards !== n \? ` · \$\{shownCards\} listings`/);
+  assert.match(render, /shownCards \+= themeObj\.courses\.length/);
+
+  // Finding 11: the placeholder names what is really searched.
+  assert.match(html, /placeholder="Search by module name, code, description or initials…"/);
+  assert.doesNotMatch(html, /placeholder="Search by module name or code…"/);
+});
