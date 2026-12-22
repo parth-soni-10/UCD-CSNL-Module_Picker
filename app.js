@@ -83,6 +83,11 @@ const els = {
   timingSummary: document.getElementById("timing-summary"),
   csnlBadge: document.getElementById("csnl-badge"),
   statusPill: document.getElementById("status-pill"),
+  snapshotTotal: document.getElementById("snapshot-total"),
+  snapshotLive: document.getElementById("snapshot-live"),
+  snapshotNone: document.getElementById("snapshot-none"),
+  snapshotSemester: document.getElementById("snapshot-semester"),
+  snapshotUpdated: document.getElementById("snapshot-updated"),
   statusText: document.getElementById("status-text"),
   refreshBtn: document.getElementById("refresh-btn"),
   progress: document.getElementById("fetch-progress"),
@@ -816,6 +821,14 @@ function updateStatus() {
   if (pending > 0) status += ` · ${pending} pending`;
   status += ` · updated ${time}`;
   setStatusText(status);
+  // The hero snapshot shows the same real counts in a wider, scannable form.
+  if (els.snapshotTotal) {
+    els.snapshotTotal.textContent = String(total);
+    els.snapshotLive.textContent = String(liveCount);
+    els.snapshotNone.textContent = String(noTtCount);
+    els.snapshotSemester.textContent = currentSem ? `Semester ${currentSem} now` : "Semester not set";
+    els.snapshotUpdated.textContent = time;
+  }
 }
 
 function setLoadingStatus(text) {
