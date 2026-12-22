@@ -2678,12 +2678,15 @@ body {
 
 /* Contact hours already inherit .plan-badge.wl */
 
-/* Compare staging bar + table */
+/* Compare modules staging bar + table. The bar sits above .layout-top, outside
+   the grid, so it never takes a grid cell or shifts the two columns. */
 .compare-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 9px 14px;
+  margin-bottom: 18px;
   border: 1px solid var(--accent, #2563eb);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -2691,6 +2694,13 @@ body {
   position: sticky;
   top: calc(var(--topbar-h, 90px) + 8px);
   z-index: 25;
+}
+
+@media (max-width: 640px) {
+  .compare-bar {
+    margin-bottom: 14px;
+    padding: 9px 12px;
+  }
 }
 .compare-bar.hidden {
   display: none;
