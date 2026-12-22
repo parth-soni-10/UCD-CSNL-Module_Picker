@@ -141,6 +141,8 @@ const els = {
   bestPlanPassedSelect: document.getElementById("best-plan-passed-select"),
   bestPlanPassedAdd: document.getElementById("best-plan-passed-add"),
   bestPlanPassedList: document.getElementById("best-plan-passed-list"),
+  noTimesNotice: document.getElementById("no-times-notice"),
+  noTimesNoticeText: document.getElementById("no-times-notice-text"),
   suggestForm: document.getElementById("suggest-form"),
   suggestSubmit: document.getElementById("suggest-submit"),
   suggestName: document.getElementById("suggest-name"),
@@ -243,7 +245,12 @@ function selectionEntriesFromPick(mods, picked) {
 function defaultSelectionEntries(code, data) {
   const entries = [];
   const seen = new Set();
-  for (const session of CSNLCore.classSessionGroups(data.classes)) {
+  // A module with no published class rows can still join the plan: one entry
+  // with an empty offering key carries its credits and CSNL rules, and puts
+  // nothing on the weekly grid.
+  const classes = data && Array.isArray(data.classes) ? data.classes : [];
+  if (!classes.length) return [{ code, offeringKey: "" }];
+  for (const session of CSNLCore.classSessionGroups(classes)) {
     const option = session.options[0];
     if (!option) continue;
     for (const cls of option) {
@@ -803,6 +810,26 @@ function renderTimingSummary() {
   }
 }
 
+// Page-level notice for the state where UCD returns no weekly schedule for
+// any CSNL module. It says only what the responses show, not why.
+function renderTimingNotice() {
+  const el = els.noTimesNotice;
+  const text = els.noTimesNoticeText;
+  if (!el || !text) return;
+  const stats = timingStats();
+  const pending = stats.total - stats.live - stats.failed - stats.none;
+  if (!stats.total || stats.live > 0 || pending > 0) {
+    el.classList.add("hidden");
+    text.textContent = "";
+    return;
+  }
+  const failedAll = stats.failed >= stats.total;
+  text.textContent = failedAll
+    ? `UCD's timetable could not be loaded for any of the ${stats.total} CSNL modules (${stats.failed} failed). You can still select modules below to check your credits, caps and CSNL rules. Class times and clash checks return when the timetable loads again.`
+    : `UCD returned no weekly class schedule for any of the ${stats.total} CSNL modules right now. You can still select modules below to check your credits, caps and CSNL rules. Class times and clash checks work when UCD returns a schedule.`;
+  el.classList.remove("hidden");
+}
+
 function updateStatus() {
   const stats = timingStats();
   const liveCount = stats.live;
@@ -812,14 +839,12 @@ function updateStatus() {
   const ts = new Date();
   const time = ts.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   els.statusPill.classList.remove("loading", "error");
-  const pending = total - liveCount - failedCount - noTtCount;
   const currentSem = getCurrentSemester();
-  let status = `Live UCD timings · ${liveCount}/${total} modules`;
-  if (currentSem) status += ` · Semester ${currentSem} now`;
-  if (failedCount) status += ` · ${failedCount} failed to load`;
-  if (noTtCount) status += ` · ${noTtCount} no timetable yet`;
-  if (pending > 0) status += ` · ${pending} pending`;
-  status += ` · updated ${time}`;
+  // The wording rule lives in csnl-core.js so a test can read it without a DOM.
+  const status = CSNLCore.timingStatus(stats, { semester: currentSem, time });
+  // Every request failed (for example the timetable endpoint returned 500):
+  // flag the pill as an error too.
+  if (total > 0 && liveCount === 0 && failedCount >= total) els.statusPill.classList.add("error");
   setStatusText(status);
   // The hero snapshot shows the same real counts in a wider, scannable form.
   if (els.snapshotTotal) {
@@ -920,6 +945,7 @@ function refreshUI() {
   renderTotalWarning();
   renderPrintInfo();
   renderTimingSummary();
+  renderTimingNotice();
   renderCompare();
   renderDataFreshness();
   renderBestPlanSituation();
@@ -1240,13 +1266,9 @@ function render() {
     // a status filter is meant for scanning - show the matching themes expanded
     const isExpanded = timingFilter !== "all" || expanded.has(themeObj.name);
     const coreCodes = themeObj.courses.filter((c) => c.kind === "core").map((c) => c.code);
-    // "done" when every core module that UCD actually publishes a timetable
-    // for is selected - one with no timetable yet can't be added.
-    const addableCores = coreCodes.filter((code) => {
-      const d = live.get(code);
-      return d && d.found && d.classes && d.classes.length;
-    });
-    const alreadyCore = addableCores.length > 0 && addableCores.every((code) => selectedCodeSet().has(code));
+    // "done" when every core module in this stream is selected. A module with
+    // no timetable can be selected too (without times), so it still counts.
+    const alreadyCore = coreCodes.length > 0 && coreCodes.every((code) => selectedCodeSet().has(code));
     section.innerHTML = `
       <button class="theme-toggle${isExpanded ? "" : " collapsed"}" aria-expanded="${isExpanded}">
         <span class="theme-label">${esc(themeObj.name)}</span>
@@ -1437,8 +1459,24 @@ function renderCourseCard(c, over) {
     // the fetch itself failed (network/UCD down) - explain why and offer a retry
     offeringsEl.innerHTML = `<div class="note warn fail">Couldn't load this timetable. ${esc(friendlyFailure(data.reason))} <button class="retry-module" data-code="${esc(c.code)}">Retry</button></div>`;
   } else if (data.found === false || !data.classes || data.classes.length === 0) {
-    const note = data.scheduleNote || data.reason || "No classes scheduled";
-    offeringsEl.innerHTML = `<div class="note warn">No timetable published${data.year ? ` for ${esc(data.year)}` : ""} yet. ${esc(note)}.</div>`;
+    // Two different states look alike in the response but read differently:
+    // a module UCD has not timetabled yet, and a module UCD knows but returns
+    // no weekly schedule for right now (for example when its timetable page
+    // carries contact hours only). Say which one happened and link to UCD.
+    const ucdLink = `<a class="note-link" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener">Check this module on UCD</a>`;
+    const noteHtml = `<div class="note warn">${esc(CSNLCore.timetableNote(data))} ${ucdLink}</div>`;
+    // The module can still be selected for its credits and CSNL rules, with no
+    // class times and no clash check.
+    const withoutTimes = !data.failed && currentSelection().some((s) => s.code === c.code && !s.offeringKey);
+    offeringsEl.innerHTML =
+      noteHtml +
+      `<label class="offering no-times${withoutTimes ? " checked" : ""}">
+        <input type="checkbox" data-code="${esc(c.code)}" data-key="" ${withoutTimes ? "checked" : ""} />
+        <div class="off-main">
+          <div class="off-type">Select without times</div>
+          <div class="off-meta">Counts toward your credits and CSNL rules. No class times, so no clash check.</div>
+        </div>
+      </label>`;
   } else {
     // Which offerings clash with the CURRENT selection? Computed live so a
     // conflicting pick is visible before it's made - the plan builder then
@@ -1495,16 +1533,18 @@ function addThemeCores(themeName, codes) {
   if (!todo.length) return;
   const sel = currentSelection().slice();
   const added = [];
+  let withoutTimes = 0;
   for (const code of todo) {
     const data = live.get(code);
-    if (!data || !data.classes || !data.classes.length) continue;
+    if (!data || data.failed) continue;
     const entries = defaultSelectionEntries(code, data);
     if (!entries.length) continue;
     for (const entry of entries) sel.push(entry);
     added.push(code);
+    if (!entries[0].offeringKey) withoutTimes++;
   }
   if (!added.length) {
-    showToast(`No ${themeName} core module has a published timetable yet.`, null, 4000);
+    showToast(`No ${themeName} core module can be added right now.`, null, 4000);
     return;
   }
   const snapshot = snapshotSelection();
@@ -1515,13 +1555,16 @@ function addThemeCores(themeName, codes) {
     syncUrl();
   });
   showToast(
-    `Added ${added.length} core module${added.length > 1 ? "s" : ""} - one offering each; swap offerings in the list if you prefer another group.`,
+    withoutTimes === added.length
+      ? `Added ${added.length} core module${added.length > 1 ? "s" : ""} without class times - credits and CSNL rules update now.`
+      : `Added ${added.length} core module${added.length > 1 ? "s" : ""} - one offering each; swap offerings in the list if you prefer another group.`,
     () => restoreSelection(snapshot, "Previous selection"),
     6000
   );
 }
 
 function toggleOffering(code, key, checked) {
+  key = key || "";
   let sel = currentSelection();
   if (checked) {
     if (!sel.some((s) => s.code === code && s.offeringKey === key)) {
@@ -1581,7 +1624,7 @@ function renderSummary() {
     item.innerHTML = `
       <div>
         <div class="s-code">${esc(liveTitle(code))}</div>
-        <div class="s-detail">${esc(detail)}</div>
+        <div class="s-detail">${esc(detail || (data && (!data.classes || !data.classes.length) ? "No class times yet" : "No class chosen yet"))}</div>
       </div>
       <button class="s-x" data-code="${esc(code)}" title="Remove from selection" aria-label="Remove ${esc(liveTitle(code))} from selection" data-swipe-action data-swipe-label="Remove" data-swipe-tone="danger">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -1614,7 +1657,7 @@ function renderSummary() {
   }
 
   if (sel.length === 0) {
-    list.innerHTML = `<p class="muted sel-empty">Nothing selected yet. Tick classes in the module list.</p>`;
+    list.innerHTML = `<p class="muted sel-empty">Nothing selected yet. Tick a module in the list.</p>`;
   }
   els.totalCredits.textContent = `${credits} credits`;
   // The badge is an Animated Counter when the kit is present: it rolls from the
@@ -2754,6 +2797,13 @@ function renderPlans(noExam, append) {
     planSession = null;
     return;
   }
+  // With no class rows anywhere, a clash-free search has nothing to compare.
+  // Say the real reason and point at the Not published yet chip.
+  if (timingStats().live === 0) {
+    resultsEl.innerHTML = `<p class="muted">No clash-free plans can be made: no CSNL module has a published timetable right now (see the Not published yet chip). You can still select modules below to check your credits and CSNL rules.</p>`;
+    planSession = null;
+    return;
+  }
 
   // New search (or parameters changed since the last one): forget shown plans.
   const sessionKey = planSessionKey(target, sem, noExam);
@@ -3084,7 +3134,10 @@ function fmtHours(mins) {
 }
 
 function bestPlanWins(report) {
-  const wins = ["every CSNL credit rule"];
+  const wins = [];
+  // Only a complete plan meets every CSNL credit rule. An incomplete plan
+  // shows "No full plan exists" right below, so it must not claim the rules.
+  if (report.complete) wins.push("every CSNL credit rule");
   const ticked = report.needed.length;
   if (ticked) {
     const fitted = report.plan.modules.filter((m) => report.needed.includes(m.code)).length;
@@ -3115,9 +3168,13 @@ function bestPlanCard(plan, label, report) {
     ${label ? `<p class="bp-plan-label">${esc(label)}</p>` : ""}
     <ul class="bp-mods">${rows || '<li class="bp-mod"><span class="bp-why">No module fits yet.</span></li>'}</ul>
     <p class="bp-totals"><span data-countup>${plan.credits} credits</span> · <span data-countup>${fmtHours(plan.minutes)}</span> a week · <span data-countup>${plan.days} day${plan.days === 1 ? "" : "s"}</span> on campus</p>
-    <div class="row bp-card-actions">
+    ${
+      plan.modules.length
+        ? `<div class="row bp-card-actions">
       <button class="btn btn-primary bp-use" type="button" data-plan="${esc(JSON.stringify(plan.modules.map((m) => m.code)))}">Use this plan</button>
-    </div>
+    </div>`
+        : ""
+    }
   </div>`;
 }
 
@@ -3148,6 +3205,17 @@ function renderBestPlan(report, ctx) {
   const el = els.bestPlanResults;
   if (!el) return;
   const p = report.plan;
+  // A plan with no modules is not a plan: show one clear sentence instead of
+  // a 0-credit card with a Use button and a list of "wins".
+  if (!p.modules.length) {
+    const why = timingStats().live === 0
+      ? "UCD has returned no weekly class times for any CSNL module right now."
+      : (report.blockingRule || "No available module can join a plan right now.");
+    el.innerHTML = `<p class="bp-block">No plan can be built: ${esc(why.replace(/\.$/, ""))}.</p>`;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+    return;
+  }
   const tie = report.tie && report.alternate;
   const notFit = report.missing.map((m) => `${m.code} ${m.reason}.`);
   if (p.credits < report.target) {
@@ -3193,6 +3261,14 @@ function runBestPlan() {
   }
   if (live.size < curatedCodes().length) {
     el.innerHTML = '<p class="muted">Timings are still loading. Try again in a moment.</p>';
+    return;
+  }
+  // With no class rows, the planner has nothing clash-free to choose from.
+  // Stop with one clear sentence instead of a 0-credit plan.
+  if (timingStats().live === 0) {
+    el.innerHTML = '<p class="bp-block">No plan can be made: UCD has returned no weekly class times for any CSNL module right now.</p>';
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
     return;
   }
   const semester = bestPlanSemester();
@@ -3321,7 +3397,7 @@ els.courseList.addEventListener("change", (e) => {
       toggleComparePick(e.target.dataset.code, e.target.checked);
       return;
     }
-    toggleOffering(e.target.code || e.target.dataset.code, e.target.dataset.key, e.target.checked);
+    toggleOffering(e.target.code || e.target.dataset.code, e.target.dataset.key || "", e.target.checked);
   }
 });
 
