@@ -1205,6 +1205,11 @@ select.input {
   .also-jump {
     min-height: 44px;
   }
+
+  .also-jump {
+    display: inline-flex;
+    align-items: center;
+  }
 }
 
 .card-note {
