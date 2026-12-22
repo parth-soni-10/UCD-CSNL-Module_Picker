@@ -464,7 +464,7 @@ test("the best plan and clash-free plan stop with one sentence when no module ha
   assert.match(functionSource(app, "bestPlanWins"), /if \(report\.complete\) wins\.push\("every CSNL credit rule"\)/);
   const plans = functionSource(app, "renderPlans");
   assert.match(plans, /if \(timingStats\(\)\.live === 0\)/);
-  assert.match(plans, /Not published yet chip/);
+  assert.match(plans, /No timetable yet chip/);
   assert.match(plans, /No clash-free plans can be made/);
 });
 
@@ -587,4 +587,146 @@ test("search opens matching streams, the filter row is wired to the URL, and the
   // Finding 11: the placeholder names what is really searched.
   assert.match(html, /placeholder="Search by module name, code, description or initials…"/);
   assert.doesNotMatch(html, /placeholder="Search by module name or code…"/);
+});
+
+// ---------------------------------------------------------------------------
+// Batch C: module cards and data
+// ---------------------------------------------------------------------------
+
+test("card titles come from the CSNL catalogue, with the UCD title only as fallback", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  assert.equal(courses.find((c) => c.code === "COMP41730").title, "Text Analytics");
+  assert.equal(courses.find((c) => c.code === "COMP47670").title, "Data Science in Python (mixed delivery)");
+  const app = await read("app.js");
+  const title = functionSource(app, "moduleTitle");
+  assert.match(title, /const info = moduleInfo\(code\);/);
+  assert.ok(title.indexOf("moduleInfo(code)") < title.indexOf("live.get(code)"), "catalogue title is checked before the live title");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /<h3><a class="module-link"[^>]*>\$\{esc\(c\.title \|\| moduleTitle\(c\.code\)\)\}<\/a><\/h3>/);
+  assert.doesNotMatch(card, /<h3>[^`]*liveTitle\(c\.code\)/);
+  // Search suggestions use the same catalogue title.
+  assert.match(app, /title: c\.title \|\| moduleTitle\(c\.code\),/);
+});
+
+test("assessment components and full descriptions come from the module-page scrape", async () => {
+  const app = await read("app.js");
+  const funcs = await read("netlify/functions/assessments.js");
+  // The scraper keeps components, the full description and a descChecked mark.
+  assert.match(funcs, /function parseDescription\(html\)/);
+  assert.match(funcs, /descChecked: true/);
+  assert.match(app, /if \(Array\.isArray\(r\.components\) && r\.components\.length\) rows\[code\] = r\.components;/);
+  assert.match(app, /if \(typeof r\.description === "string" && r\.description\) descriptions\[code\] = r\.description;/);
+  // Old stored maps without descChecked get another pass, and the exam data stays.
+  assert.match(functionSource(funcs, "needsAnotherPass"), /return entry\.descChecked !== true;/);
+  // Cards and the Compare table both ask moduleAssessments().
+  const rows = functionSource(app, "moduleAssessments");
+  assert.match(rows, /const rows = assessRows\[code\];/);
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /moduleAssessments\(c\.code\)/);
+  const compare = functionSource(app, "renderCompareTable");
+  assert.match(compare, /const list = moduleAssessments\(c\);/);
+  // The client cache carries both maps and the old cache version is retired.
+  assert.match(app, /const LS_ASSESS = "csnlPicker:assessments:v4";/);
+  assert.match(functionSource(app, "loadAssessmentsCache"), /descriptions: descriptions && typeof descriptions === "object" \? descriptions : \{\}/);
+});
+
+test("the card description expands to the full UCD text per card, and says when there is none", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const css = await read("ui.css");
+  const card = functionSource(app, "renderCourseCard");
+  // Native button with aria-expanded and aria-controls; state keyed by module code.
+  assert.match(card, /<button type="button" class="desc-toggle" data-code="\$\{esc\(c\.code\)\}" aria-expanded="\$\{descOpen\}" aria-controls="desc-\$\{esc\(c\.code\)\}">/);
+  assert.match(card, /descExpanded\.has\(c\.code\)/);
+  assert.match(card, /descExpanded\.add\(c\.code\)/);
+  assert.match(card, /descExpanded\.delete\(c\.code\)/);
+  assert.match(card, /Show full description/);
+  assert.match(card, /Show less/);
+  // No description anywhere shows the muted line instead of an empty gap.
+  assert.match(card, /<p class="card-desc muted">No description on the UCD list<\/p>/);
+  const courses = core.parseCatalogue(JSON.parse(await read("modules.json"))).flatMap((t) => t.courses);
+  assert.ok(courses.some((c) => c.code === "COMP41990" && !c.description), "COMP41990 has no description in the catalogue");
+  assert.ok(courses.some((c) => c.description && c.description.endsWith("...")), "short descriptions end in an ellipsis");
+  assert.match(css, /\.card-desc\.muted\s*\{[^}]*color:/);
+  assert.match(css, /\.desc-toggle\s*\{/);
+  assert.match(css, /\.desc-toggle:focus-visible/);
+  assert.doesNotMatch(html, /No description on the UCD list/);
+});
+
+test("notes drop see below and see above pointers without changing other words", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  const notes = courses.map((c) => c.comments).filter(Boolean);
+  assert.equal(core.noteText("Must be taken as a pre-requisite for COMP47950 (see below)"), "Must be taken as a pre-requisite for COMP47950");
+  assert.equal(core.noteText("Level 3 module; note, this is a prerequisite for COMP41960 (see below)"), "Level 3 module; note, this is a prerequisite for COMP41960");
+  assert.equal(core.noteText("Prerequisite: COMP30940 (see above)"), "Prerequisite: COMP30940");
+  assert.equal(core.noteText("See MEEN40670 below."), "See MEEN40670.");
+  for (const note of notes) {
+    assert.doesNotMatch(core.noteText(note), /\b(?:below|above)\b/i, note);
+  }
+  for (const note of notes.filter((n) => !/\b(?:below|above)\b/i.test(n))) {
+    assert.equal(core.noteText(note), note.replace(/\s+/g, " ").trim(), "unrelated notes keep their wording");
+  }
+  const app = await read("app.js");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /CSNLCore\.noteText\(c\.comments\)/);
+  assert.match(card, /\$\{esc\(note\)\}<\/div>/);
+});
+
+test("the Prerequisites badge keeps its tooltip title", async () => {
+  const app = await read("app.js");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /badges\.push\(\{ text: "Prerequisites", cls: "prereq", title: note \|\| c\.comments \}\);/);
+  assert.match(card, /<span class="badge ui-badge\$\{b\.cls[^`]*\$\{b\.title \? ` title="\$\{esc\(b\.title\)\}"` : ""\}>/);
+});
+
+test("a module in two streams shows one full card and one cross-reference row", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const themes = core.parseCatalogue(raw);
+  const streams = new Map();
+  let listings = 0;
+  for (const t of themes) {
+    for (const c of t.courses) {
+      listings++;
+      const names = streams.get(c.code) || [];
+      if (!names.includes(t.theme)) names.push(t.theme);
+      streams.set(c.code, names);
+    }
+  }
+  const dups = [...streams].filter(([, names]) => names.length > 1);
+  assert.equal(listings, 76);
+  assert.equal(streams.size, 69);
+  assert.equal(dups.length, 7, "7 modules are listed in two streams");
+  assert.ok(dups.every(([, names]) => names.length === 2));
+  assert.ok(dups.some(([code]) => code === "COMP41400"));
+
+  const app = await read("app.js");
+  const render = functionSource(app, "render");
+  assert.match(render, /const firstStream = firstStreamFor\.get\(c\.code\);/);
+  assert.match(render, /card = renderAlsoCard\(c, firstStream\);/);
+  assert.match(render, /shownCards \+= themeObj\.courses\.length/);
+  assert.match(functionSource(app, "renderCourseCard"), /<p class="also-listed">Also listed in/);
+  const also = functionSource(app, "renderAlsoCard");
+  assert.match(also, /el\.className = "also-card";/);
+  assert.doesNotMatch(also, /className = "course-card/);
+  assert.match(also, /class="also-jump" data-code="\$\{esc\(c\.code\)\}">Full card<\/a>/);
+  assert.match(app, /document\.querySelectorAll\("\.course-card"\)/);
+  assert.match(app, /const jump = e\.target\.closest\("\.also-jump"\);/);
+});
+
+test("one timetable label is used for the chip, badge, status line and snapshot", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const css = await read("ui.css");
+  // Chip and guide use the same label as the badge and snapshot.
+  assert.match(html, /class="ts-chip ts-none"[^>]*>No timetable yet <strong/);
+  assert.match(html, /<strong>No timetable yet<\/strong> means it has none yet/);
+  assert.match(html, /<dt>No timetable yet<\/dt>/);
+  assert.doesNotMatch(html, /Not published yet/);
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /badges\.push\(\{ text: "No timetable yet", cls: "none" \}\);/);
+  assert.match(functionSource(app, "renderPlans"), /No timetable yet chip/);
+  assert.doesNotMatch(app, /Not published yet/);
+  assert.match(core.timingStatus({ live: 12, none: 56, failed: 0, total: 68 }, { semester: "1", time: "18:30" }), /56 no timetable yet/);
 });

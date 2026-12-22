@@ -123,6 +123,29 @@ function parseAssessment(html) {
   return components;
 }
 
+// The full module description from the same page: the text UCD prints after
+// "Curricular information is subject to change." and before "About this
+// Module". The generic catalogue only carries a shortened copy of it. Returns
+// "" when the page has no such block, so nothing is made up.
+function parseDescription(html) {
+  const s = String(html || "");
+  const marker = s.search(/Curricular information is subject to change/i);
+  if (marker < 0) return "";
+  const rest = s.slice(marker);
+  let raw = null;
+  const content = rest.match(/class="[^"]*component-18__content[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+  if (content) {
+    raw = content[1];
+  } else {
+    const start = rest.search(/<\/p>/i);
+    const end = rest.search(/<h2[^>]*>\s*About this Module/i);
+    if (start >= 0 && end > start) raw = rest.slice(rest.indexOf(">", start) + 1, end);
+  }
+  if (!raw) return "";
+  const text = cleanCellTagsSpaced(raw.replace(/<!--[\s\S]*?-->/g, " "));
+  return text.slice(0, 6000);
+}
+
 // A final exam = an exam-typed component sat at the end of the trimester -
 // timed "End of trimester/semester", or explicitly described as a "final
 // exam" regardless of timing. Mid-terms ("Week 9") and other in-term exam
@@ -150,8 +173,19 @@ async function fetchOne(code, budget) {
         accept: "text/html,application/xhtml+xml",
       });
       const components = parseAssessment(html);
-      if (!components) return { status: "unknown" };
-      return { status: "ok", hasFinalExam: hasFinalExam(components), components };
+      const description = parseDescription(html);
+      if (!components) {
+        return description
+          ? { status: "unknown", descChecked: true, description }
+          : { status: "unknown", descChecked: true };
+      }
+      return {
+        status: "ok",
+        hasFinalExam: hasFinalExam(components),
+        components,
+        descChecked: true,
+        ...(description ? { description } : {}),
+      };
     } catch (e) {
       if (attempt === 1) return { status: "error" };
       // A retry costs another two subrequests; only take it if one is left.
@@ -279,8 +313,13 @@ function needsAnotherPass(stored, codes) {
   return codes.some((code) => {
     const entry = stored.results && stored.results[code];
     if (!entry) return true;
-    if (entry.status !== "error") return false;
-    return Date.now() - (Date.parse(entry.at || "") || 0) > RETRY_AFTER_MS;
+    if (entry.status === "error") {
+      return Date.now() - (Date.parse(entry.at || "") || 0) > RETRY_AFTER_MS;
+    }
+    // Maps stored before the full description joined the entry still have a
+    // good exam verdict but no descChecked mark; a pass picks them up in
+    // rotation without touching the exam data already stored.
+    return entry.descChecked !== true;
   });
 }
 
@@ -407,6 +446,7 @@ exports.handler = async (event) => {
 exports.getAssessments = getAssessments;
 exports.hasFinalExam = hasFinalExam;
 exports.parseAssessment = parseAssessment;
+exports.parseDescription = parseDescription;
 // Non-building peek at the stored map (or null) - lets the catalogue attach
 // assessment rows when they already exist without ever triggering the
 // ~10-30s scrape inside a catalogue request.
