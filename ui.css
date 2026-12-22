@@ -3065,7 +3065,8 @@ select.input {
     transform: rotate(45deg);
   }
   /* Inline text links get a 44px hit box without adding gaps to the text. */
-  .module-link {
+  .module-link,
+  .note a.note-link {
     display: inline-block;
     min-height: 44px;
     padding-block: 14px;

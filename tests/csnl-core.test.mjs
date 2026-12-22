@@ -1144,7 +1144,7 @@ test("phone controls in ui.css all keep at least a 44px tap target", async () =>
     const w = Math.max(floor(selector, "min-width"), floor(selector, "width"));
     assert.ok(w >= min, `${selector} must be at least ${min}px wide on a phone, got ${w}px`);
   };
-  for (const selector of [".btn", ".icon-btn", ".ui-dialog-close", ".input", ".search", ".plan-target", ".filter-chip", ".ts-chip", ".theme-toggle", ".offering", ".cmp-pick", ".module-link", ".footnote a", ".cmp-table a", ".ui-combobox-option", ".add-core-btn", ".im-trigger", ".stp-value", ".ui-tab", ".summary-item .s-x", ".pref.squish-switch"]) {
+  for (const selector of [".btn", ".icon-btn", ".ui-dialog-close", ".input", ".search", ".plan-target", ".filter-chip", ".ts-chip", ".theme-toggle", ".offering", ".cmp-pick", ".module-link", ".note a.note-link", ".footnote a", ".cmp-table a", ".ui-combobox-option", ".add-core-btn", ".im-trigger", ".stp-value", ".ui-tab", ".summary-item .s-x", ".pref.squish-switch"]) {
     heightAtLeast(selector);
   }
   for (const selector of [".btn", ".icon-btn", ".ui-dialog-close", ".filter-chip", ".filter-clear", ".ts-chip", ".cmp-pick", ".footnote a", ".fn-links a", ".cmp-table a", ".im-trigger", ".stp-value"]) {
@@ -1159,6 +1159,7 @@ test("phone controls in ui.css all keep at least a 44px tap target", async () =>
   assert.match(bodyFor('.stp[data-stp-size="sm"]').join(""), /--stp-btn:\s*44px/);
   assert.match(bodyFor(".glide-select__menu").join(""), /--gs-row:\s*44px/);
   assert.match(bodyFor(".module-link").join(""), /margin-block:\s*-14px/);
+  assert.match(bodyFor(".note a.note-link").join(""), /margin-block:\s*-14px/);
   assert.match(bodyFor(".footnote a").join(""), /margin-block:\s*-14px/);
 });
 
