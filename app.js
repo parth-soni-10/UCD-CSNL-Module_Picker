@@ -115,6 +115,7 @@ const els = {
   timetableEmpty: document.getElementById("timetable-empty"),
   clashWarning: document.getElementById("clash-warning"),
   policyWarning: document.getElementById("policy-warning"),
+  prereqWarning: document.getElementById("prereq-warning"),
   totalWarning: document.getElementById("total-warning"),
   printBtn: document.getElementById("print-btn"),
   printHeader: document.getElementById("print-header"),
@@ -134,6 +135,7 @@ const els = {
   compareBar: document.getElementById("compare-bar"),
   compareTable: document.getElementById("compare-table"),
   addCodeInput: document.getElementById("add-code-input"),
+  addCodeSuggest: document.getElementById("add-code-suggest"),
   addCodeBtn: document.getElementById("add-code-btn"),
   addCodeError: document.getElementById("add-code-error"),
   themeToggle: document.getElementById("theme-toggle"),
@@ -145,7 +147,9 @@ const els = {
   bestPlanBtn: document.getElementById("best-plan-btn"),
   bestPlanResults: document.getElementById("best-plan-results"),
   bestPlanSituation: document.getElementById("best-plan-situation"),
-  bestPlanPassedSelect: document.getElementById("best-plan-passed-select"),
+  bestPlanPassedInput: document.getElementById("best-plan-passed-input"),
+  bestPlanPassedSuggest: document.getElementById("best-plan-passed-suggest"),
+  bestPlanPassedNote: document.getElementById("best-plan-passed-note"),
   bestPlanPassedAdd: document.getElementById("best-plan-passed-add"),
   bestPlanPassedList: document.getElementById("best-plan-passed-list"),
   noTimesNotice: document.getElementById("no-times-notice"),
@@ -949,6 +953,7 @@ function refreshUI() {
   renderSwitcher();
   renderTimetable();
   renderPolicyWarning();
+  renderPrereqWarning();
   renderTotalWarning();
   renderPrintInfo();
   renderTimingSummary();
@@ -1113,6 +1118,7 @@ function renderCompareTable() {
   rows.push(`<tr><th>Title</th>${codes.map((c) => cell(esc(moduleInfo(c).title || c))).join("")}</tr>`);
   rows.push(`<tr><th>Credits</th>${codes.map((c) => { const i = moduleInfo(c); return cell(i && i.credits ? i.credits + " cr" : "-"); }).join("")}</tr>`);
   rows.push(`<tr><th>Semester</th>${codes.map((c) => { const i = moduleInfo(c); const s = i && (i.semester || (live.get(c) || {}).semester); return cell(s ? esc(String(s).replace(",", "+")) : "-"); }).join("")}</tr>`);
+  rows.push(`<tr><th>Level</th>${codes.map((c) => cell(esc(CSNLCore.levelLabel(c)))).join("")}</tr>`);
   rows.push(`<tr><th>Kind</th>${codes.map((c) => { const i = moduleInfo(c); return cell(i && i.kind ? esc(i.kind) : "-"); }).join("")}</tr>`);
   rows.push(`<tr><th>Final exam</th>${codes.map((c) => {
     const rows2 = moduleAssessments(c);
@@ -1332,9 +1338,12 @@ function render() {
     const isExpanded =
       timingFilter !== "all" || !!term || examFreeTerm || filtersOn || expanded.has(themeObj.name);
     const coreCodes = themeObj.courses.filter((c) => c.kind === "core").map((c) => c.code);
+    const selectedNow = selectedCodeSet();
     // "done" when every core module in this stream is selected. A module with
     // no timetable can be selected too (without times), so it still counts.
-    const alreadyCore = coreCodes.length > 0 && coreCodes.every((code) => selectedCodeSet().has(code));
+    const alreadyCore = coreCodes.length > 0 && coreCodes.every((code) => selectedNow.has(code));
+    // Count the caps before the click too, so the button says up front how
+    // many core modules fit and why it stops.
     section.innerHTML = `
       <button class="theme-toggle${isExpanded ? "" : " collapsed"}" aria-expanded="${isExpanded}">
         <span class="theme-label">${esc(themeObj.name)}</span>
@@ -1347,15 +1356,33 @@ function render() {
     `;
     const body = section.querySelector(".theme-body");
     if (coreCodes.length) {
-      // One click adds every core module of the theme (the usual first move
-      // when planning a stream) instead of a dozen search-and-tick rounds.
+      // One click adds the core modules of the theme that fit inside the CSNL
+      // caps (the usual first move when planning a stream) instead of a dozen
+      // search-and-tick rounds. It never adds past a cap.
+      const corePlan = CSNLCore.coreAddPlan(coreCodes, [...selectedNow], (code) => moduleInfo(code));
+      const stopText = corePlan.stopped ? `Stops before ${corePlan.stopped.code}: ${CSNLCore.coreAddStopText(corePlan.stopped)}` : "";
       const coreBtn = document.createElement("button");
       coreBtn.className = "add-core-btn" + (alreadyCore ? " done" : "");
       coreBtn.type = "button";
-      coreBtn.textContent = alreadyCore ? "✓ Core modules selected" : `+ Add ${coreCodes.length} core module${coreCodes.length > 1 ? "s" : ""}`;
-      coreBtn.title = `Adds one offering of each core ${themeObj.name} module to “${activeTimetable}”`;
+      const total = corePlan.total;
+      const fit = corePlan.add.length;
+      coreBtn.textContent = alreadyCore
+        ? "✓ Core modules selected"
+        : corePlan.stopped
+          ? `+ Add ${fit} of ${total} core module${total === 1 ? "" : "s"}`
+          : `+ Add ${total} core module${total === 1 ? "" : "s"}`;
+      coreBtn.title = corePlan.stopped
+        ? `Adds the ${fit} core ${themeObj.name} module${fit === 1 ? "" : "s"} that fit now. ${stopText}`
+        : `Adds one offering of each core ${themeObj.name} module to “${activeTimetable}”`;
+      if (!alreadyCore && corePlan.stopped && !fit) coreBtn.disabled = true;
       coreBtn.addEventListener("click", () => addThemeCores(themeObj.name, coreCodes));
       body.appendChild(coreBtn);
+      if (!alreadyCore && corePlan.stopped) {
+        const coreNote = document.createElement("p");
+        coreNote.className = "add-core-note";
+        coreNote.textContent = stopText;
+        body.appendChild(coreNote);
+      }
     }
     // Theme completion meter: how much of this stream's teaching is already
     // picked (cores + credits) - the picker acting as a degree tracker.
@@ -1445,6 +1472,54 @@ function moduleTitle(code) {
 
 const UCD_MODULE_BASE = "https://www.ucd.ie/modules/";
 
+// Plain label for a module code with its title, when the catalogue knows it.
+function prereqCodeLabel(code) {
+  const info = moduleInfo(code);
+  return code + (info && info.title && info.title !== code ? " (" + info.title + ")" : "");
+}
+
+// One plain-language prerequisite line for a card. Selected modules get a
+// warning when a code prerequisite is not ticked or passed; modules whose
+// prerequisite has no code say so plainly and invent nothing.
+function prereqCardView(c, pre, selectedSet, passedSet) {
+  const metSet = new Set([...selectedSet, ...passedSet]);
+  const selected = selectedSet.has(c.code);
+  const missing = pre.codes.filter((x) => !metSet.has(x));
+  const codesText = (list) => list.map(prereqCodeLabel).join(", ");
+  if (selected && missing.length) {
+    return {
+      cls: "warn",
+      text: `Prerequisite needed: ${c.code} needs ${codesText(missing)}${pre.conditional ? " (or a related module)" : ""}. Add it to your selection or record it under “Modules I have already passed”. UCD makes the final call.`,
+    };
+  }
+  if (selected && pre.codes.length) {
+    const got = pre.codes
+      .map((x) => `${prereqCodeLabel(x)} (${selectedSet.has(x) ? "selected" : "recorded as passed"})`)
+      .join(", ");
+    return {
+      cls: "met",
+      text: `Prerequisite met: ${got}${pre.conditional ? " or a related module" : ""}.${pre.detail ? ` Also check: ${pre.detail}.` : ""} UCD makes the final call.`,
+    };
+  }
+  if (pre.codes.length) {
+    return {
+      cls: "",
+      text: `Prerequisite: ${codesText(pre.codes)}${pre.conditional ? " (or a related module)" : ""}.${pre.detail ? ` Also check: ${pre.detail}.` : ""} UCD makes the final call.`,
+    };
+  }
+  const detail = pre.detail || "a prerequisite";
+  if (selected) {
+    return {
+      cls: "warn",
+      text: `Check before you register: ${c.code} lists “${detail}” as a prerequisite. The CSNL list gives no module code, so check this on the UCD module page.`,
+    };
+  }
+  return {
+    cls: "",
+    text: `Prerequisite: ${detail}. The CSNL list gives no module code, so check this on the UCD module page.`,
+  };
+}
+
 function renderCourseCard(c, over, alsoIn) {
   const data = live.get(c.code);
   const card = document.createElement("div");
@@ -1479,12 +1554,21 @@ function renderCourseCard(c, over, alsoIn) {
   if (semester) {
     badges.push(semester === "1, 2" ? "Both semesters" : "Semester " + semester);
   }
+  // Readable level and non-COMP mark, so the 20-credit Level 3 cap and the
+  // 15-credit non-COMP cap are visible before a module is picked.
+  const lvl = moduleLevel(c.code);
+  badges.push({ text: CSNLCore.levelLabel(c.code), cls: "level", title: `UCD module level ${lvl}` });
+  if (!String(c.code).startsWith("COMP")) {
+    badges.push({ text: "non-COMP", cls: "nc", title: "Not COMP coded. At most 15 credits of non-COMP modules count toward CSNL." });
+  }
   // Prerequisites from the CSNL streams page, shown up front instead of
   // buried in the note text so a bad pick is caught before it's made.
   const note = c.comments ? CSNLCore.noteText(c.comments) : "";
   if (c.comments && /prereq|pre-req|before taking|assumes/i.test(c.comments)) {
     badges.push({ text: "Prerequisites", cls: "prereq", title: note || c.comments });
   }
+  const prereq = CSNLCore.prereqInfo(c);
+  const prereqView = prereq.needs ? prereqCardView(c, prereq, selectedCodeSet(), new Set(passedModules)) : null;
   if (c.credits) badges.push(`${c.credits} cr`);
   if (data && data.found && data.year) {
     const terms =
@@ -1585,6 +1669,7 @@ function renderCourseCard(c, over, alsoIn) {
     ${alsoHtml}
     ${descHtml}
     ${c.comments ? `<div class="card-note" title="From the UCD CSNL streams page">${esc(note)}</div>` : ""}
+    ${prereqView ? `<p class="card-prereq${prereqView.cls ? " " + prereqView.cls : ""}"${prereqView.cls === "warn" ? ' role="note"' : ""}>${esc(prereqView.text)}</p>` : ""}
     ${examNote}
     ${assessHtml}
     <div class="offerings" data-code="${esc(c.code)}"></div>
@@ -1679,13 +1764,20 @@ function selectedCodeSet() {
 // per module (the first, since offerings are alternatives - the weekly grid
 // makes swaps easy). Skips codes already selected. Undoable.
 function addThemeCores(themeName, codes) {
-  const have = selectedCodeSet();
-  const todo = codes.filter((code) => !have.has(code));
-  if (!todo.length) return;
+  const plan = CSNLCore.coreAddPlan(codes, [...selectedCodeSet()], (code) => moduleInfo(code));
+  if (!plan.total) return;
+  if (plan.stopped && !plan.add.length) {
+    showToast(
+      `No core modules added. Stopped before ${plan.stopped.code}: ${CSNLCore.coreAddStopText(plan.stopped)}`,
+      null,
+      6000
+    );
+    return;
+  }
   const sel = currentSelection().slice();
   const added = [];
   let withoutTimes = 0;
-  for (const code of todo) {
+  for (const code of plan.add) {
     const data = live.get(code);
     if (!data || data.failed) continue;
     const entries = defaultSelectionEntries(code, data);
@@ -1705,12 +1797,17 @@ function addThemeCores(themeName, codes) {
     refreshUI();
     syncUrl();
   });
+  const stopText = plan.stopped
+    ? `Stopped before ${plan.stopped.code}: ${CSNLCore.coreAddStopText(plan.stopped)}`
+    : "";
   showToast(
-    withoutTimes === added.length
-      ? `Added ${added.length} core module${added.length > 1 ? "s" : ""} without class times - credits and CSNL rules update now.`
-      : `Added ${added.length} core module${added.length > 1 ? "s" : ""} - one offering each; swap offerings in the list if you prefer another group.`,
+    plan.stopped
+      ? `Added ${added.length} of ${plan.total} core modules. ${stopText}`
+      : withoutTimes === added.length
+        ? `Added ${added.length} core module${added.length > 1 ? "s" : ""} without class times - credits and CSNL rules update now.`
+        : `Added ${added.length} core module${added.length > 1 ? "s" : ""} - one offering each; swap offerings in the list if you prefer another group.`,
     () => restoreSelection(snapshot, "Previous selection"),
-    6000
+    plan.stopped ? 7000 : 6000
   );
 }
 
@@ -1862,17 +1959,19 @@ function renderCreditProgress(credits) {
   if (!el) return;
   const pct = Math.max(0, Math.min(100, Math.round((credits / TOTAL_YEAR_TARGET) * 100)));
   const zone = credits > TOTAL_WARN_HIGH ? "over" : credits >= TOTAL_YEAR_TARGET ? "good" : credits >= TOTAL_WARN_LOW ? "near" : "low";
+  const taught = CSNLCore.LIMITS.taught;
+  const thesis = TOTAL_YEAR_TARGET - taught;
   const label =
     credits === 0
-      ? `A full year is ~${TOTAL_YEAR_TARGET} credits (60 taught + 30 thesis)`
+      ? `A full year is about ${TOTAL_YEAR_TARGET} credits: ${taught} taught plus a ${thesis}-credit thesis.`
       : credits > TOTAL_WARN_HIGH
-        ? `${credits - TOTAL_YEAR_TARGET} over the ~${TOTAL_YEAR_TARGET}-credit year - consider trimming`
+        ? `${credits - TOTAL_YEAR_TARGET} credits over the ${TOTAL_YEAR_TARGET}-credit year. Consider removing a module.`
         : credits >= TOTAL_YEAR_TARGET
-          ? `Full-year target reached - thesis brings the total to ~90`
-          : `${TOTAL_YEAR_TARGET - credits} credits to the ~${TOTAL_YEAR_TARGET}-credit year`;
+          ? `Full-year target reached. The thesis brings the total to about ${TOTAL_YEAR_TARGET} credits.`
+          : `${TOTAL_YEAR_TARGET - credits} more credits to reach the ${TOTAL_YEAR_TARGET}-credit year.`;
   el.innerHTML = `
     <div class="cp-track"><div class="cp-fill zone-${zone}"></div></div>
-    <div class="cp-meta"><span data-countup data-countup-key="cp-pct">${pct}% of ~${TOTAL_YEAR_TARGET}</span><span>${esc(label)}</span></div>
+    <div class="cp-meta"><span data-countup data-countup-key="cp-pct">${pct}% of ${TOTAL_YEAR_TARGET}</span><span>${esc(label)}</span></div>
   `;
   // Width through CSSOM rather than a style="…" attribute: the deployed CSP is
   // `style-src 'self'` with no 'unsafe-inline', which blocks style attributes
@@ -2348,9 +2447,9 @@ const POLICY_MAX_LEVEL3 = CSNLCore.LIMITS.maxLevel3; // credits at Level 3 or be
 const POLICY_MAX_NON_COMP = CSNLCore.LIMITS.maxNonComp; // credits from non-COMP modules
 
 // The first digit of a code's number is UCD's module level (COMP30960 -> 3).
+// One rule lives in csnl-core.js so cards, filters, Compare and the engine agree.
 function moduleLevel(code) {
-  const d = (String(code).match(/\d+/) || [""])[0];
-  return d ? parseInt(d[0], 10) : 9;
+  return CSNLCore.moduleLevel(code);
 }
 
 // Which currently-selected modules push the selection over each CSNL rule.
@@ -2407,7 +2506,7 @@ function renderPolicyWarning() {
     }
   }
   const chip = (m) =>
-    `<span class="policy-mod" title="${esc(m.title)}">${esc(m.code)}${m.level ? " L" + m.level : ""} · ${m.credits} cr</span>`;
+    `<span class="policy-mod" title="${esc(m.title)}">${esc(m.code)}${m.level ? " · Level " + m.level : ""} · ${m.credits} cr</span>`;
   const rules = [];
   if (l3Total > POLICY_MAX_LEVEL3) {
     rules.push(
@@ -2437,6 +2536,52 @@ function renderPolicyWarning() {
     rules.join("");
 }
 
+// Prerequisite check in the Selection summary. Uses only the prerequisite
+// data the catalogue really has (comments and description); when no module
+// code is listed, it says so instead of guessing one.
+function renderPrereqWarning() {
+  const el = els.prereqWarning;
+  if (!el) return;
+  const selected = [...new Set(currentSelection().map((s) => s.code))];
+  const passed = new Set(passedModules);
+  const metSet = new Set([...selected, ...passed]);
+  const label = (code) => {
+    const info = moduleInfo(code);
+    return code + (info && info.title && info.title !== code ? " (" + info.title + ")" : "");
+  };
+  const lines = [];
+  let any = false;
+  for (const code of selected) {
+    const pre = CSNLCore.prereqInfo(moduleInfo(code) || {});
+    if (!pre.needs) continue;
+    any = true;
+    const missing = pre.codes.filter((x) => !metSet.has(x));
+    if (missing.length) {
+      lines.push(
+        `<div class="policy-rule"><strong>${esc(code)} needs ${esc(missing.map(label).join(", "))}${pre.conditional ? " (or a related module)" : ""}.</strong> Add it to your selection or record it under “Modules I have already passed”.</div>`
+      );
+    } else if (pre.codes.length) {
+      lines.push(
+        `<div class="policy-rule">${esc(code)}: prerequisite met (${esc(pre.codes.map(label).join(", "))}${pre.conditional ? " or a related module" : ""}).${pre.detail ? " Also check: " + esc(pre.detail) + "." : ""}</div>`
+      );
+    } else {
+      lines.push(
+        `<div class="policy-rule"><strong>${esc(code)}:</strong> UCD lists “${esc(pre.detail || "a prerequisite")}”. The CSNL list gives no module code. Check this on the UCD module page.</div>`
+      );
+    }
+  }
+  if (!any) {
+    el.classList.add("hidden");
+    el.innerHTML = "";
+    return;
+  }
+  el.classList.remove("hidden");
+  el.innerHTML =
+    `<div class="policy-head">Prerequisite check</div>` +
+    `<div class="policy-note">UCD makes the final call on prerequisites.</div>` +
+    lines.join("");
+}
+
 // Total-credit target: a full CSNL year is 90 credits (60 taught + 30
 // thesis). Warn when the selection sits far from it - under means not
 // enough modules picked, over means too many - so the banner reads like
@@ -2464,14 +2609,17 @@ function renderTotalWarning() {
     el.innerHTML = "";
     return;
   }
+  const taught = CSNLCore.LIMITS.taught;
+  const thesis = TOTAL_YEAR_TARGET - taught;
+  const yearText = `A full CSNL year is about ${TOTAL_YEAR_TARGET} credits: ${taught} taught plus a ${thesis}-credit thesis.`;
   if (under) {
     el.innerHTML =
-      `<div class="tw-head">You're at ${total} credits. Under the ~${TOTAL_YEAR_TARGET}-credit year target.</div>` +
-      `<div class="tw-note">A full CSNL year is about ${TOTAL_YEAR_TARGET} credits (60 taught + 30 thesis). You're ${TOTAL_YEAR_TARGET - total} short. Keep adding modules to stay on track.</div>`;
+      `<div class="tw-head">You have ${total} credits. This is under the ${TOTAL_YEAR_TARGET}-credit year target.</div>` +
+      `<div class="tw-note">${esc(yearText)} You are ${TOTAL_YEAR_TARGET - total} credits short. Add more modules to stay on track.</div>`;
   } else if (over) {
     el.innerHTML =
-      `<div class="tw-head">You're at ${total} credits, ${total - TOTAL_YEAR_TARGET} over the ~${TOTAL_YEAR_TARGET}-credit year target.</div>` +
-      `<div class="tw-note">A full CSNL year is about ${TOTAL_YEAR_TARGET} credits (60 taught + 30 thesis). Consider trimming your selection to keep the workload manageable.</div>`;
+      `<div class="tw-head">You have ${total} credits. This is ${total - TOTAL_YEAR_TARGET} credits over the ${TOTAL_YEAR_TARGET}-credit year target.</div>` +
+      `<div class="tw-note">${esc(yearText)} Consider removing a module to keep the workload manageable.</div>`;
   }
 }
 
@@ -2993,7 +3141,7 @@ function renderPlans(noExam, append) {
   const kindLabel = noExam ? "exam-free clash-free" : "clash-free";
 
   if (!planSession.shown.size && !plans.length) {
-    resultsEl.innerHTML = `<p class="muted">No ${kindLabel} ${semLabel} combinations found near ${target} credits yet.${noExam ? " (Excluding modules with a final exam.)" : ""}</p>`;
+    resultsEl.innerHTML = `<p class="muted">No ${kindLabel} ${semLabel} plans found within 5 credits of ${target} credits.${noExam ? " Modules with a final exam were left out." : ""}</p>`;
     planSession = null;
     return;
   }
@@ -3017,7 +3165,7 @@ function renderPlans(noExam, append) {
   if (!plans.length) {
     resultsEl.insertAdjacentHTML(
       "beforeend",
-      `<p class="muted plan-exhausted">That's every ${kindLabel} ${semLabel} combination near ${target} credits I could find.</p>`
+      `<p class="muted plan-exhausted">That is every ${kindLabel} ${semLabel} plan within 5 credits of ${target} credits that I could find.</p>`
     );
     return;
   }
@@ -3147,6 +3295,27 @@ els.planResults.addEventListener("click", (e) => {
 els.planTarget.addEventListener("keydown", (e) => {
   if (e.key === "Enter") withViewTransition(() => renderPlans());
 });
+
+// Quick targets for the clash-free plan builder: 30 (one full-time semester)
+// and 60 (both semesters). The dial and the typed field stay the same control;
+// a preset just writes the value and dispatches the input event they listen to.
+function syncPlanPresets() {
+  const current = els.planTarget ? parseInt(els.planTarget.value, 10) : NaN;
+  for (const btn of document.querySelectorAll(".plan-preset")) {
+    btn.setAttribute("aria-pressed", String(Number(btn.dataset.target) === current));
+  }
+}
+for (const btn of document.querySelectorAll(".plan-preset")) {
+  btn.addEventListener("click", () => {
+    if (!els.planTarget) return;
+    els.planTarget.value = btn.dataset.target;
+    els.planTarget.dispatchEvent(new Event("input", { bubbles: true }));
+    els.planTarget.dispatchEvent(new Event("change", { bubbles: true }));
+    syncPlanPresets();
+  });
+}
+els.planTarget.addEventListener("input", syncPlanPresets);
+syncPlanPresets();
 els.planResults.addEventListener("click", (e) => {
   const locate = e.target.closest(".plan-locate");
   if (locate) {
@@ -3242,43 +3411,184 @@ function bestPlanModules() {
   });
 }
 
-let passedOptionsKey = "";
-
-function renderPassedOptions() {
-  const sel = els.bestPlanPassedSelect;
-  if (!sel || !catalogue.length) return;
-  const have = new Set(passedModules);
-  const key = curatedCodes().length + "|" + [...have].sort().join(",");
-  if (key === passedOptionsKey) return; // keep the open list and its choice
-  passedOptionsKey = key;
-  const codes = curatedCodes()
-    .filter((code) => !have.has(code))
-    .sort();
-  sel.innerHTML =
-    '<option value="">Pick a module&hellip;</option>' +
-    codes
-      .map((code) => {
-        const info = moduleInfo(code) || {};
-        return `<option value="${esc(code)}">${esc(code)} - ${esc(info.title || code)} (${info.credits || 0} cr)</option>`;
-      })
+// Accessible combobox for module fields (passed modules and add-by-code).
+// Lists matching CSNL modules as the student types. Keyboard: ArrowDown/Up
+// move, Enter picks the highlighted option (or submits free text when none is
+// highlighted), Escape closes. No HTML from untrusted text reaches innerHTML.
+function attachModuleCombobox(input, list, opts) {
+  if (!input || !list) return { close() {} };
+  let matches = [];
+  let active = -1;
+  const close = () => {
+    matches = [];
+    active = -1;
+    list.hidden = true;
+    list.innerHTML = "";
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  };
+  const paint = () => {
+    if (!matches.length) {
+      list.innerHTML = '<li class="ui-combobox-empty" role="presentation">No CSNL module matches. You can still type a valid code.</li>';
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    list.innerHTML = matches
+      .map(
+        (item, i) =>
+          `<li class="ui-combobox-option" id="${esc(list.id)}-opt-${i}" role="option" aria-selected="${i === active ? "true" : "false"}" data-code="${esc(item.code)}">` +
+          `<span class="cb-title">${esc(item.title)}</span><span class="cb-code">${esc(item.code)}${item.credits ? " · " + item.credits + " cr" : ""}</span></li>`
+      )
       .join("");
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    if (active >= 0) input.setAttribute("aria-activedescendant", `${list.id}-opt-${active}`);
+    else input.removeAttribute("aria-activedescendant");
+  };
+  const open = (term) => {
+    const q = String(term || "").trim().toLowerCase();
+    if (!q) {
+      close();
+      return;
+    }
+    const all = curatedCodes().map((code) => {
+      const info = moduleInfo(code) || {};
+      return { code, title: info.title || code, credits: info.credits || 0 };
+    });
+    matches = all
+      .filter((item) => item.code.toLowerCase().includes(q) || item.title.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const ap = a.code.toLowerCase().startsWith(q) ? 0 : 1;
+        const bp = b.code.toLowerCase().startsWith(q) ? 0 : 1;
+        return ap - bp || a.code.localeCompare(b.code);
+      })
+      .slice(0, 8);
+    active = matches.length ? 0 : -1;
+    paint();
+  };
+  list.addEventListener("mousedown", (e) => {
+    const li = e.target.closest(".ui-combobox-option");
+    if (!li) return;
+    e.preventDefault();
+    const code = li.dataset.code;
+    close();
+    if (typeof opts.onPick === "function") opts.onPick(code);
+  });
+  input.addEventListener("input", () => open(input.value));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (list.hidden) {
+        if (input.value.trim()) open(input.value);
+        return;
+      }
+      if (matches.length) {
+        active = (active + 1) % matches.length;
+        paint();
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (list.hidden) return;
+      if (matches.length) {
+        active = (active - 1 + matches.length) % matches.length;
+        paint();
+      }
+    } else if (e.key === "Enter") {
+      if (!list.hidden && active >= 0 && matches[active]) {
+        e.preventDefault();
+        e.stopPropagation();
+        const code = matches[active].code;
+        close();
+        if (typeof opts.onPick === "function") opts.onPick(code);
+      } else if (typeof opts.onSubmit === "function") {
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+        opts.onSubmit(input.value);
+      }
+    } else if (e.key === "Escape" && !list.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  });
+  input.addEventListener("blur", () => {
+    window.setTimeout(() => {
+      if (document.activeElement !== input && !list.contains(document.activeElement)) close();
+    }, 120);
+  });
+  return { close };
+}
+
+function setPassedNote(message, isError) {
+  const el = els.bestPlanPassedNote;
+  if (!el) return;
+  el.textContent = message || "";
+  el.classList.toggle("hidden", !message);
+  el.classList.toggle("error", !!isError);
+}
+
+// Add a module code to "already passed". A code from the current catalogue is
+// checked against it. A valid code that is not in the catalogue is still kept
+// as free text, and the page says plainly that its credits are unknown.
+function addPassedModule(rawCode) {
+  const raw = String(rawCode == null ? "" : rawCode).trim();
+  const code = raw.toUpperCase();
+  if (!raw) {
+    setPassedNote("Enter a module code or pick a module from the list.", true);
+    if (els.bestPlanPassedInput) els.bestPlanPassedInput.focus();
+    return;
+  }
+  if (!CSNLCore.isModuleCode(code)) {
+    setPassedNote(`“${raw}” is not a module code. Enter a code like COMP30940, or pick a module from the list.`, true);
+    if (els.bestPlanPassedInput) els.bestPlanPassedInput.focus();
+    return;
+  }
+  if (passedModules.includes(code)) {
+    setPassedNote(`${code} is already in your passed modules.`, true);
+    if (els.bestPlanPassedInput) els.bestPlanPassedInput.focus();
+    return;
+  }
+  passedModules.push(code);
+  savePassedModules();
+  syncUrl();
+  if (els.bestPlanPassedInput) els.bestPlanPassedInput.value = "";
+  const known = curatedCodes().includes(code);
+  setPassedNote(
+    known ? "" : `${code} is not in the current catalogue. It is saved as passed, but its credits are unknown.`,
+    false
+  );
+  refreshUI();
 }
 
 function renderPassedChips() {
   const el = els.bestPlanPassedList;
   if (!el) return;
   if (!passedModules.length) {
-    el.innerHTML = '<p class="muted">Nothing recorded yet.</p>';
+    el.innerHTML = '<p class="muted">Nothing recorded.</p>';
     return;
   }
-  el.innerHTML = passedModules
+  const curated = new Set(curatedCodes());
+  const unknown = [];
+  const chips = passedModules
     .slice()
     .sort()
-    .map(
-      (code) =>
-        `<span class="bp-chip">${esc(code)} <button type="button" class="bp-chip-x" data-code="${esc(code)}" aria-label="Remove ${esc(code)} from passed modules">&times;</button></span>`
-    )
+    .map((code) => {
+      const known = curated.has(code);
+      if (!known) unknown.push(code);
+      return (
+        `<span class="bp-chip">${esc(code)}${known ? "" : ' <em class="bp-chip-tag">not in current catalogue</em>'} ` +
+        `<button type="button" class="bp-chip-x" data-code="${esc(code)}" aria-label="Remove ${esc(code)} from passed modules">&times;</button></span>`
+      );
+    })
     .join("");
+  el.innerHTML =
+    chips +
+    (unknown.length
+      ? `<p class="passed-note">Not in the current catalogue: ${esc(unknown.join(", "))}. Saved as passed, but credits are unknown.</p>`
+      : "");
 }
 
 // What the button will use, written where the student can see it.
@@ -3301,7 +3611,6 @@ function renderBestPlanSituation() {
     `${target} taught credits to fill`,
   ];
   el.textContent = parts.join(" · ") + ".";
-  renderPassedOptions();
   renderPassedChips();
 }
 
@@ -3310,24 +3619,33 @@ function fmtHours(mins) {
   return (Number.isInteger(h) ? h : h.toFixed(1)) + " class hour" + (h === 1 ? "" : "s");
 }
 
+// One plain sentence fragment per strength, so the page can read as short
+// sentences instead of a jargon list.
 function bestPlanWins(report) {
   const wins = [];
   // Only a complete plan meets every CSNL credit rule. An incomplete plan
   // shows "No full plan exists" right below, so it must not claim the rules.
-  if (report.complete) wins.push("every CSNL credit rule");
+  if (report.complete) wins.push("meets every CSNL credit rule");
   const ticked = report.needed.length;
   if (ticked) {
     const fitted = report.plan.modules.filter((m) => report.needed.includes(m.code)).length;
-    wins.push(fitted === ticked ? `all ${ticked} module${ticked === 1 ? "" : "s"} you ticked` : `${fitted} of the ${ticked} modules you ticked`);
+    const noun = ticked === 1 ? "module" : "modules";
+    wins.push(fitted === ticked ? `fits ${ticked === 1 ? "the" : "all"} ${ticked} ${noun} you ticked` : `fits ${fitted} of the ${ticked} ${noun} you ticked`);
   }
   wins.push(
     report.plan.clashes === 0
-      ? "no timetable clashes"
-      : `${report.plan.clashes} timetable clash${report.plan.clashes === 1 ? "" : "es"} (the fewest I could find)`
+      ? "has no timetable clashes"
+      : `has ${report.plan.clashes} timetable clash${report.plan.clashes === 1 ? "" : "es"} (the fewest I could find)`
   );
-  wins.push(`${fmtHours(report.plan.minutes)} a week${report.plan.clashes === 0 ? " (the fewest I could find)" : ""}`);
-  wins.push("no module that is full or not running");
+  wins.push(`has ${fmtHours(report.plan.minutes)} a week${report.plan.clashes === 0 ? " (the fewest I could find)" : ""}`);
+  wins.push("uses only modules that are running and not full");
   return wins;
+}
+
+// The semester each module runs in, for the plan rows. "Semester not listed"
+// is used when the catalogue has no semester for the module.
+function planSemesterText(sems) {
+  return CSNLCore.semesterLabel(sems);
 }
 
 function bestPlanCard(plan, label, report) {
@@ -3335,15 +3653,40 @@ function bestPlanCard(plan, label, report) {
     .map(
       (m) => `<li class="bp-mod">
         <span class="bp-credits">${m.credits} cr</span>
+        <span class="bp-sem">${esc(planSemesterText(m.sems))}</span>
         <span class="bp-title">${esc(m.title || m.code)}</span>
         <span class="bp-code mono">${esc(m.code)}</span>
         <span class="bp-why">${esc(m.reason || "In the plan.")}</span>
       </li>`
     )
     .join("");
+  // Prerequisite check for this plan: a prerequisite counts as met when it is
+  // ticked, already passed, or in the plan itself. Uses only catalogue text.
+  const metSet = new Set([
+    ...currentSelection().map((s) => s.code),
+    ...passedModules,
+    ...plan.modules.map((m) => m.code),
+  ]);
+  const preLines = [];
+  for (const m of plan.modules) {
+    const pre = CSNLCore.prereqInfo(moduleInfo(m.code) || {});
+    if (!pre.needs) continue;
+    const missing = pre.codes.filter((x) => !metSet.has(x));
+    if (missing.length) {
+      preLines.push(`${m.code} needs ${missing.map(prereqCodeLabel).join(", ")}${pre.conditional ? " (or a related module)" : ""}.`);
+    } else if (!pre.codes.length) {
+      preLines.push(`${m.code} lists “${pre.detail || "a prerequisite"}”. The CSNL list gives no module code.`);
+    } else if (pre.detail) {
+      preLines.push(`${m.code} also lists “${pre.detail}” as a prerequisite. Check this on the UCD module page.`);
+    }
+  }
+  const preHtml = preLines.length
+    ? `<div class="bp-prereq"><strong>Prerequisite check:</strong> ${esc(preLines.join(" "))} UCD makes the final call.</div>`
+    : "";
   return `<div class="bp-card"${label ? ` aria-label="${esc(label)}"` : ""}>
     ${label ? `<p class="bp-plan-label">${esc(label)}</p>` : ""}
-    <ul class="bp-mods">${rows || '<li class="bp-mod"><span class="bp-why">No module fits yet.</span></li>'}</ul>
+    <ul class="bp-mods">${rows || '<li class="bp-mod"><span class="bp-why">No module fits.</span></li>'}</ul>
+    ${preHtml}
     <p class="bp-totals"><span data-countup>${plan.credits} credits</span> · <span data-countup>${fmtHours(plan.minutes)}</span> a week · <span data-countup>${plan.days} day${plan.days === 1 ? "" : "s"}</span> on campus</p>
     ${
       plan.modules.length
@@ -3397,7 +3740,7 @@ function renderBestPlan(report, ctx) {
   const notFit = report.missing.map((m) => `${m.code} ${m.reason}.`);
   if (p.credits < report.target) {
     notFit.push(
-      `You need ${report.target} credits; the closest plan has ${p.credits}, so ${report.target - p.credits} are missing.`
+      `You need ${report.target} credits. The closest plan has ${p.credits}, so ${report.target - p.credits} are missing.`
     );
   }
   const stat = `${p.clashes === 0 ? "no clashes" : `${p.clashes} clash${p.clashes === 1 ? "" : "es"}`}, ${fmtHours(p.minutes)} a week`;
@@ -3408,7 +3751,7 @@ function renderBestPlan(report, ctx) {
       : `Best plan I can build: ${p.credits} credits, ${stat}.`;
 
   const block = report.complete
-    ? `<p class="bp-ok">This plan is complete: it meets every CSNL rule and fits every module you ticked.</p>`
+    ? `<p class="bp-ok">This plan is complete. It meets every CSNL rule and fits every module you ticked.</p>`
     : `<p class="bp-block"><strong>No full plan exists.</strong> ${esc(report.blockingRule || "The rules cannot all be met with these modules.")}</p>`;
   // Which modules put the finals at the same time, for whichever plan is shown.
   const clashNote =
@@ -3416,14 +3759,14 @@ function renderBestPlan(report, ctx) {
 
   el.innerHTML = `
     <p class="bp-headline">${esc(headline)}</p>
-    <p class="bp-wins">It wins on: ${esc(bestPlanWins(report).join(" · "))}.</p>
+    <p class="bp-wins">This plan ${esc(bestPlanWins(report).join(". It "))}.</p>
     ${clashNote ? `<p class="bp-wins">${esc(clashNote)}</p>` : ""}
-    ${tie ? '<p class="bp-tie">Two plans are equally good - the same clashes and the same class hours. Pick one:</p>' : ""}
+    ${tie ? '<p class="bp-tie">Two plans are equally good. They have the same clashes and the same class hours. Pick one:</p>' : ""}
     ${bestPlanCard(p, tie ? "Plan A" : "", report)}
     ${tie ? bestPlanCard(report.alternate, "Plan B", report) : ""}
     ${block}
-    <p class="bp-notfit">${notFit.length ? "Could not fit: " + esc(notFit.join(" ")) : "Nothing was left out: every module you ticked fitted."}</p>
-    <p class="bp-src muted">Read from this page: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)}, ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked, ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is the one set in Clash-Free Plans. Change any of them and press the button again.</p>
+    <p class="bp-notfit">${notFit.length ? "Could not fit: " + esc(notFit.join(" ")) : "Nothing was left out. Every module you ticked fitted."}</p>
+    <p class="bp-src muted">Using: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)} · ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked · ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is set in Clash-Free Plans. Change any of these and press the button again.</p>
   `;
   el.focus({ preventScroll: true });
   el.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
@@ -3493,20 +3836,15 @@ function applyBestPlan(codes) {
 
 if (els.bestPlanBtn) els.bestPlanBtn.addEventListener("click", () => withViewTransition(runBestPlan));
 if (els.bestPlanPassedAdd) {
-  els.bestPlanPassedAdd.addEventListener("click", () => {
-    const code = els.bestPlanPassedSelect.value;
-    if (!code || passedModules.includes(code)) return;
-    passedModules.push(code);
-    savePassedModules();
-    syncUrl();
-    els.bestPlanPassedSelect.value = "";
-    renderBestPlanSituation();
-  });
+  els.bestPlanPassedAdd.addEventListener("click", () => addPassedModule(els.bestPlanPassedInput ? els.bestPlanPassedInput.value : ""));
 }
-if (els.bestPlanPassedSelect) {
-  els.bestPlanPassedSelect.addEventListener("change", () => {
-    if (!els.bestPlanPassedSelect.value) return;
-    els.bestPlanPassedAdd.click();
+if (els.bestPlanPassedInput) {
+  attachModuleCombobox(els.bestPlanPassedInput, els.bestPlanPassedSuggest, {
+    onPick: (code) => addPassedModule(code),
+    onSubmit: (value) => addPassedModule(value),
+  });
+  els.bestPlanPassedInput.addEventListener("input", () => {
+    if (els.bestPlanPassedNote && els.bestPlanPassedNote.classList.contains("error")) setPassedNote("", false);
   });
 }
 if (els.bestPlanPassedList) {
@@ -3516,7 +3854,8 @@ if (els.bestPlanPassedList) {
     passedModules = passedModules.filter((c) => c !== btn.dataset.code);
     savePassedModules();
     syncUrl();
-    renderBestPlanSituation();
+    setPassedNote("", false);
+    refreshUI();
   });
 }
 if (els.bestPlanResults) {
@@ -4062,13 +4401,14 @@ function revealModule(code) {
 function addModuleByCode(rawCode) {
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) return; // empty field - nothing to do
-  if (!/^[A-Z]{2,5}\d{3,6}$/.test(code)) {
+  if (!CSNLCore.isModuleCode(code)) {
     showAddCodeError(`“${esc(rawCode || "")}” doesn't look like a module code. Try e.g. COMP30960`);
     els.addCodeInput.focus();
     return;
   }
   if (!curatedCodes().includes(code)) {
-    // the picker only offers - and only fetches - modules from the CSNL list
+    // A valid code outside the current CSNL catalogue cannot be added to the
+    // list, so say so plainly instead of pretending it exists.
     showAddCodeError(
       `${code} isn't on the CSNL module list. Only modules from UCD's CSNL streams page can be added.`
     );
@@ -4081,9 +4421,12 @@ function addModuleByCode(rawCode) {
 }
 
 els.addCodeBtn.addEventListener("click", () => addModuleByCode(els.addCodeInput.value));
-els.addCodeInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") addModuleByCode(els.addCodeInput.value);
-});
+if (els.addCodeInput && els.addCodeSuggest) {
+  attachModuleCombobox(els.addCodeInput, els.addCodeSuggest, {
+    onPick: (code) => addModuleByCode(code),
+    onSubmit: (value) => addModuleByCode(value),
+  });
+}
 els.addCodeInput.addEventListener("input", () => showAddCodeError(""));
 
 els.courseList.addEventListener("click", (e) => {
@@ -4166,17 +4509,21 @@ function purgeNonCsnl() {
   // counts nothing, and keep "credits passed" wrong after a deploy. Dropping
   // it here is the storage side of the cache rule: after a deploy the page
   // holds only what the current catalogue still offers.
+  // Passed modules a student typed by hand stay when the code is valid, even if
+  // it is not in this year's catalogue: the page marks it as unknown instead of
+  // deleting it. Only malformed or duplicate entries are dropped.
   const seenPassed = new Set();
-  const keptPassed = passedModules.filter((code) => {
-    if (typeof code !== "string" || !csnl.has(code) || seenPassed.has(code)) return false;
-    seenPassed.add(code);
-    return true;
-  });
-  if (keptPassed.length !== passedModules.length) {
+  const keptPassed = [];
+  for (const code of passedModules) {
+    const clean = typeof code === "string" ? code.trim().toUpperCase() : "";
+    if (!CSNLCore.isModuleCode(clean) || seenPassed.has(clean)) continue;
+    seenPassed.add(clean);
+    keptPassed.push(clean);
+  }
+  if (keptPassed.length !== passedModules.length || keptPassed.some((code, i) => code !== passedModules[i])) {
     passedModules = keptPassed;
     savePassedModules();
     syncUrl();
-    passedOptionsKey = ""; // put the dropped codes back in the picker's list
   }
   // Comparison slots keep codes too, and a saved slot can outlive a module.
   let compareChanged = false;

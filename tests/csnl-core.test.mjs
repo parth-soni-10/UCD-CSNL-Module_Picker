@@ -461,7 +461,7 @@ test("the best plan and clash-free plan stop with one sentence when no module ha
   assert.match(render, /if \(!p\.modules\.length\)/);
   const card = functionSource(app, "bestPlanCard");
   assert.match(card, /plan\.modules\.length/);
-  assert.match(functionSource(app, "bestPlanWins"), /if \(report\.complete\) wins\.push\("every CSNL credit rule"\)/);
+  assert.match(functionSource(app, "bestPlanWins"), /if \(report\.complete\) wins\.push\("meets every CSNL credit rule"\)/);
   const plans = functionSource(app, "renderPlans");
   assert.match(plans, /if \(timingStats\(\)\.live === 0\)/);
   assert.match(plans, /No timetable yet chip/);
@@ -801,4 +801,231 @@ test("sharing an empty plan says what is missing instead of copying a link", asy
   assert.ok(copy.indexOf("Nothing to share yet") < copy.indexOf("navigator.clipboard.writeText"), "the guard runs before the copy");
   assert.match(copy, /Link copied - it opens this exact plan\./);
   assert.match(copy, /pageUrl\(\)/);
+});
+
+// ---------------------------------------------------------------------------
+// Batch E: credits and plan rules
+// ---------------------------------------------------------------------------
+
+test("adding a stream's core modules stops at the CSNL caps and says why", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const themes = core.parseCatalogue(raw);
+  const courses = themes.flatMap((t) => t.courses);
+  const byCode = {};
+  for (const c of courses) if (!byCode[c.code]) byCode[c.code] = c;
+  const ics = themes.find((t) => /Communication Sciences/.test(t.theme));
+  const coreCodes = ics.courses.filter((c) => c.kind === "core").map((c) => c.code);
+  assert.equal(coreCodes.length, 12, "the stream really lists 12 core modules");
+  const info = (code) => byCode[code] || {};
+  const plan = core.coreAddPlan(coreCodes, [], info);
+  assert.equal(plan.total, 12);
+  assert.equal(plan.add.length, 8, "only the core modules that fit are added");
+  assert.equal(plan.stopped.code, "MEEN40670");
+  assert.equal(plan.stopped.key, "nonComp");
+  assert.equal(plan.stopped.limit, core.LIMITS.maxNonComp);
+  assert.equal(plan.stopped.after, 20);
+  assert.ok(plan.totals.credits <= core.LIMITS.taught);
+  assert.ok(plan.totals.level3 <= core.LIMITS.maxLevel3);
+  assert.ok(plan.totals.nonComp <= core.LIMITS.maxNonComp);
+  assert.match(core.coreAddStopText(plan.stopped), /non-COMP credits would reach 20 \(limit 15\)/);
+  // Once those 8 are selected the button adds nothing more and still says why.
+  const again = core.coreAddPlan(coreCodes, plan.add, info);
+  assert.equal(again.add.length, 0);
+  assert.equal(again.stopped.code, "MEEN40670");
+  // A stream that fits under every cap adds all its core modules.
+  const ai = themes.find((t) => t.theme === "Artificial Intelligence");
+  const aiCores = ai.courses.filter((c) => c.kind === "core").map((c) => c.code);
+  const aiPlan = core.coreAddPlan(aiCores, [], info);
+  assert.equal(aiPlan.add.length, aiCores.length);
+  assert.equal(aiPlan.stopped, null);
+  // Taught credits are a cap too: 55 already selected + 5 fits, the next 5 stops.
+  const creditInfo = (code) => ({ COMP40004: { credits: 55 }, COMP40001: { credits: 5 }, COMP40002: { credits: 5 } })[code] || {};
+  const creditPlan = core.coreAddPlan(["COMP40001", "COMP40002"], ["COMP40004"], creditInfo);
+  assert.deepEqual(creditPlan.add, ["COMP40001"]);
+  assert.equal(creditPlan.stopped.code, "COMP40002");
+  assert.equal(creditPlan.stopped.key, "credits");
+  assert.equal(creditPlan.stopped.after, 65);
+  assert.match(core.coreAddStopText(creditPlan.stopped), /taught credits would reach 65 \(limit 60\)/);
+
+  const app = await read("app.js");
+  const render = functionSource(app, "render");
+  assert.match(render, /CSNLCore\.coreAddPlan\(coreCodes/);
+  assert.match(render, /add-core-note/);
+  assert.match(render, /of \$\{total\} core module/);
+  const add = functionSource(app, "addThemeCores");
+  assert.match(add, /CSNLCore\.coreAddPlan\(codes/);
+  assert.match(add, /Stopped before \$\{plan\.stopped\.code\}/);
+  const css = await read("styles.css");
+  assert.match(css, /\.add-core-btn:disabled\s*\{[^}]*cursor:\s*not-allowed/);
+});
+
+test("the semester credit help states the 30-credit rule and the result plainly", async () => {
+  const html = await read("index.html");
+  const help = /<p class="plan-hint plan-semester-help">([\s\S]*?)<\/p>/.exec(html)?.[1] || "";
+  assert.match(help, /A full-time semester is 30 credits, for example six 5-credit modules\./);
+  assert.match(help, /less than 30 credits, it is not a full-time load\./);
+  assert.match(help, /more than 30 credits, it is an overload\./);
+  assert.match(html, /Pick 30 credits for one full-time semester, or 60 for both semesters\./);
+});
+
+test("the target credit control has 30 and 60 presets and keeps its default and typing", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const css = await read("styles.css");
+  // Existing default and control stay unchanged: blank placeholder, dial input.
+  assert.match(html, /data-comet-dial[\s\S]*?id="plan-target"[\s\S]*?placeholder="-"/);
+  assert.match(html, /<button type="button" class="btn btn-ghost plan-preset" data-target="30" aria-pressed="false"/);
+  assert.match(html, /<button type="button" class="btn btn-ghost plan-preset" data-target="60" aria-pressed="false"/);
+  assert.match(html, /aria-label="Target credit presets"/);
+  assert.match(app, /els\.planTarget\.value = btn\.dataset\.target;/);
+  assert.match(app, /els\.planTarget\.dispatchEvent\(new Event\("input", \{ bubbles: true \}\)\)/);
+  assert.match(app, /function syncPlanPresets\(\)/);
+  assert.match(css, /\.plan-preset\[aria-pressed="true"\]\s*\{[^}]*background:/);
+});
+
+test("level badges read Level 4 or Level 3 on cards, filters and Compare", async () => {
+  assert.equal(core.levelLabel("COMP41730"), "Level 4");
+  assert.equal(core.levelLabel("COMP30940"), "Level 3");
+  assert.equal(core.levelLabel("COMP20001"), "Level 2");
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  assert.ok(courses.every((c) => /^Level [234]$/.test(core.levelLabel(c.code))), "every module has a readable level");
+
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /CSNLCore\.levelLabel\(c\.code\)/);
+  assert.match(card, /badges\.push\(\{ text: CSNLCore\.levelLabel\(c\.code\), cls: "level"/);
+  assert.match(card, /badges\.push\(\{ text: "non-COMP"/);
+  const compare = functionSource(app, "renderCompareTable");
+  assert.match(compare, /<tr><th>Level<\/th>/);
+  assert.match(compare, /CSNLCore\.levelLabel\(c\)/);
+  const policy = functionSource(app, "renderPolicyWarning");
+  assert.ok(policy.includes('" · Level " + m.level'), "policy chips use the readable level label");
+  assert.ok(!policy.includes('" L" + m.level'), "policy chips do not use L3 shorthand");
+  assert.match(html, /data-f="lvl" data-v="4"[^>]*>Level 4<\/button>/);
+  assert.match(html, /data-f="lvl" data-v="low"[^>]*>Level 3 or lower<\/button>/);
+  assert.match(await read("styles.css"), /\.badge\.nc\s*\{[^}]*color:/);
+});
+
+test("prerequisite warnings use only the catalogue data and say when it is missing", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const courses = core.parseCatalogue(raw).flatMap((t) => t.courses);
+  const byCode = {};
+  for (const c of courses) if (!byCode[c.code]) byCode[c.code] = c;
+  for (const code of ["COMP47460", "COMP30940", "EEEN40680"]) assert.ok(byCode[code], `${code} is a real CSNL code`);
+  // Code prerequisites the catalogue really states.
+  assert.deepEqual(core.prereqInfo(byCode.COMP41960).codes, ["COMP30940"]);
+  assert.deepEqual(core.prereqInfo(byCode.COMP47950).codes, ["EEEN40680"]);
+  const aml = core.prereqInfo(byCode.COMP47590);
+  assert.deepEqual(aml.codes, ["COMP47460"]);
+  assert.equal(aml.conditional, true);
+  assert.equal(aml.detail, "programming");
+  // Text-only prerequisites keep UCD's words and invent no code.
+  const deep = core.prereqInfo(byCode.COMP47650);
+  assert.deepEqual(deep.codes, []);
+  assert.equal(deep.detail, "statistics & calculus");
+  assert.deepEqual(core.prereqInfo(byCode.COMP41670).codes, []);
+  assert.equal(core.prereqInfo(byCode.COMP41670).detail, "object-oriented programming knowledge");
+  assert.equal(core.prereqInfo(byCode.COMP31010).detail, "programming");
+  // Provider notes are not needs: COMP30940 and EEEN40680 do not need the module they serve.
+  assert.equal(core.prereqInfo(byCode.COMP30940).needs, false);
+  assert.equal(core.prereqInfo(byCode.EEEN40680).needs, false);
+  // Every extracted code exists in the catalogue.
+  for (const c of courses) {
+    for (const code of core.prereqInfo(c).codes) assert.ok(byCode[code], `${c.code} names unknown prerequisite ${code}`);
+  }
+
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /CSNLCore\.prereqInfo\(c\)/);
+  assert.match(card, /function prereqCardView\(|prereqCardView\(c, prereq/);
+  assert.match(card, /class="card-prereq/);
+  assert.match(functionSource(app, "prereqCardView"), /The CSNL list gives no module code/);
+  assert.match(functionSource(app, "prereqCardView"), /UCD makes the final call/);
+  assert.match(functionSource(app, "refreshUI"), /renderPrereqWarning\(\)/);
+  assert.match(functionSource(app, "renderPrereqWarning"), /Prerequisite check/);
+  assert.match(functionSource(app, "renderPrereqWarning"), /The CSNL list gives no module code/);
+  assert.match(html, /id="prereq-warning" class="policy-warning prereq-warning hidden"/);
+  const bpCard = functionSource(app, "bestPlanCard");
+  assert.match(bpCard, /CSNLCore\.prereqInfo\(moduleInfo\(m\.code\)/);
+  assert.match(bpCard, /class="bp-prereq"/);
+  assert.match(bpCard, /UCD makes the final call/);
+});
+
+test("each best-plan row shows the semester the module runs in", async () => {
+  assert.equal(core.semesterLabel(["1"]), "Semester 1");
+  assert.equal(core.semesterLabel(["2"]), "Semester 2");
+  assert.equal(core.semesterLabel(["1", "2"]), "Semester 1 & 2");
+  assert.equal(core.semesterLabel([]), "Semester not listed");
+  assert.equal(core.semesterLabel(undefined), "Semester not listed");
+  const app = await read("app.js");
+  const card = functionSource(app, "bestPlanCard");
+  assert.match(card, /<span class="bp-sem">\$\{esc\(planSemesterText\(m\.sems\)\)\}<\/span>/);
+  assert.match(functionSource(app, "planSemesterText"), /CSNLCore\.semesterLabel\(sems\)/);
+  assert.match(await read("styles.css"), /\.bp-sem\s*\{[^}]*font-family:/);
+});
+
+test("passed and add-by-code fields are real comboboxes, and free-text passed codes are kept and labelled", async () => {
+  assert.equal(core.isModuleCode("comp30940"), true);
+  assert.equal(core.isModuleCode("COMP99999"), true);
+  assert.equal(core.isModuleCode("abc"), false);
+  assert.equal(core.isModuleCode("COMP12"), false);
+  const html = await read("index.html");
+  const app = await read("app.js");
+  assert.doesNotMatch(html, /best-plan-passed-select/);
+  const passedInput = /<input[^>]*id="best-plan-passed-input"[^>]*>/.exec(html)?.[0] || "";
+  assert.match(passedInput, /role="combobox"/);
+  assert.match(passedInput, /aria-expanded="false"/);
+  assert.match(passedInput, /aria-autocomplete="list"/);
+  assert.match(passedInput, /aria-controls="best-plan-passed-suggest"/);
+  assert.match(html, /<ul id="best-plan-passed-suggest" class="ui-combobox-list" role="listbox"/);
+  const addInput = /<input[^>]*id="add-code-input"[^>]*>/.exec(html)?.[0] || "";
+  assert.match(addInput, /role="combobox"/);
+  assert.match(addInput, /aria-controls="add-code-suggest"/);
+  assert.match(html, /<ul id="add-code-suggest" class="ui-combobox-list" role="listbox"/);
+
+  const combo = functionSource(app, "attachModuleCombobox");
+  for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) assert.ok(combo.includes(key), `combobox handles ${key}`);
+  assert.match(combo, /aria-expanded/);
+  assert.match(combo, /aria-activedescendant/);
+  assert.match(combo, /ui-combobox-option/);
+  assert.match(combo, /role="option"/);
+  const addPassed = functionSource(app, "addPassedModule");
+  assert.match(addPassed, /CSNLCore\.isModuleCode\(code\)/);
+  assert.match(addPassed, /is not in the current catalogue\. It is saved as passed, but its credits are unknown\./);
+  assert.match(functionSource(app, "renderPassedChips"), /not in current catalogue/);
+  const purge = functionSource(app, "purgeNonCsnl");
+  assert.match(purge, /CSNLCore\.isModuleCode\(clean\)/);
+  const keptBlock = purge.slice(purge.indexOf("const keptPassed"), purge.indexOf("if (keptPassed.length"));
+  assert.ok(keptBlock.length > 0, "the keptPassed block exists");
+  assert.ok(!/csnl\.has/.test(keptBlock), "a valid passed code outside the catalogue is kept");
+  const addCode = functionSource(app, "addModuleByCode");
+  assert.match(addCode, /CSNLCore\.isModuleCode\(code\)/);
+  assert.match(addCode, /isn't on the CSNL module list\. Only modules from UCD's CSNL streams page can be added\./);
+});
+
+test("best-plan and credit wording is plain and has no stale yet", async () => {
+  const app = await read("app.js");
+  for (const old of [
+    "Read from this page:",
+    "It wins on:",
+    "no module that is full or not running",
+    "combinations found near",
+    "No module fits yet.",
+    "Nothing recorded yet.",
+  ]) {
+    assert.ok(!app.includes(old), `app.js must not say: ${old}`);
+  }
+  assert.match(app, /Using: /);
+  assert.match(app, /This plan \$\{esc\(bestPlanWins\(report\)\.join\("\. It "\)\)\}\./);
+  assert.match(app, /uses only modules that are running and not full/);
+  assert.match(app, /This plan is complete\. It meets every CSNL rule and fits every module you ticked\./);
+  assert.match(app, /The semester is set in Clash-Free Plans\. Change any of these and press the button again\./);
+  assert.match(app, /Two plans are equally good\. They have the same clashes and the same class hours\. Pick one:/);
+  assert.match(app, /plans found within 5 credits of \$\{target\} credits\./);
+  assert.match(app, /A full year is about \$\{TOTAL_YEAR_TARGET\} credits: \$\{taught\} taught plus a \$\{thesis\}-credit thesis\./);
+  assert.match(app, /Consider removing a module\./);
+  assert.match(app, /You have \$\{total\} credits\. This is under the \$\{TOTAL_YEAR_TARGET\}-credit year target\./);
 });

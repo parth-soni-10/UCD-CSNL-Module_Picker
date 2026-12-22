@@ -314,17 +314,35 @@
               <li>at most 20 credits at Level 3 or below</li>
               <li>at most 15 credits from non-COMP modules</li>
             </ul>
+            <p class="plan-hint plan-semester-help">A full-time semester is 30 credits, for example six 5-credit modules. If a semester adds up to less than 30 credits, it is not a full-time load. If it adds up to more than 30 credits, it is an overload. Check your programme rules before you register.</p>
             <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
           </div>
           <div class="best-plan-controls">
             <details class="best-plan-passed">
               <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
               <div class="row">
-                <select id="best-plan-passed-select" class="input grow" aria-label="Add a module you have already passed">
-                  <option value="">Pick a module&hellip;</option>
-                </select>
+                <div class="ui-combobox best-plan-passed-combo">
+                  <input
+                    id="best-plan-passed-input"
+                    name="best-plan-passed"
+                    class="input ui-input"
+                    type="text"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-autocomplete="list"
+                    aria-controls="best-plan-passed-suggest"
+                    aria-label="Add a module you have already passed"
+                    aria-describedby="best-plan-passed-note"
+                    placeholder="Type a code or title&hellip;"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                  />
+                  <ul id="best-plan-passed-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
+                </div>
                 <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add</button>
               </div>
+              <p id="best-plan-passed-note" class="passed-note hidden" role="status" aria-live="polite"></p>
               <div id="best-plan-passed-list" class="best-plan-chips"></div>
             </details>
             <div class="row best-plan-actions">
@@ -393,17 +411,25 @@
           </div>
           <p id="search-hint" class="search-hint muted hidden" aria-live="polite"></p>
           <div class="row add-code-row">
-            <input
-              id="add-code-input"
-              name="module-code"
-              class="input ui-input grow"
-              placeholder="Jump to a module on the CSNL list, e.g. COMP30960…"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              aria-label="Add a UCD module by code"
-              aria-describedby="add-code-error"
-            />
+            <div class="ui-combobox add-code-combo">
+              <input
+                id="add-code-input"
+                name="module-code"
+                class="input ui-input"
+                type="text"
+                role="combobox"
+                aria-expanded="false"
+                aria-autocomplete="list"
+                aria-controls="add-code-suggest"
+                placeholder="Jump to a module on the CSNL list, e.g. COMP30960…"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                aria-label="Add a UCD module by code"
+                aria-describedby="add-code-error"
+              />
+              <ul id="add-code-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching CSNL modules" hidden></ul>
+            </div>
             <button id="add-code-btn" class="btn btn-secondary" title="Fetch this module's live timetable from UCD">Add</button>
           </div>
           <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
@@ -487,6 +513,7 @@
           <div id="credit-progress" class="credit-progress" aria-live="polite"></div>
           <div id="level-chart" class="level-chart" data-ac-label="credits by level"></div>
           <div id="summary-list" class="summary-list" aria-live="polite"></div>
+          <div id="prereq-warning" class="policy-warning prereq-warning hidden" aria-live="polite"></div>
           <div class="timetable-tools">
             <select id="timetable-switcher" class="input" aria-label="Current timetable" data-glide data-glide-menu-width="220"></select>
             <div class="row">
@@ -510,7 +537,7 @@
           <div class="panel-head">
             <h2>Clash-Free Plans</h2>
           </div>
-          <p class="plan-hint">Find module combinations that hit a custom credit target without timetable clashes. For the full 60-taught-credit plan, use Find my best plan above.</p>
+          <p class="plan-hint">Find module combinations that hit a custom credit target without timetable clashes. Pick 30 credits for one full-time semester, or 60 for both semesters. For the full 60-taught-credit plan, use Find my best plan above.</p>
           <div class="row plan-controls">
             <!-- The target is set by flicking the dial; the input inside is the
                  value and the keyboard path, so typing still works. -->
@@ -535,6 +562,11 @@
               <option value="2">Semester 2</option>
               <option value="all">Both</option>
             </select>
+          </div>
+          <div class="plan-presets" role="group" aria-label="Target credit presets">
+            <span class="plan-presets-label">Quick target:</span>
+            <button type="button" class="btn btn-ghost plan-preset" data-target="30" aria-pressed="false" title="Set the target to 30 credits (one full-time semester)">30 credits</button>
+            <button type="button" class="btn btn-ghost plan-preset" data-target="60" aria-pressed="false" title="Set the target to 60 credits (both semesters)">60 credits</button>
           </div>
           <div class="row">
             <button id="plan-btn" class="btn btn-primary grow">Find Clash-Free Plans</button>
@@ -807,6 +839,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=34" defer></script>
+    <script src="app.js?v=35" defer></script>
   </body>
 </html>

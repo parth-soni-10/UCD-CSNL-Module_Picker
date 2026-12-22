@@ -389,6 +389,172 @@
     return true;
   }
 
+  // UCD's module level is the first digit of the code's number (COMP30940 ->
+  // 3). One rule for cards, filters, Compare, the plan engine and the page.
+  function moduleLevel(code) {
+    var digits = String(code == null ? "" : code).match(/\d+/);
+    return digits ? parseInt(digits[0].charAt(0), 10) : 9;
+  }
+
+  // Readable label for a module level: "Level 4", "Level 3".
+  function levelLabel(code) {
+    return "Level " + moduleLevel(code);
+  }
+
+  // The semester a module runs in, for plan rows. Empty sems means the
+  // catalogue has no semester for it; say that instead of guessing.
+  function semesterLabel(sems) {
+    var list = Array.isArray(sems) ? sems.map(String).filter(Boolean) : [];
+    if (!list.length) return "Semester not listed";
+    if (list.indexOf("1") !== -1 && list.indexOf("2") !== -1) return "Semester 1 & 2";
+    return "Semester " + list.join(", ");
+  }
+
+  // Is this text a module code shape (anything from COMP30940 to ACM40290)?
+  function isModuleCode(raw) {
+    return /^[A-Z]{2,5}\d{3,6}$/.test(String(raw == null ? "" : raw).trim().toUpperCase());
+  }
+
+  // Prerequisites, from the only fields the catalogue really has: the CSNL
+  // streams-page comment and the UCD description. Returns what the module
+  // needs, not what it is a prerequisite for. When no module code is stated,
+  // `detail` keeps UCD's words (for example "statistics & calculus") and
+  // `codes` stays empty, so the page can say the data is missing instead of
+  // inventing a module.
+  function prereqInfo(course) {
+    var c = String(course && course.comments ? course.comments : "").trim();
+    var d = String(course && course.description ? course.description : "").trim();
+    var codes = [];
+    var detail = "";
+    var needs = false;
+    var conditional = false;
+    function add(code) {
+      code = String(code || "").toUpperCase();
+      if (isModuleCode(code) && codes.indexOf(code) === -1) codes.push(code);
+    }
+    // "Prerequisite: COMP30940 (see above)", "Prerequisites: statistics & calculus"
+    var m = c.match(/\bpre-?requisites?\s*:\s*([^;]+)/i);
+    if (m) {
+      needs = true;
+      var rest = noteText(m[1]).trim();
+      var cm = rest.match(/^([A-Za-z]{2,5}\d{3,6})\b/);
+      if (cm) {
+        add(cm[1]);
+        var after = rest.slice(cm[0].length).trim();
+        // A parenthetical title after the code is not a second requirement.
+        if (after && !/^\(.*\)$/.test(after)) detail = after.replace(/^[,;:\-]+\s*/, "");
+      } else {
+        detail = rest;
+      }
+    }
+    // "Module has programming prerequisites"
+    var gm = c.match(/\bhas\s+([A-Za-z0-9 &-]+?)\s+pre-?requisites?\b/i);
+    if (gm) {
+      needs = true;
+      var what = gm[1].trim().toLowerCase();
+      if (!detail) detail = what;
+    }
+    // "before taking" / "assumes" (no module code in that case)
+    if (!needs && /\b(?:before taking|assumes)\b/i.test(c)) {
+      needs = true;
+      detail = noteText(c).replace(/^.*?\b(?:before taking|assumes)\b/i, "").trim();
+    }
+    // A description can state a module code as a prerequisite too (COMP47590).
+    var re = /\b([A-Z]{2,5}\d{3,6})\b(?:\s*\([^)]*\))?\s+(?:is|are)\s+(?:a\s+)?pre-?requisite\s+for\s+this\s+module/gi;
+    var dm;
+    while ((dm = re.exec(d))) {
+      needs = true;
+      add(dm[1]);
+    }
+    if (codes.length && /\beither\b[^.]*\bor\b[^.]*\bpre-?requisite\b/i.test(d)) conditional = true;
+    detail = detail.replace(/\s+/g, " ").replace(/^[,\-:\s]+|[,\-:\s]+$/g, "");
+    return { needs: needs, codes: codes, detail: detail, conditional: conditional };
+  }
+
+  // Add-core plan: how many of a stream's core modules fit inside the CSNL
+  // caps, given what is already selected. Stops at the first module that would
+  // pass a cap and returns why, so the button never adds past a limit.
+  function coreAddPlan(codes, currentCodes, infoOf) {
+    function norm(code) {
+      return String(code == null ? "" : code).trim().toUpperCase();
+    }
+    function infoFor(code) {
+      if (typeof infoOf === "function") return infoOf(code);
+      return infoOf && infoOf[code];
+    }
+    var list = Array.isArray(codes) ? codes : [];
+    var current = Array.isArray(currentCodes) ? currentCodes : [];
+    var have = {};
+    var totals = { credits: 0, level3: 0, nonComp: 0 };
+    var i;
+    for (i = 0; i < current.length; i++) {
+      var cur = norm(current[i]);
+      if (!cur || have[cur]) continue;
+      have[cur] = true;
+      var curInfo = infoFor(cur);
+      var curCr = Number(curInfo && curInfo.credits) || 0;
+      totals.credits += curCr;
+      if (moduleLevel(cur) <= 3) totals.level3 += curCr;
+      if (cur.indexOf("COMP") !== 0) totals.nonComp += curCr;
+    }
+    var pending = [];
+    for (i = 0; i < list.length; i++) {
+      var code = norm(list[i]);
+      if (!code || have[code]) continue;
+      have[code] = true;
+      pending.push(code);
+    }
+    var caps = [
+      { key: "credits", label: "taught credit target", limit: LIMITS.taught },
+      { key: "level3", label: "Level 3 cap", limit: LIMITS.maxLevel3 },
+      { key: "nonComp", label: "non-COMP cap", limit: LIMITS.maxNonComp },
+    ];
+    var add = [];
+    var stopped = null;
+    for (i = 0; i < pending.length; i++) {
+      var item = pending[i];
+      var info = infoFor(item);
+      var cr = Number(info && info.credits) || 0;
+      var lvl = moduleLevel(item);
+      var next = {
+        credits: totals.credits + cr,
+        level3: totals.level3 + (lvl <= 3 ? cr : 0),
+        nonComp: totals.nonComp + (item.indexOf("COMP") === 0 ? 0 : cr),
+      };
+      var hit = null;
+      for (var k = 0; k < caps.length; k++) {
+        var cap = caps[k];
+        if (next[cap.key] > cap.limit) {
+          hit = {
+            code: item,
+            key: cap.key,
+            label: cap.label,
+            limit: cap.limit,
+            before: totals[cap.key],
+            after: next[cap.key],
+            over: next[cap.key] - cap.limit,
+          };
+          break;
+        }
+      }
+      if (hit) {
+        stopped = hit;
+        break;
+      }
+      add.push(item);
+      totals = next;
+    }
+    return { add: add, total: pending.length, stopped: stopped, totals: totals };
+  }
+
+  // Plain reason for a stopped add-core run.
+  function coreAddStopText(stop) {
+    if (!stop) return "";
+    var what = stop.key === "credits" ? "taught credits" : stop.key === "level3" ? "Level 3 credits" : "non-COMP credits";
+    if (stop.before > stop.limit) return what + " already total " + stop.before + " (limit " + stop.limit + ").";
+    return what + " would reach " + stop.after + " (limit " + stop.limit + ").";
+  }
+
   // Note text from the CSNL streams page. Some notes point at a module "below"
   // or "above" on the UCD page, but no such module sits next to the card. Drop
   // the direction word only; every other word stays as UCD wrote it.
@@ -462,7 +628,7 @@
     var seen = {};
     for (var i = 0; i < items.length; i++) {
       var code = String(items[i] == null ? "" : items[i]).trim().toUpperCase();
-      if (!/^[A-Z]{2,5}\d{3,6}$/.test(code) || seen[code]) continue;
+      if (!isModuleCode(code) || seen[code]) continue;
       seen[code] = true;
       out.push(code);
     }
@@ -512,6 +678,13 @@
     timingStatus: timingStatus,
     timetableNote: timetableNote,
     noteText: noteText,
+    moduleLevel: moduleLevel,
+    levelLabel: levelLabel,
+    semesterLabel: semesterLabel,
+    isModuleCode: isModuleCode,
+    prereqInfo: prereqInfo,
+    coreAddPlan: coreAddPlan,
+    coreAddStopText: coreAddStopText,
     passedToParam: passedToParam,
     passedFromParam: passedFromParam,
     pageQuery: pageQuery,

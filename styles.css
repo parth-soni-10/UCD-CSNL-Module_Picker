@@ -4003,3 +4003,128 @@ body {
     margin: -6px 0;
   }
 }
+
+/* Batch E: readable level and non-COMP badges on cards */
+.badge.level {
+  font-variant-numeric: tabular-nums;
+}
+.badge.nc {
+  color: var(--warn, #7c4a03);
+  background: var(--warn-soft, #fffbeb);
+  border: 1px solid var(--warn-border, #dec98d);
+}
+
+/* Core add button: cap note and stopped state */
+.add-core-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.add-core-btn:disabled:hover {
+  background: transparent;
+  border-color: var(--border);
+}
+.theme-body > .add-core-note {
+  grid-column: 1 / -1;
+  margin: -2px 0 10px;
+  font-size: var(--text-xs);
+  color: var(--warn, #7c4a03);
+  line-height: 1.45;
+}
+
+/* Prerequisite line on a card and check in the plan summary */
+.card-prereq {
+  margin: 8px 0 4px;
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+  border-left: 2px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+.card-prereq.warn {
+  background: var(--warn-soft, #fffbeb);
+  border: 1px solid var(--warn-border, #dec98d);
+  border-left-width: 3px;
+  color: var(--warn, #7c4a03);
+}
+.card-prereq.met {
+  border-left-color: var(--ok, #16a34a);
+}
+.prereq-warning {
+  margin-top: 0;
+}
+.bp-prereq {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--warn-soft, #fffbeb);
+  border: 1px solid var(--warn-border, #dec98d);
+  color: var(--warn, #7c4a03);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bp-sem {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+/* Target credit presets and semester help */
+.plan-semester-help {
+  margin-top: -4px;
+}
+.plan-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.plan-presets-label {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+.plan-presets .btn {
+  min-height: 40px;
+  padding: 0 12px;
+}
+.plan-preset[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Module comboboxes for passed modules and add-by-code */
+.add-code-combo,
+.best-plan-passed-combo {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.add-code-combo .ui-input,
+.best-plan-passed-combo .ui-input {
+  width: 100%;
+}
+.add-code-combo .ui-combobox-list,
+.best-plan-passed-combo .ui-combobox-list {
+  position: static;
+  width: 100%;
+}
+.passed-note {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.passed-note.error {
+  color: var(--danger);
+}
+.bp-chip-tag {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 12px;
+  color: var(--warn, #7c4a03);
+}
