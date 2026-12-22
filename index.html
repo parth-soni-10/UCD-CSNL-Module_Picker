@@ -383,13 +383,14 @@
               aria-expanded="false"
               aria-autocomplete="list"
               aria-controls="search-suggest"
-              placeholder="Search by module name or code…"
+              placeholder="Search by module name, code, description or initials…"
               autocomplete="off"
               spellcheck="false"
               aria-label="Search modules"
             />
             <ul id="search-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
           </div>
+          <p id="search-hint" class="search-hint muted hidden" aria-live="polite"></p>
           <div class="row add-code-row">
             <input
               id="add-code-input"
@@ -418,6 +419,33 @@
             <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
             <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">0</strong></button>
             <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
+          </div>
+          <!-- Module filters: semester, kind, credits, level, non-COMP. Each
+               group is single-choice (a second click clears it); the state is
+               kept in the URL as f=... and read back on load. -->
+          <div id="list-filters" class="list-filters" role="group" aria-label="Filter modules">
+            <span class="filter-group" role="group" aria-label="Semester">
+              <button type="button" class="filter-chip active" data-f="sem" data-v="all" aria-pressed="true" title="All semesters">All</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="1" aria-pressed="false" title="Modules that run in Autumn (Semester 1)">Autumn</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="2" aria-pressed="false" title="Modules that run in Spring (Semester 2)">Spring</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="both" aria-pressed="false" title="Modules that run in both semesters">Both</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Core or optional">
+              <button type="button" class="filter-chip" data-f="kind" data-v="core" aria-pressed="false" title="Core modules only (click again to clear)">Core</button>
+              <button type="button" class="filter-chip" data-f="kind" data-v="optional" aria-pressed="false" title="Optional modules only (click again to clear)">Optional</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Credits">
+              <button type="button" class="filter-chip" data-f="cr" data-v="5" aria-pressed="false" title="5-credit modules only (click again to clear)">5 cr</button>
+              <button type="button" class="filter-chip" data-f="cr" data-v="10" aria-pressed="false" title="10-credit modules only (click again to clear)">10 cr</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Level">
+              <button type="button" class="filter-chip" data-f="lvl" data-v="4" aria-pressed="false" title="Level 4 modules only (click again to clear)">Level 4</button>
+              <button type="button" class="filter-chip" data-f="lvl" data-v="low" aria-pressed="false" title="Level 3 or lower modules only (click again to clear)">Level 3 or lower</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Module code">
+              <button type="button" class="filter-chip" data-f="nc" data-v="1" aria-pressed="false" title="Modules that are not COMP coded (click again to clear)">non-COMP</button>
+            </span>
+            <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear</button>
           </div>
           <!-- Skeleton: five collapsed stream rows, the size the loaded list
                actually renders at (45px a row, 12px apart, 47px a row under
@@ -778,6 +806,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=31" defer></script>
+    <script src="app.js?v=32" defer></script>
   </body>
 </html>

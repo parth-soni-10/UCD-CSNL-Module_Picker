@@ -737,26 +737,24 @@ select.input {
   box-shadow: 0 16px 40px -20px rgba(20, 24, 20, 0.35);
 }
 
-/* combobox: module search suggestions */
+/* combobox: module search suggestions. The list sits in the panel flow (not
+   over the content below) so it can never cover a stream toggle or block a
+   click on it. */
 .search-wrap {
   position: relative;
 }
 
 .ui-combobox-list {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 70;
-  margin: 0;
+  position: static;
+  margin: 6px 0 0;
   padding: 4px;
   list-style: none;
   background: var(--popover);
   color: var(--popover-foreground);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  box-shadow: 0 18px 40px -22px rgba(20, 24, 20, 0.4);
-  max-height: 300px;
+  box-shadow: none;
+  max-height: 264px;
   overflow-y: auto;
 }
 
@@ -799,6 +797,57 @@ select.input {
   padding: 8px 10px;
   font-size: 12px;
   color: var(--text-2);
+}
+
+.search-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* module filter row */
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 14px;
+}
+
+.filter-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.filter-chip,
+.filter-clear {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 12px;
+  padding: 4px 9px;
+}
+
+.filter-chip:hover,
+.filter-clear:hover {
+  border-color: var(--input);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.filter-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-clear {
+  border-style: dashed;
 }
 
 /* --------------------------------------------------------------- buttons */
@@ -2674,6 +2723,15 @@ select.input {
     transition: none;
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Phone and tablet controls keep a 44px tap target. This file loads after
+   styles.css, so the base filter chip height is raised here. */
+@media (max-width: 960px) {
+  .filter-chip,
+  .filter-clear {
+    min-height: 44px;
   }
 }
 

@@ -113,9 +113,25 @@
     var active = -1;
     var matches = [];
 
+    // app.js publishes its loaded catalogue and matching rule on
+    // window.CSNLSearch. Use it when it is ready so the dropdown matches the
+    // list below (title, code, description, comments); fall back to the
+    // committed modules.json before the catalogue arrives.
+    function appSearch() {
+      var api = window.CSNLSearch;
+      if (!api || typeof api.items !== "function" || typeof api.matches !== "function") return null;
+      var list = api.items();
+      return Array.isArray(list) && list.length ? api : null;
+    }
+
     function loadItems() {
       if (items) return Promise.resolve(items);
       if (loading) return loading;
+      var api = appSearch();
+      if (api) {
+        items = api.items();
+        return Promise.resolve(items);
+      }
       loading = fetch("modules.json")
         .then(function (res) {
           if (!res.ok) throw new Error("HTTP " + res.status);
@@ -195,14 +211,23 @@
         close();
         return;
       }
+      // "no exam" / "exam free" mean the Exam-free filter, handled by the list
+      // below. Do not claim that no module matches.
+      var core = window.CSNLCore;
+      if (core && typeof core.isExamFreeSearch === "function" && core.isExamFreeSearch(q)) {
+        close();
+        return;
+      }
+      var api = appSearch();
       loadItems().then(function (all) {
         if (input.value.toLowerCase().trim() !== q) return; // typed on
         matches = all
           .filter(function (item) {
+            if (api) return api.matches(item, q);
             return (
               item.code.toLowerCase().indexOf(q) !== -1 ||
               item.title.toLowerCase().indexOf(q) !== -1 ||
-              item.stream.toLowerCase().indexOf(q) !== -1 ||
+              (item.stream || "").toLowerCase().indexOf(q) !== -1 ||
               initialsMatch(item.title, q)
             );
           })

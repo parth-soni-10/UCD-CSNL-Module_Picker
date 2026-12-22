@@ -272,6 +272,124 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Module search and list filters
+  // ---------------------------------------------------------------------------
+
+  // Does a text match a search term? Plain substring, or the term as initials
+  // of consecutive words ("ml" finds "Machine Learning", "ai" finds
+  // "Artificial Intelligence").
+  function titleMatches(text, term) {
+    var t = String(text == null ? "" : text).toLowerCase();
+    var q = String(term == null ? "" : term).toLowerCase();
+    if (!q) return false;
+    if (t.indexOf(q) !== -1) return true;
+    var words = t.split(/[^a-z0-9]+/).filter(function (w) {
+      return w.length >= 3;
+    });
+    for (var i = 0; i < words.length; i++) {
+      var initials = "";
+      for (var j = i; j < words.length && j < i + 4; j++) initials += words[j][0];
+      if (initials.indexOf(q) === 0) return true;
+    }
+    return false;
+  }
+
+  // The one matching rule for the module list and the suggestion dropdown:
+  // title, code, UCD description and stream-page comments, with the same
+  // substring and initials matching. "statistics" must hit a module whether the
+  // word sits in its title or its description.
+  function searchMatches(course, term) {
+    var q = String(term == null ? "" : term).toLowerCase().trim();
+    if (!q || !course) return false;
+    var title = course.title != null ? String(course.title) : String(course.code || "");
+    if (titleMatches(title, q)) return true;
+    if (String(course.code || "").toLowerCase().indexOf(q) !== -1) return true;
+    return [course.description, course.comments]
+      .filter(Boolean)
+      .some(function (text) {
+        return titleMatches(text, q);
+      });
+  }
+
+  // Search phrases that mean the Exam-free chip, so "no exam" and "exam free"
+  // do not come back empty.
+  function isExamFreeSearch(term) {
+    var q = String(term == null ? "" : term).toLowerCase().trim();
+    return /^(?:no|without)\s+(?:final\s+)?exams?$/.test(q) || /^exam[-\s]?free$/.test(q);
+  }
+
+  // The module-list filters and their shareable URL token `f`.
+  function defaultListFilters() {
+    return { sem: "all", kind: "all", credits: "all", level: "all", nonComp: false };
+  }
+
+  function filtersToParam(f) {
+    if (!f) return "";
+    var tokens = [];
+    if (f.sem === "1") tokens.push("sem-autumn");
+    else if (f.sem === "2") tokens.push("sem-spring");
+    else if (f.sem === "both") tokens.push("sem-both");
+    if (f.kind === "core" || f.kind === "optional") tokens.push(f.kind);
+    if (f.credits === "5" || f.credits === "10") tokens.push(f.credits + "cr");
+    if (f.level === "4") tokens.push("level4");
+    else if (f.level === "low") tokens.push("level3");
+    if (f.nonComp) tokens.push("noncomp");
+    return tokens.join(",");
+  }
+
+  function filtersFromParam(raw) {
+    var f = defaultListFilters();
+    var tokens = String(raw == null ? "" : raw).split(",");
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i].trim().toLowerCase();
+      if (t === "sem-autumn") f.sem = "1";
+      else if (t === "sem-spring") f.sem = "2";
+      else if (t === "sem-both") f.sem = "both";
+      else if (t === "core" || t === "optional") f.kind = t;
+      else if (t === "5cr" || t === "10cr") f.credits = t.slice(0, -2);
+      else if (t === "level4") f.level = "4";
+      else if (t === "level3") f.level = "low";
+      else if (t === "noncomp") f.nonComp = true;
+    }
+    return f;
+  }
+
+  function listFiltersActive(f) {
+    var x = f || {};
+    return !!(
+      (x.sem && x.sem !== "all") ||
+      (x.kind && x.kind !== "all") ||
+      (x.credits && x.credits !== "all") ||
+      (x.level && x.level !== "all") ||
+      x.nonComp
+    );
+  }
+
+  function coursePassesFilters(course, filters) {
+    if (!course) return false;
+    var f = filters || {};
+    var code = String(course.code || "");
+    var parts = String(course.semester || "")
+      .split(",")
+      .map(function (s) {
+        return s.trim();
+      })
+      .filter(Boolean);
+    if (f.sem === "1" && parts.indexOf("1") === -1) return false;
+    if (f.sem === "2" && parts.indexOf("2") === -1) return false;
+    if (f.sem === "both" && !(parts.indexOf("1") !== -1 && parts.indexOf("2") !== -1)) return false;
+    if ((f.kind === "core" || f.kind === "optional") && course.kind !== f.kind) return false;
+    if ((f.credits === "5" || f.credits === "10") && Number(course.credits) !== Number(f.credits)) return false;
+    if (f.level === "4" || f.level === "low") {
+      var digits = code.match(/\d+/);
+      var lvl = digits ? parseInt(digits[0].charAt(0), 10) : 9;
+      if (f.level === "4" ? lvl < 4 : lvl > 3) return false;
+    }
+    if (f.nonComp && code.indexOf("COMP") === 0) return false;
+    return true;
+  }
+
+  // ---------------------------------------------------------------------------
   // Timetable-free wording
   // ---------------------------------------------------------------------------
 
@@ -352,6 +470,14 @@
     moduleTerms: moduleTerms,
     moduleUnavailableReason: moduleUnavailableReason,
     classSessionGroups: classSessionGroups,
+    titleMatches: titleMatches,
+    searchMatches: searchMatches,
+    isExamFreeSearch: isExamFreeSearch,
+    defaultListFilters: defaultListFilters,
+    filtersToParam: filtersToParam,
+    filtersFromParam: filtersFromParam,
+    listFiltersActive: listFiltersActive,
+    coursePassesFilters: coursePassesFilters,
     timingStatus: timingStatus,
     timetableNote: timetableNote,
     pageQuery: pageQuery,

@@ -63,6 +63,7 @@ const live = new Map(); // code -> timetable payload from the function
 let selection = {}; // timetableName -> [{ code, offeringKey }]
 let activeTimetable = "Default Timetable";
 let timingFilter = "all"; // "all" | "live" | "none" | "failed" | "examfree" - module-list filter
+let listFilters = CSNLCore.defaultListFilters(); // semester, kind, credits, level, non-COMP filter row
 let viewTerm = "all"; // "all" | "1" | "2" - which semester the weekly grid shows
 let examInfo = {}; // code -> { hasExam, label } - why a module is (not) exam-free
 let lastTimingsAt = null; // when the live timetable payload was generated (freshness stamp)
@@ -80,6 +81,9 @@ const els = {
   courseList: document.getElementById("course-list"),
   search: document.getElementById("search"),
   moduleCount: document.getElementById("module-count"),
+  listFilters: document.getElementById("list-filters"),
+  filterClear: document.getElementById("filter-clear"),
+  searchHint: document.getElementById("search-hint"),
   timingSummary: document.getElementById("timing-summary"),
   csnlBadge: document.getElementById("csnl-badge"),
   statusPill: document.getElementById("status-pill"),
@@ -1204,34 +1208,59 @@ function renderPrintInfo() {
       : `<p class="muted">Nothing selected yet.</p>`);
 }
 
-// Does a module title match the search term? Plain substring, or the term as
-// initials of consecutive words ("ml" finds "Machine Learning", "ai" finds
-// "Artificial Intelligence").
+// Does a module title match the search term? The rule lives in csnl-core.js,
+// shared with the suggestion dropdown in ui.js.
 function titleMatches(title, term) {
-  const t = title.toLowerCase();
-  if (t.includes(term)) return true;
-  const words = t.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
-  for (let i = 0; i < words.length; i++) {
-    let initials = "";
-    for (let j = i; j < words.length && j < i + 4; j++) initials += words[j][0];
-    if (initials.startsWith(term)) return true;
-  }
-  return false;
+  return CSNLCore.titleMatches(title, term);
 }
 
 // Does this module match the search term? Checks the live title, the code,
 // the UCD description, and the stream page's comments - the same token+
 // acronym matching used for titles, so "machine learning" and "ml" both hit.
 function courseMatches(c, term) {
-  if (titleMatches(liveTitle(c.code), term)) return true;
-  if (c.code.toLowerCase().includes(term)) return true;
-  return [c.description, c.comments]
-    .filter(Boolean)
-    .some((text) => titleMatches(text, term));
+  return CSNLCore.searchMatches(
+    {
+      title: liveTitle(c.code),
+      code: c.code,
+      description: c.description,
+      comments: c.comments,
+    },
+    term
+  );
 }
 
+// The suggestion dropdown in ui.js reads the same catalogue and the same
+// matching rule from here, so it can never say "no match" while the list below
+// shows matches.
+window.CSNLSearch = {
+  items: function () {
+    const out = [];
+    for (const t of catalogue) {
+      for (const c of t.courses) {
+        out.push({
+          code: c.code,
+          title: liveTitle(c.code),
+          stream: t.theme,
+          description: c.description || "",
+          comments: c.comments || "",
+        });
+      }
+    }
+    return out;
+  },
+  matches: function (item, term) {
+    const q = String(term || "").toLowerCase().trim();
+    if (!q) return false;
+    if (titleMatches(item.stream || "", q)) return true;
+    return CSNLCore.searchMatches(item, q);
+  },
+};
+
 function render() {
-  const term = els.search.value.toLowerCase().trim();
+  const rawTerm = els.search.value.toLowerCase().trim();
+  // "no exam" and "exam free" mean the Exam-free filter, not a module name.
+  const examFreeTerm = CSNLCore.isExamFreeSearch(rawTerm);
+  const term = examFreeTerm ? "" : rawTerm;
   const list = els.courseList;
   // remember which themes are expanded so re-renders (selection changes,
   // timing fetch progress) don't collapse them
@@ -1241,6 +1270,20 @@ function render() {
   }
   list.innerHTML = "";
 
+  if (els.searchHint) {
+    if (examFreeTerm && !examMapLoaded) {
+      els.searchHint.textContent = "Checking UCD module pages for final exams…";
+      els.searchHint.classList.remove("hidden");
+    } else if (examFreeTerm) {
+      els.searchHint.textContent = 'Showing exam-free modules only - the same as the "Exam-free" chip.';
+      els.searchHint.classList.remove("hidden");
+    } else {
+      els.searchHint.textContent = "";
+      els.searchHint.classList.add("hidden");
+    }
+  }
+
+  const filtersOn = CSNLCore.listFiltersActive(listFilters);
   const themes = catalogue.map((t) => {
     // a stream-name match shows the whole stream
     const streamMatch = term && titleMatches(t.theme, term);
@@ -1253,18 +1296,26 @@ function render() {
         timingFilter === "examfree" ? isExamFreeModule(c.code) : moduleStatus(c.code) === timingFilter
       );
     }
+    if (examFreeTerm && timingFilter !== "examfree") {
+      courses = courses.filter((c) => isExamFreeModule(c.code));
+    }
+    if (filtersOn) courses = courses.filter((c) => CSNLCore.coursePassesFilters(c, listFilters));
     return { name: t.theme, courses };
   });
   const shownCodes = new Set();
+  let shownCards = 0;
   const over = overLimitModules();
   for (const themeObj of themes) {
     if (themeObj.courses.length === 0) continue;
     for (const c of themeObj.courses) shownCodes.add(c.code);
+    shownCards += themeObj.courses.length;
 
     const section = document.createElement("div");
     section.className = "theme";
-    // a status filter is meant for scanning - show the matching themes expanded
-    const isExpanded = timingFilter !== "all" || expanded.has(themeObj.name);
+    // a status filter, the filter row or a search term are meant for scanning -
+    // show every matching stream open so the matching cards are visible
+    const isExpanded =
+      timingFilter !== "all" || !!term || examFreeTerm || filtersOn || expanded.has(themeObj.name);
     const coreCodes = themeObj.courses.filter((c) => c.kind === "core").map((c) => c.code);
     // "done" when every core module in this stream is selected. A module with
     // no timetable can be selected too (without times), so it still counts.
@@ -1312,7 +1363,9 @@ function render() {
   }
 
   if (shownCodes.size === 0) {
-    if (timingFilter !== "all") {
+    if (examFreeTerm && !examMapLoaded) {
+      list.innerHTML = `<p class="empty">Checking UCD module pages for final exams… try again in a moment.</p>`;
+    } else if (timingFilter !== "all") {
       const msgs = {
         live: "No modules with a published timetable match your search.",
         none: "No modules without a published timetable. UCD has scheduled everything it lists.",
@@ -1320,11 +1373,40 @@ function render() {
         examfree: "No exam-free modules match your search.",
       };
       list.innerHTML = `<p class="empty">${msgs[timingFilter]}</p>`;
+    } else if (term) {
+      list.innerHTML = `<p class="empty">No modules found matching “${esc(term)}”.${filtersOn ? " Try clearing a filter." : ""}</p>`;
+    } else if (examFreeTerm) {
+      list.innerHTML = `<p class="empty">No exam-free modules right now.</p>`;
+    } else if (filtersOn) {
+      list.innerHTML = `<p class="empty">No modules match these filters.</p>`;
     } else {
-      list.innerHTML = `<p class="empty">No modules found matching “${esc(term)}”.</p>`;
+      list.innerHTML = `<p class="empty">No modules found.</p>`;
     }
   }
-  els.moduleCount.textContent = `${shownCodes.size} modules`;
+  // The count names both what is listed: unique modules and listing cards.
+  const n = shownCodes.size;
+  els.moduleCount.textContent =
+    `${n} module${n === 1 ? "" : "s"}` + (shownCards !== n ? ` · ${shownCards} listings` : "");
+  renderFilterChips();
+}
+
+// Paint the filter row from listFilters, and show Clear only when it is needed.
+function renderFilterChips() {
+  const wrap = els.listFilters;
+  if (!wrap) return;
+  for (const chip of wrap.querySelectorAll("[data-f]")) {
+    const f = chip.dataset.f;
+    const v = chip.dataset.v;
+    const on =
+      f === "sem" ? listFilters.sem === v :
+      f === "kind" ? listFilters.kind === v :
+      f === "cr" ? listFilters.credits === v :
+      f === "lvl" ? listFilters.level === v :
+      f === "nc" ? listFilters.nonComp && v === "1" : false;
+    chip.classList.toggle("active", on);
+    chip.setAttribute("aria-pressed", String(on));
+  }
+  if (els.filterClear) els.filterClear.classList.toggle("hidden", !CSNLCore.listFiltersActive(listFilters));
 }
 
 function liveTitle(code) {
@@ -2146,6 +2228,7 @@ function pageUrl() {
   const sel = currentSelection();
   const qs = CSNLCore.pageQuery({
     q: els.search.value.trim(),
+    f: CSNLCore.filtersToParam(listFilters),
     t: activeTimetable !== "Default Timetable" ? activeTimetable : "",
     tm: viewTerm !== "all" ? viewTerm : "",
     s: sel.length ? encodeSelection(sel) : "",
@@ -2162,6 +2245,8 @@ function readUrlParams() {
   const params = new URLSearchParams(location.search);
   const q = (params.get("q") || "").trim();
   if (q) els.search.value = q;
+  const f = params.get("f");
+  if (f !== null) listFilters = CSNLCore.filtersFromParam(f);
   const t = (params.get("t") || "").trim();
   if (t) {
     activeTimetable = t;
@@ -3383,6 +3468,35 @@ els.timingSummary.addEventListener("click", (e) => {
     renderTimingSummary();
   });
 });
+
+// The filter row: one group is single-choice (a second click clears it), and
+// non-COMP is a plain on/off. The state goes into the URL through pageUrl.
+if (els.listFilters) {
+  els.listFilters.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-f]");
+    if (!chip) return;
+    const f = chip.dataset.f;
+    const v = chip.dataset.v;
+    if (f === "sem") listFilters.sem = v;
+    else if (f === "kind") listFilters.kind = listFilters.kind === v ? "all" : v;
+    else if (f === "cr") listFilters.credits = listFilters.credits === v ? "all" : v;
+    else if (f === "lvl") listFilters.level = listFilters.level === v ? "all" : v;
+    else if (f === "nc") listFilters.nonComp = !listFilters.nonComp;
+    withViewTransition(() => {
+      render();
+      syncUrl();
+    });
+  });
+}
+if (els.filterClear) {
+  els.filterClear.addEventListener("click", () => {
+    listFilters = CSNLCore.defaultListFilters();
+    withViewTransition(() => {
+      render();
+      syncUrl();
+    });
+  });
+}
 
 els.search.addEventListener("input", () => {
   withViewTransition(() => {
