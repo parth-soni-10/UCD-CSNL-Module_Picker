@@ -474,6 +474,13 @@
             </span>
             <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear</button>
           </div>
+          <!-- Phone credits bar: sticky beside the catalogue so the running total
+               stays in view while ticking cards. It is hidden on desktop. -->
+          <div id="credits-bar" class="credits-bar" role="status" aria-live="polite" aria-label="Selected credits">
+            <span class="credits-bar-label">Credits</span>
+            <strong id="credits-bar-total" class="credits-bar-total">0 credits</strong>
+            <span id="credits-bar-marks" class="credits-bar-marks"></span>
+          </div>
           <!-- Skeleton: five collapsed stream rows, the size the loaded list
                actually renders at (45px a row, 12px apart, 47px a row under
                560px where the longest stream name wraps). It reserves the
@@ -812,7 +819,7 @@
       <dl class="shortcut-list">
         <dt><kbd>/</kbd></dt><dd>Focus the module search.</dd>
         <dt><kbd>&darr;</kbd> <kbd>&uarr;</kbd></dt><dd>Move through search suggestions, then press <kbd>Enter</kbd> to jump to a module.</dd>
-        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next visible module card.</dd>
+        <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next visible module card. Works when you are not typing in a field.</dd>
                         <dt><kbd>Esc</kbd></dt><dd>Close an open tooltip, the Compare modules bar, or the search suggestions.</dd>
         <dt><kbd>?</kbd></dt><dd>Open this list.</dd>
       </dl>
@@ -839,6 +846,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=35" defer></script>
+    <script src="app.js?v=36" defer></script>
   </body>
 </html>

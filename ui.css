@@ -2840,6 +2840,326 @@ select.input {
   }
 }
 
+/* ----------------------------------------------- Batch F: phone use rules */
+/* The phone credits bar exists in the markup for every width but only shows
+   on a small screen; desktop keeps the Selection badge in the sidebar. */
+.credits-bar {
+  display: none;
+}
+.credits-bar-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.credits-bar-total {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+.credits-bar-marks {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--danger);
+  text-align: right;
+}
+
+@media screen and (max-width: 960px) {
+  /* Finding 32: on a phone put the planner and the Selection/Plans tools
+     before the long catalogue, and move the Discord banner below the
+     planner and catalogue. Desktop grid keeps its order. */
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .masthead { order: 1; }
+  #no-times-notice { order: 2; }
+  #best-plan { order: 3; }
+  #compare-bar { order: 4; }
+  .layout-top { order: 5; }
+  .discord-cta { order: 6; }
+  #how-it-works { order: 7; }
+  .col-side { order: 1; }
+  .col-modules { order: 2; }
+  #compare-table { order: 3; }
+  .col-timetable { order: 4; }
+
+  /* Finding 33: the credits bar stays in view while scrolling the module
+     list. It lives inside the catalogue panel, so it stops with the list
+     before the timetable and footer. The panel's bottom padding keeps the
+     last card clear of the bar. */
+  .credits-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0 0 10px;
+    padding: 6px 12px;
+    position: sticky;
+    top: var(--topbar-h, 105px);
+    z-index: 46;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: 0 8px 10px -12px var(--shadow-color, rgba(0, 0, 0, 0.35));
+  }
+  .credits-bar.over .credits-bar-total {
+    color: var(--danger);
+  }
+  /* Space inside the list, after the last card, so the sticky bar stops below it. */
+  .col-modules .panel {
+    padding-bottom: 0;
+  }
+  .col-modules #course-list {
+    padding-bottom: 64px;
+  }
+
+  /* Finding 34: each sticky bar gets its own measured row. Topbar is 50,
+     credits 46, compare 45, status chips 44; none overlap and each sticks
+     below the one above it. */
+  .compare-bar {
+    top: calc(var(--topbar-h, 105px) + var(--credits-bar-h, 48px));
+    z-index: 45;
+  }
+  .timing-summary,
+  .timing-summary[data-rubber-segment] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-height: 48px;
+    padding: 2px 0;
+    top: calc(var(--topbar-h, 105px) + var(--credits-bar-h, 48px) + var(--compare-bar-h, 0px));
+    z-index: 44;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .timing-summary::-webkit-scrollbar {
+    display: none;
+  }
+  .timing-summary .ts-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Scroll targets land below the phone sticky stack, not under it. */
+  html {
+    scroll-padding-top: calc(var(--topbar-h, 105px) + var(--credits-bar-h, 48px) + var(--compare-bar-h, 0px) + 60px);
+  }
+  .course-card,
+  #how-it-works,
+  .col-timetable,
+  .footnote {
+    scroll-margin-top: calc(var(--topbar-h, 105px) + var(--credits-bar-h, 48px) + var(--compare-bar-h, 0px) + 60px);
+  }
+
+  /* Finding 35: every phone control keeps a 44px tap target. ui.css loads
+     after styles.css, so these rules are the ones the browser applies. */
+  .btn,
+  .best-plan .btn,
+  .best-plan .bp-use,
+  .ui-dialog-foot .btn,
+  .plan-presets .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 14px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ui-dialog-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .input,
+  .search,
+  .ui-input,
+  select.input,
+  .plan-target {
+    min-height: 44px;
+  }
+  .filter-chip,
+  .filter-clear,
+  .ts-chip,
+  .timing-summary[data-rubber-segment] .ts-chip {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 12px;
+    align-items: center;
+    justify-content: center;
+  }
+  .sem-chip {
+    min-height: 46px;
+    min-width: 46px;
+    padding: 10px 14px;
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-tab {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .theme-toggle {
+    min-height: 44px;
+    width: 100%;
+  }
+  .offering {
+    min-height: 44px;
+  }
+  .cmp-pick {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 6px;
+  }
+  /* A 44x44 hit box with the same small visual checkbox drawn in the middle. */
+  .offering input[type="checkbox"],
+  .cmp-pick input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    position: relative;
+    flex: 0 0 44px;
+    cursor: pointer;
+  }
+  .offering input[type="checkbox"]::before,
+  .cmp-pick input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 13px;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--input);
+    border-radius: 4px;
+    background: var(--card);
+  }
+  .offering input[type="checkbox"]:checked::before,
+  .cmp-pick input[type="checkbox"]:checked::before {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .offering input[type="checkbox"]:checked::after,
+  .cmp-pick input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    left: 19px;
+    top: 15px;
+    width: 7px;
+    height: 12px;
+    border: solid var(--accent-text, #fff);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  /* Inline text links get a 44px hit box without adding gaps to the text. */
+  .module-link {
+    display: inline-block;
+    min-height: 44px;
+    padding-block: 14px;
+    margin-block: -14px;
+  }
+  .footnote a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 6px;
+    margin-block: -14px;
+  }
+  .fn-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
+    margin: 0;
+  }
+  .cmp-table a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ui-combobox-option {
+    min-height: 44px;
+    align-items: center;
+  }
+  .add-core-btn,
+  .retry-module,
+  .report-link,
+  .swap-offering,
+  .toast-undo,
+  .csnl-source,
+  .skip-link,
+  .im-item,
+  .sr-action {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .desc-toggle,
+  .also-jump {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .summary-item .s-x {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .im-trigger {
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    flex-basis: 44px;
+  }
+  .glide-select__trigger {
+    height: 44px;
+  }
+  .glide-select__menu {
+    --gs-row: 44px;
+  }
+  .stp[data-stp-size="sm"] {
+    --stp-btn: 44px;
+    --stp-font: 16px;
+  }
+  .stp-value {
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  .pref.squish-switch {
+    min-height: 44px;
+  }
+  .doc-brand,
+  .doc-nav a,
+  .doc-card a.doc-cta {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 /* ------------------------------------------------------------- printing */
 @media print {
   .ui-tabs,

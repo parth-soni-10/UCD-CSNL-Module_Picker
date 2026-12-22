@@ -348,3 +348,54 @@ test("every page carries the links and alternates its page-list entry names", as
     assert.ok(llms.includes(route.path), `llms.txt must name ${route.path}`);
   }
 });
+
+test("the ui.css phone block raises the interactive controls that styles.css cannot reach", async () => {
+  const css = await read("ui.css");
+  const marker = "@media screen and (max-width: 960px)";
+  const start = css.lastIndexOf(marker);
+  assert.ok(start > -1, "ui.css must keep the phone media block");
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  assert.ok(end > open, "the ui.css phone block must close");
+  const clean = css.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [];
+  for (const match of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of match[1].split(",")) rules.push({ selector: selector.trim(), body: match[2] });
+  }
+  const bodyFor = (selector) => rules.filter((r) => r.selector === selector).map((r) => r.body);
+  const floor = (selector, property) => {
+    let value = 0;
+    for (const body of bodyFor(selector)) {
+      const m = new RegExp(`(?:^|[;\\s])${property}:\\s*([0-9.]+)px`).exec(body);
+      if (m) value = Math.max(value, Number(m[1]));
+    }
+    return value;
+  };
+  const heightAtLeast = (selector, minimum = 44) => {
+    const h = Math.max(floor(selector, "min-height"), floor(selector, "height"));
+    assert.ok(h >= minimum, `${selector} in ui.css must be at least ${minimum}px high, got ${h}px`);
+  };
+  const widthAtLeast = (selector, minimum = 44) => {
+    const w = Math.max(floor(selector, "min-width"), floor(selector, "width"));
+    assert.ok(w >= minimum, `${selector} in ui.css must be at least ${minimum}px wide, got ${w}px`);
+  };
+  // ui.css loads after styles.css, so these are the rules that actually win.
+  for (const selector of [".btn", ".ui-dialog-close", ".ui-input", ".plan-target", ".theme-toggle", ".cmp-pick", ".module-link", ".footnote a", ".cmp-table a", ".ui-combobox-option", ".stp-value"]) {
+    heightAtLeast(selector);
+  }
+  for (const selector of [".btn", ".ui-dialog-close", ".cmp-pick", ".footnote a", ".fn-links a", ".cmp-table a"]) {
+    widthAtLeast(selector);
+  }
+  assert.match(bodyFor(".ui-dialog-close").join(""), /width:\s*44px;[^}]*height:\s*44px/);
+  assert.match(bodyFor(".btn").join(""), /padding:\s*10px 14px/);
+  assert.match(bodyFor(".module-link").join(""), /padding-block:\s*14px/);
+  assert.match(bodyFor(".footnote a").join(""), /padding:\s*0 6px/);
+});
