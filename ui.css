@@ -320,12 +320,51 @@ a {
   font-size: 12px;
   color: var(--text-2);
   max-width: 420px;
+  align-items: flex-start;
+  overflow: visible;
 }
 
 .status-pill .dot {
   width: 6px;
   height: 6px;
+  margin-top: 6px;
   background: var(--ok);
+}
+
+/* Let the full status wrap inside the header instead of clipping or scrolling
+   it behind the dot. It never overflows and never hides words. */
+.status-text {
+  overflow: visible;
+}
+
+.status-text-track {
+  display: block;
+  white-space: normal;
+  will-change: auto;
+}
+
+.status-text-copy {
+  display: block;
+  padding-right: 0;
+  line-height: 1.45;
+}
+
+/* The wrapped line needs one copy only; the old ticker ghost stays hidden. */
+.status-text .status-text-ghost {
+  display: none;
+}
+
+.status-text.scroll {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.status-text.scroll .status-text-track {
+  animation: none;
+}
+
+.status-text.scroll .status-text-ghost {
+  display: none;
 }
 
 .status-pill.loading .dot {
@@ -356,6 +395,72 @@ a {
   max-width: 1320px;
   margin: 0 auto;
   padding: 28px 32px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.75fr);
+  column-gap: 48px;
+  align-items: center;
+}
+
+.masthead-copy {
+  min-width: 0;
+}
+
+/* The hero's right side: real counts from the live timetable load. */
+.masthead-snapshot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.snapshot-kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.snapshot-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.snapshot-stat {
+  min-width: 0;
+}
+
+.snapshot-stat dt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-2);
+}
+
+.snapshot-stat dd {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.snapshot-note {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-2);
 }
 
 .masthead-kicker {
@@ -392,6 +497,7 @@ a {
 }
 
 .masthead-rule {
+  grid-column: 1 / -1;
   margin-top: 20px;
   border: 0;
   border-top: 1px solid var(--border);
@@ -1367,8 +1473,30 @@ select.input {
   color: var(--text-2);
 }
 
+.best-plan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+  gap: 24px 40px;
+  align-items: start;
+}
+
+.best-plan-intro,
+.best-plan-controls {
+  min-width: 0;
+}
+
+.best-plan-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.best-plan-controls .best-plan-passed {
+  margin: 0;
+}
+
 .best-plan .plan-hint {
-  max-width: 74ch;
+  max-width: 68ch;
   margin-bottom: 14px;
 }
 
@@ -1420,8 +1548,13 @@ select.input {
   font-size: 12px;
 }
 
+.best-plan-actions {
+  margin-top: 0;
+}
+
 .best-plan-actions .btn {
-  max-width: 280px;
+  width: 100%;
+  max-width: none;
 }
 
 .best-plan-results {
@@ -2321,11 +2454,18 @@ select.input {
   }
 
   .masthead {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 20px;
     padding: 22px 16px 16px;
   }
 
   .masthead-title {
     font-size: clamp(32px, 8vw, 48px);
+  }
+
+  .best-plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
 
   .masthead-lede {

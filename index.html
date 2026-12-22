@@ -235,9 +235,29 @@
 
     <main class="layout" id="main-content">
       <section class="masthead" aria-labelledby="masthead-title">
-        <p class="masthead-kicker">UCD &middot; Computer Science (Negotiated Learning)</p>
-        <h1 id="masthead-title" class="masthead-title">A week that fits,<span>before you register.</span></h1>
-        <p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD's General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>
+        <div class="masthead-copy">
+          <p class="masthead-kicker">UCD &middot; Computer Science (Negotiated Learning)</p>
+          <h1 id="masthead-title" class="masthead-title">A week that fits,<span>before you register.</span></h1>
+          <p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD's General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>
+        </div>
+        <aside class="masthead-snapshot" aria-label="Live UCD timetable snapshot">
+          <p class="snapshot-kicker">Live UCD snapshot</p>
+          <dl class="snapshot-stats">
+            <div class="snapshot-stat">
+              <dt>CSNL modules</dt>
+              <dd id="snapshot-total">&mdash;</dd>
+            </div>
+            <div class="snapshot-stat">
+              <dt>With timetable</dt>
+              <dd id="snapshot-live">&mdash;</dd>
+            </div>
+            <div class="snapshot-stat">
+              <dt>No timetable yet</dt>
+              <dd id="snapshot-none">&mdash;</dd>
+            </div>
+          </dl>
+          <p class="snapshot-note"><span id="snapshot-semester">Semester &mdash;</span> &middot; Updated <span id="snapshot-updated">&mdash;</span></p>
+        </aside>
         <hr class="masthead-rule" />
       </section>
 
@@ -275,31 +295,37 @@
           <h2 id="best-plan-title">Find my best plan</h2>
           <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning) &middot; Independent, not UCD</span>
         </div>
-        <p class="plan-hint">
-          Tick the modules you are considering in Available Modules below, then press the button.
-          Builds the plan for you from the modules you have ticked, your semester and the
-          modules you have already passed. Nothing is typed twice. It meets the CSNL rules
-          first, then fills what you still need, then keeps the fewest timetable clashes and
-          the fewest class hours.
-        </p>
-        <ul class="best-plan-rules" aria-label="Rules every plan meets">
-          <li>60 taught credits in the year, plus the 30-credit thesis</li>
-          <li>at most 20 credits at Level 3 or below</li>
-          <li>at most 15 credits from non-COMP modules</li>
-        </ul>
-        <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
-        <details class="best-plan-passed">
-          <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
-          <div class="row">
-            <select id="best-plan-passed-select" class="input grow" aria-label="Add a module you have already passed">
-              <option value="">Pick a module&hellip;</option>
-            </select>
-            <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add</button>
+        <div class="best-plan-grid">
+          <div class="best-plan-intro">
+            <p class="plan-hint">
+              Tick the modules you are considering in Available Modules below, then press the button.
+              Builds the plan for you from the modules you have ticked, your semester and the
+              modules you have already passed. Nothing is typed twice. It meets the CSNL rules
+              first, then fills what you still need, then keeps the fewest timetable clashes and
+              the fewest class hours.
+            </p>
+            <ul class="best-plan-rules" aria-label="Rules every plan meets">
+              <li>60 taught credits in the year, plus the 30-credit thesis</li>
+              <li>at most 20 credits at Level 3 or below</li>
+              <li>at most 15 credits from non-COMP modules</li>
+            </ul>
+            <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
           </div>
-          <div id="best-plan-passed-list" class="best-plan-chips"></div>
-        </details>
-        <div class="row best-plan-actions">
-          <button id="best-plan-btn" class="btn btn-primary grow" type="button">Find my best plan</button>
+          <div class="best-plan-controls">
+            <details class="best-plan-passed">
+              <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
+              <div class="row">
+                <select id="best-plan-passed-select" class="input grow" aria-label="Add a module you have already passed">
+                  <option value="">Pick a module&hellip;</option>
+                </select>
+                <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add</button>
+              </div>
+              <div id="best-plan-passed-list" class="best-plan-chips"></div>
+            </details>
+            <div class="row best-plan-actions">
+              <button id="best-plan-btn" class="btn btn-primary grow" type="button">Find my best plan</button>
+            </div>
+          </div>
         </div>
         <noscript>
           <p class="plan-hint">The planner needs JavaScript. The rules it follows are listed above.</p>
@@ -747,6 +773,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=29" defer></script>
+    <script src="app.js?v=30" defer></script>
   </body>
 </html>

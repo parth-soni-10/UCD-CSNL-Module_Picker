@@ -104,7 +104,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const ui = html.indexOf('src="ui.js"');
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=29/);
+  assert.match(html, /app\.js\?v=30/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);
@@ -113,6 +113,52 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   assert.match(js, /showModal/);
   assert.match(js, /modules\.json/);
   assert.doesNotMatch(js, /innerHTML\s*=\s*[`"'][^`"']*<[a-z]/i, "no HTML string injection");
+});
+
+test("the hero and best-plan card use the full desktop width", async () => {
+  const html = await read("index.html");
+  const css = await read("ui.css");
+  const app = await read("app.js");
+
+  const masthead = html.slice(html.indexOf('<section class="masthead"'), html.indexOf('<!-- Discord community banner -->'));
+  assert.ok(masthead.includes('class="masthead-copy"'), "hero copy is its own column");
+  assert.ok(masthead.includes('class="masthead-snapshot"'), "hero has a right-side snapshot");
+  for (const id of ["snapshot-total", "snapshot-live", "snapshot-none", "snapshot-semester", "snapshot-updated"]) {
+    assert.ok(masthead.includes(`id="${id}"`), `hero snapshot has ${id}`);
+  }
+  for (const id of ["snapshot-total", "snapshot-live", "snapshot-none", "snapshot-semester", "snapshot-updated"]) {
+    assert.ok(app.includes(`getElementById("${id}")`), `app.js fills ${id}`);
+  }
+  assert.match(app, /snapshotTotal\.textContent = String\(total\)/);
+  assert.match(app, /snapshotLive\.textContent = String\(liveCount\)/);
+  assert.match(app, /snapshotNone\.textContent = String\(noTtCount\)/);
+  // The static values are dashes, never invented counts.
+  assert.doesNotMatch(masthead, /id="snapshot-(?:total|live|none)">\s*\d+/);
+
+  const plan = html.slice(html.indexOf('id="best-plan"'), html.indexOf('id="best-plan-results"'));
+  assert.ok(plan.includes('class="best-plan-grid"'), "plan card has a two-column grid");
+  assert.ok(plan.includes('class="best-plan-intro"'), "plan copy sits in its own column");
+  assert.ok(plan.includes('class="best-plan-controls"'), "plan controls sit in their own column");
+  assert.ok(plan.indexOf('id="best-plan-situation"') < plan.indexOf('class="best-plan-controls"'));
+  assert.ok(plan.indexOf('id="best-plan-btn"') > plan.indexOf('class="best-plan-controls"'));
+
+  assert.match(css, /\.masthead\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1\.35fr\)\s*minmax\(300px,\s*0\.75fr\)/);
+  assert.match(css, /\.best-plan-grid\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1\.25fr\)\s*minmax\(300px,\s*0\.75fr\)/);
+  assert.match(css, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*none;/);
+  // Narrow screens go back to one clean column.
+  assert.match(css, /\.masthead\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /\.best-plan-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+});
+
+test("the header status wraps in full and never clips behind the dot", async () => {
+  const css = await read("ui.css");
+  const base = await read("styles.css");
+  assert.match(css, /\.status-pill\s*\{[^}]*align-items:\s*flex-start;[^}]*overflow:\s*visible;/);
+  assert.match(base, /\n\.status-pill \.dot\s*\{[^}]*flex-shrink:\s*0;/);
+  assert.match(css, /\.status-text\s*\{[^}]*overflow:\s*visible;/);
+  assert.match(css, /\.status-text-track\s*\{[^}]*display:\s*block;[^}]*white-space:\s*normal;/);
+  assert.match(css, /\.status-text-copy\s*\{[^}]*padding-right:\s*0;/);
+  assert.match(css, /\.status-text\.scroll \.status-text-track\s*\{[^}]*animation:\s*none;/);
 });
 
 test("the loading screen is one centered column", async () => {
