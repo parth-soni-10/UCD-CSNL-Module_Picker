@@ -119,6 +119,26 @@ test("parseAssessment and hasFinalExam read the assessment fixture", async () =>
   assert.equal(assessments.parseAssessment("<html><body>none</body></html>"), null);
 });
 
+test("parseDescription reads the full module description from the module page fixture", async () => {
+  const html = await fixture("module-page.html");
+  const full = assessments.parseDescription(html);
+  assert.match(full, /^This course aims is to cover how text analytics/);
+  assert.match(full, /Students will be expected to work offline on the lecture and practical materials\.$/);
+  assert.ok(full.length > 1000, `expected the full text, got ${full.length} chars`);
+  assert.doesNotMatch(full, /<[a-z/]/i, "no HTML tags survive");
+  assert.doesNotMatch(full, /About this Module|Curricular information/);
+  // A page with no description block yields an empty string, never invented text.
+  assert.equal(assessments.parseDescription("<html><body>no descriptor</body></html>"), "");
+  assert.equal(assessments.parseDescription(""), "");
+  // Paragraph tags become spaces, entities decode, comments are dropped.
+  const mini = assessments.parseDescription(
+    '<p class="fw-bold fst-italic mt-3 text-center">Curricular information is subject to change.</p>' +
+      '<section><div class="component-18__content component__content"><!-- note -->First &amp; second<br>line.</div></section>' +
+      '<h2 class="heading-xl">About this Module</h2>'
+  );
+  assert.equal(mini, "First & second line.");
+});
+
 /* --------------------------------------------------------- suggestions */
 
 test("suggestions validates input and stores one record", async () => {

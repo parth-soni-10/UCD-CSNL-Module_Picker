@@ -72,6 +72,9 @@ let lastAssessAt = null; // when the exam map was generated (freshness stamp)
 let planPrefs = { noEarly: false, noFriday: false, maxPerDay: 0 };
 let serviceHealth = null; // catalogue ?action=health payload (data-health line)
 let comparePick = new Set(); // codes staged for the module comparison table
+let assessRows = {}; // code -> assessment components from the module page scrape
+let fullDescriptions = {}; // code -> full module description from the module page scrape
+const descExpanded = new Set(); // codes whose full description is open on the card
 
 // ---------------------------------------------------------------------------
 // dom refs
@@ -1214,13 +1217,13 @@ function titleMatches(title, term) {
   return CSNLCore.titleMatches(title, term);
 }
 
-// Does this module match the search term? Checks the live title, the code,
-// the UCD description, and the stream page's comments - the same token+
+// Does this module match the search term? Checks the catalogue title, the
+// code, the UCD description, and the stream page's comments - the same token+
 // acronym matching used for titles, so "machine learning" and "ml" both hit.
 function courseMatches(c, term) {
   return CSNLCore.searchMatches(
     {
-      title: liveTitle(c.code),
+      title: c.title || moduleTitle(c.code),
       code: c.code,
       description: c.description,
       comments: c.comments,
@@ -1239,7 +1242,7 @@ window.CSNLSearch = {
       for (const c of t.courses) {
         out.push({
           code: c.code,
-          title: liveTitle(c.code),
+          title: c.title || moduleTitle(c.code),
           stream: t.theme,
           description: c.description || "",
           comments: c.comments || "",
@@ -1305,6 +1308,16 @@ function render() {
   const shownCodes = new Set();
   let shownCards = 0;
   const over = overLimitModules();
+  // Every stream that lists each module, so a module in two streams can say so.
+  const streamsByCode = new Map();
+  for (const t of catalogue) {
+    for (const c of t.courses) {
+      const names = streamsByCode.get(c.code) || [];
+      if (!names.includes(t.theme)) names.push(t.theme);
+      streamsByCode.set(c.code, names);
+    }
+  }
+  const firstStreamFor = new Map();
   for (const themeObj of themes) {
     if (themeObj.courses.length === 0) continue;
     for (const c of themeObj.courses) shownCodes.add(c.code);
@@ -1355,7 +1368,17 @@ function render() {
     }
     let cardIndex = 0;
     for (const c of themeObj.courses) {
-      const card = renderCourseCard(c, over);
+      let card;
+      const firstStream = firstStreamFor.get(c.code);
+      if (firstStream) {
+        // The same module already has its full card in another stream. Show a
+        // compact cross-reference here, not a second full card.
+        card = renderAlsoCard(c, firstStream);
+      } else {
+        firstStreamFor.set(c.code, themeObj.name);
+        const alsoIn = (streamsByCode.get(c.code) || []).filter((n) => n !== themeObj.name);
+        card = renderCourseCard(c, over, alsoIn);
+      }
       card.style.setProperty("--i", cardIndex++);
       body.appendChild(card);
     }
@@ -1409,17 +1432,22 @@ function renderFilterChips() {
   if (els.filterClear) els.filterClear.classList.toggle("hidden", !CSNLCore.listFiltersActive(listFilters));
 }
 
-function liveTitle(code) {
+// Card and selection titles come from the CSNL catalogue title. The UCD Hub
+// timetable title is only a fallback: the two spell some modules differently.
+function moduleTitle(code) {
+  const info = moduleInfo(code);
+  if (info && info.title) return info.title;
   const data = live.get(code);
   return (data && data.title) || code;
 }
 
 const UCD_MODULE_BASE = "https://www.ucd.ie/modules/";
 
-function renderCourseCard(c, over) {
+function renderCourseCard(c, over, alsoIn) {
   const data = live.get(c.code);
   const card = document.createElement("div");
   card.className = "course-card ui-card";
+  card.id = `card-${c.code}`;
   card.dataset.code = c.code;
 
   // highlight if module matches current semester
@@ -1451,8 +1479,9 @@ function renderCourseCard(c, over) {
   }
   // Prerequisites from the CSNL streams page, shown up front instead of
   // buried in the note text so a bad pick is caught before it's made.
+  const note = c.comments ? CSNLCore.noteText(c.comments) : "";
   if (c.comments && /prereq|pre-req|before taking|assumes/i.test(c.comments)) {
-    badges.push({ text: "Prerequisites", cls: "prereq", title: c.comments });
+    badges.push({ text: "Prerequisites", cls: "prereq", title: note || c.comments });
   }
   if (c.credits) badges.push(`${c.credits} cr`);
   if (data && data.found && data.year) {
@@ -1490,7 +1519,8 @@ function renderCourseCard(c, over) {
   // Assessment breakdown, e.g. "Essay 10% · Group work 30% · Exam 60%" -
   // shown once the catalogue exports the scraped rows (cheap chips so the
   // whole mix fits on a card; weights sum to the module's credits).
-  const assessments = c.assessments || moduleAssessments(c.code);
+  const assessments =
+    moduleAssessments(c.code) || (Array.isArray(c.assessments) && c.assessments.length ? c.assessments : null);
   const assessHtml = assessments
     ? `<div class="assess-breakdown" title="Assessment components from ${esc(c.code)}'s UCD module page">` +
       assessments
@@ -1512,13 +1542,36 @@ function renderCourseCard(c, over) {
     ? `<span class="exam-why">${esc(examInfo[c.code].label)}</span>`
     : "";
 
+  // Description: the catalogue copy is the compact view. When the module page
+  // scrape has the full UCD text, the card can expand to it; the open state is
+  // kept per module code, so one card never opens another.
+  const shortDesc = c.description ? scrubNonCsnl(c.description) : "";
+  const fullDesc = fullDescriptions[c.code] ? scrubNonCsnl(fullDescriptions[c.code]) : "";
+  const normDesc = (s) => String(s || "").replace(/\s+/g, " ").replace(/\s*(\.\.\.|…)\s*$/, "").trim();
+  const canExpand = !!fullDesc && (!shortDesc || normDesc(fullDesc) !== normDesc(shortDesc));
+  const descOpen = canExpand && descExpanded.has(c.code);
+  let descHtml;
+  if (shortDesc || fullDesc) {
+    descHtml =
+      `<p class="card-desc" id="desc-${esc(c.code)}">${esc(descOpen ? fullDesc : shortDesc || fullDesc)}</p>` +
+      (canExpand
+        ? `<button type="button" class="desc-toggle" data-code="${esc(c.code)}" aria-expanded="${descOpen}" aria-controls="desc-${esc(c.code)}">${descOpen ? "Show less" : "Show full description"}</button>`
+        : "");
+  } else {
+    descHtml = `<p class="card-desc muted">No description on the UCD list</p>`;
+  }
+  const alsoHtml =
+    alsoIn && alsoIn.length
+      ? `<p class="also-listed">Also listed in ${alsoIn.map((n) => esc(n)).join(", ")}</p>`
+      : "";
+
   card.innerHTML = `
     <div class="card-top">
       <div>
-        <h3><a class="module-link" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(liveTitle(c.code))}</a></h3>
+        <h3><a class="module-link" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(c.title || moduleTitle(c.code))}</a></h3>
         <div class="badges">
           ${overBadge}
-          ${badges.map((b) => `<span class="badge ui-badge${b.cls ? " " + esc(b.cls) : ""}${data && data.found ? " live" : ""}">${esc(b.text !== undefined ? b.text : b)}</span>`).join("")}
+          ${badges.map((b) => `<span class="badge ui-badge${b.cls ? " " + esc(b.cls) : ""}${data && data.found ? " live" : ""}"${b.title ? ` title="${esc(b.title)}"` : ""}>${esc(b.text !== undefined ? b.text : b)}</span>`).join("")}
         </div>
       </div>
       <div class="card-code-col">
@@ -1527,12 +1580,26 @@ function renderCourseCard(c, over) {
         ${reportLink}
       </div>
     </div>
-    ${c.description ? `<p class="card-desc">${esc(scrubNonCsnl(c.description))}</p>` : ""}
-    ${c.comments ? `<div class="card-note" title="From the UCD CSNL streams page">${esc(c.comments)}</div>` : ""}
+    ${alsoHtml}
+    ${descHtml}
+    ${c.comments ? `<div class="card-note" title="From the UCD CSNL streams page">${esc(note)}</div>` : ""}
     ${examNote}
     ${assessHtml}
     <div class="offerings" data-code="${esc(c.code)}"></div>
   `;
+
+  const descBtn = card.querySelector(".desc-toggle");
+  if (descBtn) {
+    descBtn.addEventListener("click", () => {
+      const on = !descExpanded.has(c.code);
+      if (on) descExpanded.add(c.code);
+      else descExpanded.delete(c.code);
+      descBtn.textContent = on ? "Show less" : "Show full description";
+      descBtn.setAttribute("aria-expanded", String(on));
+      const descEl = card.querySelector(".card-desc");
+      if (descEl) descEl.textContent = on ? fullDesc : shortDesc || fullDesc;
+    });
+  }
 
   const offeringsEl = card.querySelector(".offerings");
   if (!data) {
@@ -1705,10 +1772,10 @@ function renderSummary() {
     item.setAttribute("data-swipe-label", "Selection actions");
     item.innerHTML = `
       <div>
-        <div class="s-code">${esc(liveTitle(code))}</div>
+        <div class="s-code">${esc(moduleTitle(code))}</div>
         <div class="s-detail">${esc(detail || (data && (!data.classes || !data.classes.length) ? "No class times yet" : "No class chosen yet"))}</div>
       </div>
-      <button class="s-x" data-code="${esc(code)}" title="Remove from selection" aria-label="Remove ${esc(liveTitle(code))} from selection" data-swipe-action data-swipe-label="Remove" data-swipe-tone="danger">
+      <button class="s-x" data-code="${esc(code)}" title="Remove from selection" aria-label="Remove ${esc(moduleTitle(code))} from selection" data-swipe-action data-swipe-label="Remove" data-swipe-tone="danger">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     `;
@@ -1719,11 +1786,11 @@ function renderSummary() {
     menuBtn.type = "button";
     menuBtn.className = "im-trigger s-menu";
     menuBtn.textContent = ":";
-    menuBtn.setAttribute("aria-label", `Actions for ${liveTitle(code)}`);
+    menuBtn.setAttribute("aria-label", `Actions for ${moduleTitle(code)}`);
     item.appendChild(menuBtn);
     if (window.InlineMenu) {
       InlineMenu.attach(menuBtn, {
-        label: `Actions for ${liveTitle(code)}`,
+        label: `Actions for ${moduleTitle(code)}`,
         items: [
           { id: "open", label: "Open on UCD", onSelect: () => window.open(UCD_MODULE_BASE + encodeURIComponent(code), "_blank", "noopener") },
           { id: "remove", label: "Remove from selection", destructive: true, confirmLabel: "Remove again", onSelect: () => {
@@ -2437,7 +2504,7 @@ function moduleHasExam(data) {
 // map.
 const ASSESSMENTS_URL = "/.netlify/functions/assessments";
 // v3: the "end of trimester OR final exam" wording - invalidates older maps.
-const LS_ASSESS = "csnlPicker:assessments:v3";
+const LS_ASSESS = "csnlPicker:assessments:v4";
 const ASSESS_TTL_MS = 24 * 60 * 60 * 1000;
 let examMap = null; // code -> true when the module page lists a final exam
 let examMapLoaded = false; // fetch settled (success or fallback applied)
@@ -2475,25 +2542,31 @@ function clientHasFinalExam(assessments) {
   );
 }
 
-// The assessment rows for a module: from the catalogue payload when the
-// scrape exported them, otherwise unknown (renderers show nothing).
+// The assessment rows for a module: the module-page scrape when it has them,
+// otherwise the catalogue copy; null when there are none (renderers show nothing).
 function moduleAssessments(code) {
+  const rows = assessRows[code];
+  if (Array.isArray(rows) && rows.length) return rows;
   const info = moduleInfo(code);
-  return info && Array.isArray(info.assessments) ? info.assessments : null;
+  return info && Array.isArray(info.assessments) && info.assessments.length ? info.assessments : null;
 }
 
 function loadAssessmentsCache() {
   try {
     const raw = localStorage.getItem(LS_ASSESS);
     if (!raw) return null;
-    const { savedAt, map, catalogueYear } = JSON.parse(raw);
+    const { savedAt, map, rows, descriptions, catalogueYear } = JSON.parse(raw);
     if (!map || typeof map !== "object") return null;
     if (!savedAt || Date.now() - savedAt > ASSESS_TTL_MS) return null;
     // Yearly rollover: a map saved against last year's catalogue must not
     // survive into the new academic year (UCD publishes the new module set
     // around 1 August - the same rule currentCatalogueYear() encodes).
     if (catalogueYear && catalogueYear !== currentCatalogueYear()) return null;
-    return map;
+    return {
+      map,
+      rows: rows && typeof rows === "object" ? rows : {},
+      descriptions: descriptions && typeof descriptions === "object" ? descriptions : {},
+    };
   } catch (e) {
     return null;
   }
@@ -2505,7 +2578,9 @@ function loadAssessmentsCache() {
 async function loadAssessments() {
   const cached = loadAssessmentsCache();
   if (cached) {
-    examMap = cached;
+    examMap = cached.map;
+    assessRows = cached.rows;
+    fullDescriptions = cached.descriptions;
     examMapLoaded = true;
     refreshExamInfo();
     return;
@@ -2516,20 +2591,27 @@ async function loadAssessments() {
     const json = await res.json();
     if (!json || !json.results || !Object.keys(json.results).length) throw new Error("empty assessment map");
     const map = {};
+    const rows = {};
+    const descriptions = {};
     for (const [code, r] of Object.entries(json.results)) {
-      if (r && r.status === "ok") {
+      if (!r) continue;
+      if (r.status === "ok") {
         if (r.hasFinalExam) map[code] = true;
       } else if (moduleHasExam(live.get(code))) {
         map[code] = true; // scraper couldn't read the page - keep the weak signal
       }
+      if (Array.isArray(r.components) && r.components.length) rows[code] = r.components;
+      if (typeof r.description === "string" && r.description) descriptions[code] = r.description;
     }
     examMap = map;
+    assessRows = rows;
+    fullDescriptions = descriptions;
     lastAssessAt = json.generatedAt ? Date.parse(json.generatedAt) : null;
     examMapLoaded = true;
     try {
       localStorage.setItem(
         LS_ASSESS,
-        JSON.stringify({ savedAt: Date.now(), map, catalogueYear: currentCatalogueYear() })
+        JSON.stringify({ savedAt: Date.now(), map, rows, descriptions, catalogueYear: currentCatalogueYear() })
       );
     } catch (e) {
       /* private mode / quota - cache is best-effort */
@@ -2542,6 +2624,8 @@ async function loadAssessments() {
       if (moduleHasExam(live.get(code))) map[code] = true;
     }
     examMap = map;
+    assessRows = {};
+    fullDescriptions = {};
     examMapLoaded = true;
     refreshExamInfo();
   }
@@ -2883,9 +2967,9 @@ function renderPlans(noExam, append) {
     return;
   }
   // With no class rows anywhere, a clash-free search has nothing to compare.
-  // Say the real reason and point at the Not published yet chip.
+  // Say the real reason and point at the No timetable yet chip.
   if (timingStats().live === 0) {
-    resultsEl.innerHTML = `<p class="muted">No clash-free plans can be made: no CSNL module has a published timetable right now (see the Not published yet chip). You can still select modules below to check your credits and CSNL rules.</p>`;
+    resultsEl.innerHTML = `<p class="muted">No clash-free plans can be made: no CSNL module has a published timetable right now (see the No timetable yet chip). You can still select modules below to check your credits and CSNL rules.</p>`;
     planSession = null;
     return;
   }
@@ -3515,7 +3599,41 @@ els.courseList.addEventListener("change", (e) => {
   }
 });
 
+// Compact cross-reference for a module already shown as a full card in another
+// stream. The stream keeps its module entry; the full card stays one click away.
+function renderAlsoCard(c, firstStream) {
+  const el = document.createElement("div");
+  el.className = "also-card";
+  el.dataset.code = c.code;
+  const kind = c.kind === "core" ? "Core" : c.kind === "optional" ? "Optional" : "";
+  const meta = [kind, c.credits ? `${c.credits} cr` : ""].filter(Boolean).join(" · ");
+  el.innerHTML = `
+    <div class="also-main">
+      <a class="module-link also-title" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(c.title || moduleTitle(c.code))}</a>
+      <div class="also-meta">
+        <span class="badge">${esc(c.code)}</span>
+        ${meta ? `<span class="also-kind">${esc(meta)}</span>` : ""}
+        <span>Also listed in ${esc(firstStream)}. <a href="#card-${esc(c.code)}" class="also-jump" data-code="${esc(c.code)}">Full card</a></span>
+      </div>
+    </div>
+  `;
+  return el;
+}
+
 els.courseList.addEventListener("click", (e) => {
+  const jump = e.target.closest(".also-jump");
+  if (jump) {
+    e.preventDefault();
+    const code = jump.dataset.code;
+    const card = document.querySelector(`.course-card[data-code="${CSS.escape(code)}"]`);
+    if (!card) return;
+    const toggle = card.closest(".theme") && card.closest(".theme").querySelector(".theme-toggle");
+    if (toggle && toggle.classList.contains("collapsed")) toggle.click();
+    card.classList.add("flash");
+    setTimeout(() => card.classList.remove("flash"), 1500);
+    card.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+    return;
+  }
   const toggle = e.target.closest(".theme-toggle");
   if (toggle) {
     const body = toggle.nextElementSibling;

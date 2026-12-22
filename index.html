@@ -415,7 +415,7 @@
                data-rubber-segment data-rs-key="timing-status" data-rs-size="sm"
                data-rs-inset="0" data-rs-radius="6" data-rs-stretch="85" data-rs-squash="2">
             <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
-            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">Not published yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
+            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">No timetable yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
             <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
             <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">0</strong></button>
             <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
@@ -749,7 +749,7 @@
               The weekly grid runs Monday to Friday across the top, with hourly rows from 08:00 down the side. Each block is one selected class meeting, labelled with the module title, class type and start and end time. Hover or tap a block for its weeks, room, offering and CRN. A clash is two classes whose times overlap in the same trimester, or two finals at the same day and time; a final never clashes with a class. Same-time classes in different trimesters are not a clash.
             </p>
             <p>
-              <strong>All</strong>, <strong>Autumn</strong> and <strong>Spring</strong> choose which semester the grid shows. <strong>With timetable</strong> means UCD has published at least one class for the module this year; <strong>Not published yet</strong> means it has none yet; <strong>Load failed</strong> means the timetable request did not answer. <strong>Exam-free</strong> means no final exam was found on the module's UCD page: it is a filter, not a guarantee about continuous assessment. Timings are cached for up to 30 minutes, and UCD's own pages remain the source of truth.
+              <strong>All</strong>, <strong>Autumn</strong> and <strong>Spring</strong> choose which semester the grid shows. <strong>With timetable</strong> means UCD has published at least one class for the module this year; <strong>No timetable yet</strong> means it has none yet; <strong>Load failed</strong> means the timetable request did not answer. <strong>Exam-free</strong> means no final exam was found on the module's UCD page: it is a filter, not a guarantee about continuous assessment. Timings are cached for up to 30 minutes, and UCD's own pages remain the source of truth.
             </p>
           </div>
           <div class="guide-block guide-facts">
@@ -806,6 +806,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=32" defer></script>
+    <script src="app.js?v=33" defer></script>
   </body>
 </html>

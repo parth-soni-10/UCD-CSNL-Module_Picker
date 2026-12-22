@@ -389,6 +389,17 @@
     return true;
   }
 
+  // Note text from the CSNL streams page. Some notes point at a module "below"
+  // or "above" on the UCD page, but no such module sits next to the card. Drop
+  // the direction word only; every other word stays as UCD wrote it.
+  function noteText(text) {
+    var s = String(text == null ? "" : text);
+    s = s.replace(/\s*\(\s*see\s+(?:below|above)\s*\)/gi, "");
+    s = s.replace(/\b(see\s+[A-Z]{2,5}\d{3,6})\s+(?:below|above)\b\.?/gi, "$1.");
+    s = s.replace(/\bsee\s+(?:below|above)\b\.?/gi, "");
+    return s.replace(/\s+/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
+  }
+
   // ---------------------------------------------------------------------------
   // Timetable-free wording
   // ---------------------------------------------------------------------------
@@ -480,6 +491,7 @@
     coursePassesFilters: coursePassesFilters,
     timingStatus: timingStatus,
     timetableNote: timetableNote,
+    noteText: noteText,
     pageQuery: pageQuery,
   };
 });
