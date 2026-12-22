@@ -101,6 +101,9 @@ const els = {
   progressFill: document.getElementById("fetch-progress-fill"),
   progressText: document.getElementById("fetch-progress-text"),
   totalCredits: document.getElementById("total-credits"),
+  creditsBar: document.getElementById("credits-bar"),
+  creditsBarTotal: document.getElementById("credits-bar-total"),
+  creditsBarMarks: document.getElementById("credits-bar-marks"),
   summaryList: document.getElementById("summary-list"),
   creditsBreakdown: document.getElementById("credits-breakdown"),
   timetableSwitcher: document.getElementById("timetable-switcher"),
@@ -1077,6 +1080,7 @@ function renderCompareBar() {
   if (!comparePick.size) {
     els.compareBar.classList.add("hidden");
     els.compareBar.innerHTML = "";
+    syncStickyHeights();
     return;
   }
   els.compareBar.classList.remove("hidden");
@@ -1084,6 +1088,18 @@ function renderCompareBar() {
     `<span>${comparePick.size} module${comparePick.size > 1 ? "s" : ""} picked to compare</span>` +
     `<button class="btn btn-primary btn-compare-go" type="button">Compare modules</button>` +
     `<button class="btn btn-ghost btn-compare-clear" type="button">Clear comparison</button>`;
+  syncStickyHeights();
+}
+
+// Stack the phone sticky bars with measured heights so the topbar, credits
+// bar, compare bar and status chips never cover each other.
+function syncStickyHeights() {
+  const root = document.documentElement;
+  const topbar = document.querySelector(".topbar");
+  const heightOf = (el) => (el && !el.classList.contains("hidden") && el.offsetParent !== null ? el.offsetHeight : 0);
+  if (topbar) root.style.setProperty("--topbar-h", `${topbar.offsetHeight}px`);
+  root.style.setProperty("--credits-bar-h", `${heightOf(els.creditsBar)}px`);
+  root.style.setProperty("--compare-bar-h", `${heightOf(els.compareBar)}px`);
 }
 
 function toggleComparePick(code, on) {
@@ -1181,14 +1197,20 @@ document.addEventListener("keydown", (e) => {
     if (!typing) els.search.blur();
     return;
   }
-  if (typing || !(e.key === "[" || e.key === "]")) return;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || !(e.key === "[" || e.key === "]")) return;
   const cards = [...document.querySelectorAll(".course-card")].filter((c) => c.offsetParent);
   if (!cards.length) return;
-  const current = cards.findIndex((c) => c === document.activeElement?.closest?.(".course-card"));
-  const next = e.key === "]" ? Math.min(cards.length - 1, current + 1) : Math.max(0, current < 0 ? 0 : current - 1);
-  const target = cards[current < 0 ? 0 : next];
+  const activeCard = document.activeElement?.closest?.(".course-card");
+  const current = cards.findIndex((c) => c === activeCard);
+  const next =
+    current < 0
+      ? (e.key === "]" ? 0 : cards.length - 1)
+      : e.key === "]"
+        ? Math.min(cards.length - 1, current + 1)
+        : Math.max(0, current - 1);
+  const target = cards[next];
+  target.focus({ preventScroll: true });
   target.scrollIntoView({ block: "center" });
-  target.focus?.();
   target.classList.add("flash");
   setTimeout(() => target.classList.remove("flash"), 900);
 });
@@ -1526,6 +1548,7 @@ function renderCourseCard(c, over, alsoIn) {
   card.className = "course-card ui-card";
   card.id = `card-${c.code}`;
   card.dataset.code = c.code;
+  card.tabIndex = -1; // lets the [ and ] shortcuts move keyboard focus here
 
   // highlight if module matches current semester
   const currentSem = getCurrentSemester();
@@ -1662,7 +1685,7 @@ function renderCourseCard(c, over, alsoIn) {
       </div>
       <div class="card-code-col">
         <span class="badge">${esc(c.code)}</span>
-        <label class="cmp-pick" title="Add to compare modules"><input type="checkbox" class="cmp-toggle" data-code="${esc(c.code)}" aria-label="Add ${esc(c.title || moduleTitle(c.code))} to compare modules" ${comparePick.has(c.code) ? "checked" : ""} /> compare</label>
+        <label class="cmp-pick" title="Add to compare modules"><input type="checkbox" class="cmp-toggle" data-code="${esc(c.code)}" aria-label="Compare ${esc(c.code)} ${esc(c.title || moduleTitle(c.code))}" ${comparePick.has(c.code) ? "checked" : ""} /> compare</label>
         ${reportLink}
       </div>
     </div>
@@ -1914,6 +1937,7 @@ function renderSummary() {
   if (window.AnimatedCounter) {
     try { AnimatedCounter.set(els.totalCredits, credits); } catch (err) { /* the badge still shows the number */ }
   }
+  renderCreditsBar(credits);
   renderCreditsBreakdown();
   renderCreditProgress(credits);
   renderLevelChart();
@@ -2025,6 +2049,31 @@ function renderCreditsBreakdown() {
     ${cell("Level ≤3", `${level3} cr`, level3 > POLICY_MAX_LEVEL3, "cb-level3")}
     ${cell("Level 4+", `${level4} cr`, false, "cb-level4")}
   `;
+}
+
+// Phone credits bar: the same running total, pinned over the catalogue on a
+// small screen, with a short mark when a CSNL limit is over.
+function renderCreditsBar(credits) {
+  if (!els.creditsBar || !els.creditsBarTotal) return;
+  const seen = new Set();
+  let nonComp = 0;
+  let level3 = 0;
+  for (const s of currentSelection()) {
+    if (seen.has(s.code)) continue;
+    seen.add(s.code);
+    const info = moduleInfo(s.code);
+    if (!info || !info.credits) continue;
+    if (!String(s.code).startsWith("COMP")) nonComp += info.credits;
+    if (moduleLevel(s.code) <= 3) level3 += info.credits;
+  }
+  const marks = [];
+  if (credits > TOTAL_WARN_HIGH) marks.push(`over ${TOTAL_WARN_HIGH}-credit year`);
+  if (level3 > CSNLCore.LIMITS.maxLevel3) marks.push("Level 3 limit");
+  if (nonComp > CSNLCore.LIMITS.maxNonComp) marks.push("non-COMP limit");
+  els.creditsBarTotal.textContent = `${credits} credits`;
+  if (els.creditsBarMarks) els.creditsBarMarks.textContent = marks.length ? `Over ${marks.join(" · ")}` : "";
+  els.creditsBar.classList.toggle("over", marks.length > 0);
+  syncStickyHeights();
 }
 
 // ---------------------------------------------------------------------------
@@ -4677,14 +4726,16 @@ function startAutoRefresh() {
   lastAutoRefresh = Date.now();
   startAutoRefresh();
 
-  // Expose the sticky topbar's height so the mobile chip bar can stick
-  // right below it at any wrap width (see .timing-summary in styles.css).
-  const topbar = document.querySelector(".topbar");
-  if (topbar && "ResizeObserver" in window) {
-    const setH = () => document.documentElement.style.setProperty("--topbar-h", `${topbar.offsetHeight}px`);
-    setH();
-    new ResizeObserver(setH).observe(topbar);
+  // Measure the sticky bars so the phone stack sits in its own rows at any
+  // wrap width (see the Batch F phone block in ui.css).
+  syncStickyHeights();
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(syncStickyHeights);
+    for (const el of [document.querySelector(".topbar"), els.creditsBar, els.compareBar, document.getElementById("timing-summary")].filter(Boolean)) {
+      ro.observe(el);
+    }
   }
+  window.addEventListener("resize", syncStickyHeights);
 
   // Service health (catalogue + assessment freshness) for the data line -
   // non-critical: the page works fine without it.

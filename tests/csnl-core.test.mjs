@@ -763,7 +763,7 @@ test("module comparison labels say what the feature does", async () => {
   assert.match(table, /<h2 class="cmp-table-title">Compare modules<\/h2>/);
   assert.match(html, /id="compare-table"[^>]*aria-label="Compare modules"/);
   const card = functionSource(app, "renderCourseCard");
-  assert.match(card, /to compare modules/);
+  assert.match(card, /aria-label="Compare \$\{esc\(c\.code\)\} \$\{esc\(c\.title \|\| moduleTitle\(c\.code\)\)\}"/);
   assert.match(card, /> compare<\/label>/);
   assert.doesNotMatch(card, /> cmp<\/label>/);
 });
@@ -1028,4 +1028,162 @@ test("best-plan and credit wording is plain and has no stale yet", async () => {
   assert.match(app, /A full year is about \$\{TOTAL_YEAR_TARGET\} credits: \$\{taught\} taught plus a \$\{thesis\}-credit thesis\./);
   assert.match(app, /Consider removing a module\./);
   assert.match(app, /You have \$\{total\} credits\. This is under the \$\{TOTAL_YEAR_TARGET\}-credit year target\./);
+});
+
+// ---------------------------------------------------------------------------
+// Batch F: layout and phone use
+// ---------------------------------------------------------------------------
+
+test("phone order puts the planner and selection before the catalogue, and the Discord banner later", async () => {
+  const html = await read("index.html");
+  const ui = await read("ui.css");
+  assert.ok(html.indexOf('href="styles.css"') < html.indexOf('href="ui.css"'), "ui.css loads after styles.css");
+  // DOM order stays the desktop order; the phone order is CSS only.
+  const start = ui.indexOf("/* Finding 32:");
+  assert.ok(start > -1, "ui.css has the phone order block");
+  const block = ui.slice(start, ui.indexOf("/* Finding 33:", start));
+  assert.match(block, /\.layout\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
+  for (const [selector, order] of [
+    [".masthead", "1"], ["#best-plan", "3"], [".layout-top", "5"], [".discord-cta", "6"], ["#how-it-works", "7"],
+    [".col-side", "1"], [".col-modules", "2"], [".col-timetable", "4"],
+  ]) {
+    const re = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{[^}]*order:\\s*${order};`);
+    assert.match(block, re, `${selector} sits at phone order ${order}`);
+  }
+  // Phone order is inside a screen-only <=960 block, so desktop keeps its grid.
+  const mediaAt = ui.lastIndexOf("@media screen and (max-width: 960px)", start);
+  assert.ok(mediaAt > -1 && mediaAt < start, "the order block is inside the phone media query");
+  assert.match(html, /<section id="best-plan"[\s\S]*<div class="layout-top">[\s\S]*<section class="col-modules">/);
+});
+
+test("the phone credits bar is sticky, measured, and clears the last card and footer", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const ui = await read("ui.css");
+  const barAt = html.indexOf('id="credits-bar"');
+  const modulesAt = html.indexOf('<section class="col-modules">');
+  const listAt = html.indexOf('id="course-list"');
+  assert.ok(barAt > modulesAt && barAt < listAt, "the credits bar is inside the module panel, before the list");
+  assert.match(html, /<div id="credits-bar" class="credits-bar" role="status" aria-live="polite" aria-label="Selected credits">/);
+  assert.match(html, /<strong id="credits-bar-total" class="credits-bar-total">0 credits<\/strong>/);
+  assert.match(html, /<span id="credits-bar-marks" class="credits-bar-marks"><\/span>/);
+
+  const summary = functionSource(app, "renderSummary");
+  assert.match(summary, /renderCreditsBar\(credits\);/);
+  const bar = functionSource(app, "renderCreditsBar");
+  assert.match(bar, /els\.creditsBarTotal\.textContent = `\$\{credits\} credits`;/);
+  assert.match(bar, /level3 > CSNLCore\.LIMITS\.maxLevel3/);
+  assert.match(bar, /nonComp > CSNLCore\.LIMITS\.maxNonComp/);
+  assert.match(bar, /els\.creditsBarMarks\.textContent = marks\.length \? `Over \$\{marks\.join\(" · "\)\}` : "";/);
+  assert.match(bar, /syncStickyHeights\(\)/);
+
+  const base = ui.slice(ui.indexOf(".credits-bar {\n  display: none;"), ui.indexOf("@media screen and (max-width: 960px)"));
+  assert.match(base, /\.credits-bar\s*\{[^}]*display:\s*none;/);
+  const block = ui.slice(ui.indexOf("/* Finding 33:"), ui.indexOf("/* Finding 34:", ui.indexOf("/* Finding 33:")));
+  assert.match(block, /\.credits-bar\s*\{[^}]*display:\s*flex;[^}]*position:\s*sticky;[^}]*top:\s*var\(--topbar-h, 105px\);[^}]*z-index:\s*46;/);
+  assert.match(block, /\.col-modules \.panel\s*\{[^}]*padding-bottom:\s*0;/);
+  assert.match(block, /\.col-modules #course-list\s*\{[^}]*padding-bottom:\s*64px;/);
+});
+
+test("the sticky bars stack in their own rows and measured heights keep them from overlapping", async () => {
+  const app = await read("app.js");
+  const ui = await read("ui.css");
+  const sync = functionSource(app, "syncStickyHeights");
+  assert.match(sync, /--topbar-h/);
+  assert.match(sync, /--credits-bar-h/);
+  assert.match(sync, /--compare-bar-h/);
+  assert.match(sync, /el\.offsetHeight/);
+  assert.match(functionSource(app, "renderCompareBar"), /syncStickyHeights\(\);/);
+  assert.match(app, /new ResizeObserver\(syncStickyHeights\)/);
+  const block = ui.slice(ui.indexOf("/* Finding 34:"), ui.indexOf("/*Finding 35", ui.indexOf("/* Finding 34:")));
+  assert.match(block, /\.compare-bar\s*\{[^}]*top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\)\);[^}]*z-index:\s*45;/);
+  assert.match(block, /\.timing-summary[\s\S]*?top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\) \+ var\(--compare-bar-h, 0px\)\);[^}]*z-index:\s*44;/);
+  assert.match(block, /flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/);
+  assert.match(block, /scroll-padding-top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\) \+ var\(--compare-bar-h, 0px\) \+ 60px\)/);
+  assert.match(block, /\.course-card,[\s\S]*?scroll-margin-top:/);
+});
+
+test("phone controls in ui.css all keep at least a 44px tap target", async () => {
+  const ui = await read("ui.css");
+  const start = ui.indexOf("/* Finding 35:");
+  assert.ok(start > -1, "ui.css has the phone tap-target block");
+  const open = ui.indexOf("{", ui.indexOf("@media screen and (max-width: 960px)", ui.lastIndexOf("@media screen and (max-width: 960px)", start) > -1 ? 0 : 0));
+  // Parse from the screen-only phone block that contains the Finding 35 marker.
+  const mediaAt = ui.lastIndexOf("@media screen and (max-width: 960px)", start);
+  assert.ok(mediaAt > -1, "Finding 35 sits inside the phone media query");
+  const bodyStart = ui.indexOf("{", mediaAt);
+  let depth = 0;
+  let end = -1;
+  for (let i = bodyStart; i < ui.length; i += 1) {
+    if (ui[i] === "{") depth += 1;
+    if (ui[i] === "}") {
+      depth -= 1;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  assert.ok(end > bodyStart, "the phone block closes");
+  const clean = ui.slice(bodyStart + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [];
+  for (const match of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of match[1].split(",")) rules.push({ selector: selector.trim(), body: match[2] });
+  }
+  const bodyFor = (selector) => rules.filter((r) => r.selector === selector).map((r) => r.body);
+  const floor = (selector, property) => {
+    let value = 0;
+    for (const body of bodyFor(selector)) {
+      const m = new RegExp(`(?:^|[;\\s])${property}:\\s*([0-9.]+)px`).exec(body);
+      if (m) value = Math.max(value, Number(m[1]));
+    }
+    return value;
+  };
+  const heightAtLeast = (selector, min = 44) => {
+    const h = Math.max(floor(selector, "min-height"), floor(selector, "height"));
+    assert.ok(h >= min, `${selector} must be at least ${min}px high on a phone, got ${h}px`);
+  };
+  const widthAtLeast = (selector, min = 44) => {
+    const w = Math.max(floor(selector, "min-width"), floor(selector, "width"));
+    assert.ok(w >= min, `${selector} must be at least ${min}px wide on a phone, got ${w}px`);
+  };
+  for (const selector of [".btn", ".icon-btn", ".ui-dialog-close", ".input", ".search", ".plan-target", ".filter-chip", ".ts-chip", ".theme-toggle", ".offering", ".cmp-pick", ".module-link", ".footnote a", ".cmp-table a", ".ui-combobox-option", ".add-core-btn", ".im-trigger", ".stp-value", ".ui-tab", ".summary-item .s-x", ".pref.squish-switch"]) {
+    heightAtLeast(selector);
+  }
+  for (const selector of [".btn", ".icon-btn", ".ui-dialog-close", ".filter-chip", ".filter-clear", ".ts-chip", ".cmp-pick", ".footnote a", ".fn-links a", ".cmp-table a", ".im-trigger", ".stp-value"]) {
+    widthAtLeast(selector);
+  }
+  const sem = bodyFor(".sem-chip").join("");
+  assert.match(sem, /min-height:\s*46px/);
+  assert.match(sem, /min-width:\s*46px/);
+  assert.match(bodyFor(".offering input[type=\"checkbox\"]").join(""), /width:\s*44px;[^}]*height:\s*44px/);
+  assert.match(bodyFor(".cmp-pick input[type=\"checkbox\"]").join(""), /width:\s*44px;[^}]*height:\s*44px/);
+  assert.match(bodyFor(".cmp-pick input[type=\"checkbox\"]").join(""), /appearance:\s*none/);
+  assert.match(bodyFor('.stp[data-stp-size="sm"]').join(""), /--stp-btn:\s*44px/);
+  assert.match(bodyFor(".glide-select__menu").join(""), /--gs-row:\s*44px/);
+  assert.match(bodyFor(".module-link").join(""), /margin-block:\s*-14px/);
+  assert.match(bodyFor(".footnote a").join(""), /margin-block:\s*-14px/);
+});
+
+test("bracket shortcuts focus the visible module card they step to and skip text fields", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /card\.tabIndex = -1;/);
+  const handlerStart = app.indexOf('document.addEventListener("keydown"');
+  assert.ok(handlerStart > -1);
+  const handler = app.slice(handlerStart, app.indexOf("// Fills the print-only header", handlerStart));
+  assert.match(handler, /const typing = tag === "input" \|\| tag === "textarea" \|\| tag === "select" \|\| e\.target\.isContentEditable;/);
+  assert.ok(handler.includes('if (typing || e.ctrlKey || e.metaKey || e.altKey || !(e.key === "[" || e.key === "]")) return;'));
+  assert.match(handler, /const activeCard = document\.activeElement\?\.closest\?\.\("\.course-card"\);/);
+  assert.match(handler, /target\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(handler, /target\.scrollIntoView\(\{ block: "center" \}\);/);
+  assert.match(html, /Step to the previous or next visible module card\. Works when you are not typing in a field\./);
+});
+
+test("the compare checkbox has a readable screen-reader label and keeps its visible look", async () => {
+  const app = await read("app.js");
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /<label class="cmp-pick" title="Add to compare modules">/);
+  assert.match(card, /aria-label="Compare \$\{esc\(c\.code\)\} \$\{esc\(c\.title \|\| moduleTitle\(c\.code\)\)\}"/);
+  assert.match(card, /> compare<\/label>/);
+  assert.doesNotMatch(card, /aria-label="Add \$\{esc\(c\.title/);
+  assert.ok(!card.includes("cmp</label>"));
 });
