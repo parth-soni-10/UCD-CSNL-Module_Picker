@@ -384,3 +384,86 @@ test("the page applies every required session when it applies a plan", async () 
   }
   assert.match(functionSource(app, "addThemeCores"), /defaultSelectionEntries\(/);
 });
+
+// ---------------------------------------------------------------------------
+// Timetable-free state: status wording, card note, selection without times
+// ---------------------------------------------------------------------------
+
+test("the status pill only says Live when at least one module has class rows", () => {
+  assert.match(
+    core.timingStatus({ live: 12, none: 56, failed: 0, total: 68 }, { semester: "1", time: "18:30" }),
+    /^Live UCD timings · 12\/68 modules · 56 no timetable yet · Semester 1 now · updated 18:30$/
+  );
+  const none = core.timingStatus({ live: 0, none: 68, failed: 0, total: 68 }, { semester: "1", time: "18:30" });
+  assert.equal(none, "No live timetables · 0/68 modules · 68 no timetable yet · Semester 1 now · updated 18:30");
+  assert.doesNotMatch(none, /Live UCD timings/);
+  // Every request failed (the timetable endpoint returned 500).
+  const failed = core.timingStatus({ live: 0, none: 0, failed: 68, total: 68 }, { semester: "1", time: "18:30" });
+  assert.equal(failed, "Timetables unavailable · all 68 modules failed to load · Semester 1 now · updated 18:30");
+  assert.doesNotMatch(failed, /Live/);
+  // A partial failure never counts as live either.
+  assert.match(
+    core.timingStatus({ live: 0, none: 60, failed: 8, total: 68 }, {}),
+    /^No live timetables · 0\/68 modules · 60 no timetable yet · 8 failed to load/
+  );
+});
+
+test("the card note separates no timetable yet from no weekly schedule returned", () => {
+  assert.equal(
+    core.timetableNote({ found: true, year: "2026/27", classes: [], reason: "No timetable published for 2026/27" }),
+    "UCD returned no weekly schedule for this module right now."
+  );
+  assert.equal(
+    core.timetableNote({ found: true, year: "2026/27", classes: [], scheduleNote: "Contact hours only" }),
+    "UCD returned no weekly schedule for this module right now."
+  );
+  assert.equal(core.timetableNote({ found: false }), "No timetable published yet.");
+  // Finding 45: never repeat "No timetable published ..." as the second sentence.
+  assert.equal(
+    core.timetableNote({ found: false, year: "2026/27", reason: "No timetable published for 2026/27" }),
+    "No timetable published for 2026/27 yet."
+  );
+  assert.equal(
+    core.timetableNote({ found: false, year: "2026/27", reason: "Module not found on UCD Hub" }),
+    "No timetable published for 2026/27 yet. Module not found on UCD Hub."
+  );
+});
+
+test("a module without class rows can still be selected for credits and rules", async () => {
+  const app = await read("app.js");
+  const fallback = functionSource(app, "defaultSelectionEntries");
+  assert.match(fallback, /if \(!classes\.length\) return \[\{ code, offeringKey: "" \}\];/);
+  const card = functionSource(app, "renderCourseCard");
+  assert.match(card, /Select without times/);
+  assert.match(card, /data-key=""/);
+  assert.match(card, /CSNLCore\.timetableNote\(data\)/);
+  // The checkbox handler passes the empty key through to the selection.
+  assert.match(
+    app,
+    /toggleOffering\(e\.target\.code \|\| e\.target\.dataset\.code, e\.target\.dataset\.key \|\| "", e\.target\.checked\)/
+  );
+  assert.match(functionSource(app, "toggleOffering"), /key = key \|\| "";/);
+  // The page-level notice and its wording exist, and the notice is refreshed.
+  const html = await read("index.html");
+  assert.match(html, /id="no-times-notice"/);
+  assert.match(functionSource(app, "refreshUI"), /renderTimingNotice\(\)/);
+  const notice = functionSource(app, "renderTimingNotice");
+  assert.match(notice, /no weekly class schedule for any of the/);
+  assert.match(notice, /stats\.live > 0 \|\| pending > 0/);
+});
+
+test("the best plan and clash-free plan stop with one sentence when no module has class times", async () => {
+  const app = await read("app.js");
+  const run = functionSource(app, "runBestPlan");
+  assert.match(run, /if \(timingStats\(\)\.live === 0\)/);
+  assert.match(run, /No plan can be made: UCD has returned no weekly class times for any CSNL module right now\./);
+  const render = functionSource(app, "renderBestPlan");
+  assert.match(render, /if \(!p\.modules\.length\)/);
+  const card = functionSource(app, "bestPlanCard");
+  assert.match(card, /plan\.modules\.length/);
+  assert.match(functionSource(app, "bestPlanWins"), /if \(report\.complete\) wins\.push\("every CSNL credit rule"\)/);
+  const plans = functionSource(app, "renderPlans");
+  assert.match(plans, /if \(timingStats\(\)\.live === 0\)/);
+  assert.match(plans, /Not published yet chip/);
+  assert.match(plans, /No clash-free plans can be made/);
+});

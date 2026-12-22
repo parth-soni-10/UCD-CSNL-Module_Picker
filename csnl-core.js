@@ -272,6 +272,56 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Timetable-free wording
+  // ---------------------------------------------------------------------------
+
+  // The status pill text for a set of timetable counts. "Live UCD timings" only
+  // when at least one module has class rows; when every request failed it says
+  // the timetables are unavailable; otherwise it says there are no live
+  // timetables. `opts` carries the current semester ("1", "2" or "") and the
+  // update time string.
+  function timingStatus(stats, opts) {
+    var live = Number(stats && stats.live) || 0;
+    var failed = Number(stats && stats.failed) || 0;
+    var none = Number(stats && stats.none) || 0;
+    var total = Number(stats && stats.total) || 0;
+    var pending = total - live - failed - none;
+    var sem = opts && opts.semester ? " · Semester " + opts.semester + " now" : "";
+    var out;
+    if (live > 0) {
+      out = "Live UCD timings · " + live + "/" + total + " modules";
+      if (failed) out += " · " + failed + " failed to load";
+      if (none) out += " · " + none + " no timetable yet";
+      if (pending > 0) out += " · " + pending + " pending";
+    } else if (total > 0 && failed >= total) {
+      out = "Timetables unavailable · all " + total + " modules failed to load";
+    } else if (total > 0) {
+      out = "No live timetables · 0/" + total + " modules";
+      if (none) out += " · " + none + " no timetable yet";
+      if (failed) out += " · " + failed + " failed to load";
+      if (pending > 0) out += " · " + pending + " pending";
+    } else {
+      out = "No live timetables";
+    }
+    var time = opts && opts.time ? opts.time : "";
+    return out + sem + (time ? " · updated " + time : "");
+  }
+
+  // The card note for a module with no class rows. A module UCD has not
+  // timetabled yet reads as "No timetable published ... yet"; a module UCD knows
+  // but returns no weekly schedule for reads as that, with no guessed cause.
+  // The second sentence is skipped when it already starts with the first.
+  function timetableNote(data) {
+    var d = data || {};
+    if (d.found === false) {
+      var raw = String(d.scheduleNote || d.reason || "");
+      var second = raw && !/^No timetable published/i.test(raw) ? " " + raw + "." : "";
+      return "No timetable published" + (d.year ? " for " + d.year : "") + " yet." + second;
+    }
+    return "UCD returned no weekly schedule for this module right now.";
+  }
+
+  // ---------------------------------------------------------------------------
   // The page's query string
   // ---------------------------------------------------------------------------
 
@@ -302,6 +352,8 @@
     moduleTerms: moduleTerms,
     moduleUnavailableReason: moduleUnavailableReason,
     classSessionGroups: classSessionGroups,
+    timingStatus: timingStatus,
+    timetableNote: timetableNote,
     pageQuery: pageQuery,
   };
 });

@@ -390,6 +390,25 @@ a {
   background: var(--secondary);
 }
 
+/* Page-level notice when UCD returns no weekly schedule for any module. */
+.no-times-notice {
+  max-width: 1320px;
+  margin: 0 auto 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  box-shadow: none;
+}
+
+.no-times-notice p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
 /* ------------------------------------------------------------- masthead */
 .masthead {
   max-width: 1320px;
@@ -1173,6 +1192,16 @@ select.input {
 
 .note.loading {
   animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.note a.note-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.offering.no-times {
+  border-style: dashed;
 }
 
 .retry-module {

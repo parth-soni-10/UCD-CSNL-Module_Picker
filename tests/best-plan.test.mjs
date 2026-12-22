@@ -441,3 +441,18 @@ test("two meetings of one offering are both required, not alternatives", () => {
   assert.equal(report.complete, false, "the Monday lecture in offering 1 clashes");
   assert.ok(report.plan.clashes >= 1);
 });
+
+test("with no class times anywhere the engine returns no plan modules", () => {
+  const report = findBestPlan(
+    base({
+      modules: [
+        mod("COMP40501", 5, [], { core: true }),
+        mod("COMP40502", 5, []),
+      ],
+    })
+  );
+  assert.equal(report.ok, false);
+  assert.equal(report.complete, false);
+  assert.equal(report.plan.modules.length, 0, "a module with no class rows is never planned");
+  assert.equal(report.plan.credits, 0);
+});
