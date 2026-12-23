@@ -439,7 +439,15 @@ test("every HTML page carries the analytics beacon once, inside the head", async
       1,
       `${file} must carry the beacon exactly once`
     );
-    assert.ok(head.includes(BEACON), `${file}: beacon is missing from <head>`);
+    if (file === "index.html") {
+      // The home page carries the same beacon markup, but app.js starts it
+      // after the loader clears so it does not delay first paint.
+      assert.ok(head.includes("data-defer-analytics"), `${file}: beacon is missing its deferred marker`);
+      assert.ok(head.includes("https://static.cloudflareinsights.com/beacon.min.js"), `${file}: beacon is missing from <head>`);
+      assert.ok(head.includes(`data-cf-beacon='{"token": "${BEACON_TOKEN}"}'`), `${file}: beacon token is missing`);
+    } else {
+      assert.ok(head.includes(BEACON), `${file}: beacon is missing from <head>`);
+    }
   }
 });
 

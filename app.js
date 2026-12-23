@@ -224,10 +224,24 @@ function setBootCached(cached, total) {
   els.bootCountText.textContent = `Module list: ${safeTotal} module${safeTotal === 1 ? "" : "s"} · Timings cached: ${safeCached} of ${safeTotal} · Checking UCD…`;
 }
 
+// Analytics is useful but never worth competing with the loader's first
+// paint or the page becoming usable. Load it once the loader clears.
+function loadDeferredAnalytics() {
+  const tag = document.querySelector("script[data-defer-analytics][src]");
+  if (!tag) return;
+  const script = document.createElement("script");
+  script.type = "module";
+  script.src = tag.getAttribute("src");
+  const beacon = tag.getAttribute("data-cf-beacon");
+  if (beacon) script.setAttribute("data-cf-beacon", beacon);
+  document.body.appendChild(script);
+}
+
 function finishBoot() {
   els.bootScreen.setAttribute("aria-busy", "false");
   els.bootScreen.classList.add("done");
   setAppInert(false);
+  loadDeferredAnalytics();
 }
 
 function failBoot(message) {
