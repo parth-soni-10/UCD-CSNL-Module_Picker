@@ -51,7 +51,16 @@ const probe = "/__ora-404-probe-caf7e05q";
   check("homepage html og:type", html.body.includes('property="og:type" content="website"'));
   check("homepage html lang", html.body.includes('<html lang="en">'));
   check("homepage html JSON-LD", html.body.includes('"@type": "SoftwareApplication"') && html.body.includes('"contactPoint"'));
-  check("homepage html footer links", ["/about", "/contact", "/privacy", "/llms.txt"].every((p) => html.body.includes(`href="${p}"`)));
+  // The student footer links the three trust pages only. Internal files
+  // (llms.txt, sitemap.xml) are for agents and crawlers, not the visible
+  // footer; the unit tests guard the same rule.
+  const footer = (html.body.match(/<div class="footnote">[\s\S]*?<\/div>/) || [""])[0];
+  check(
+    "homepage html footer links",
+    ["/about", "/contact", "/privacy"].every((p) => footer.includes(`href="${p}"`)) &&
+      !footer.includes('href="/llms.txt"') &&
+      !footer.includes('href="/sitemap.xml"')
+  );
   check("homepage CSP still applied", /script-src 'self'/.test(String(html.response.headers.get("content-security-policy"))));
 
   const dflt = await fetchPath("/", undefined);
