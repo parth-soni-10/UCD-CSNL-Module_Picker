@@ -111,6 +111,13 @@
     var xLabel = typeof opts.xLabel === 'function' ? opts.xLabel : function (p) { return p.label; };
     var state = { at: data.length - 1 };
 
+    // A re-render removes the nodes the old observer's build() closes over, so
+    // drop that observer with them and observe the fresh chart below.
+    if (observers && observers.has(el)) {
+      observers.get(el).disconnect();
+      observers.delete(el);
+    }
+
     while (el.firstChild) el.removeChild(el.firstChild);
     el.classList.add('ac');
     sessions = sessions.filter(function (s) { return s.el !== el; });
@@ -334,7 +341,7 @@
     live.textContent = 'Latest · ' + pointLabel(data[data.length - 1]) + ': ' +
       format(data[data.length - 1].value);
 
-    if (global.ResizeObserver && observers && !observers.has(el)) {
+    if (global.ResizeObserver && observers) {
       var ro = new global.ResizeObserver(function () { build(); });
       observers.set(el, ro);
       ro.observe(el);

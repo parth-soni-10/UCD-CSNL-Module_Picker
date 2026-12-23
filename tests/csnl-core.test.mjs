@@ -1384,6 +1384,98 @@ test("audit: the animated counter no longer hijacks the analytics chart .ac clas
   assert.match(chartCss, /^\.ac\s*\{[^}]*display:\s*block;/m);
 });
 
+test("audit: the level chart follows a resize after a re-render and keeps its hidden tooltip inside the box", async () => {
+  const chartSrc = await read("analytics-chart.js");
+  const observed = [];
+  class FakeEl {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.children = [];
+      this.attributes = {};
+      this._className = "";
+      this._text = "";
+      this._clientWidth = 0;
+      const self = this;
+      this.classList = {
+        add(...names) {
+          const set = new Set(self._className.split(/\s+/).filter(Boolean));
+          names.forEach((n) => set.add(n));
+          self._className = [...set].join(" ");
+        },
+        remove(...names) {
+          const set = new Set(self._className.split(/\s+/).filter(Boolean));
+          names.forEach((n) => set.delete(n));
+          self._className = [...set].join(" ");
+        },
+        contains: (name) => self._className.split(/\s+/).includes(name),
+      };
+      this.style = {
+        setProperty(k, v) { self.style[k] = v; },
+        getPropertyValue(k) { return self.style[k] || ""; },
+      };
+    }
+    set className(v) { this._className = v; }
+    get className() { return this._className; }
+    set textContent(v) { this._text = String(v); }
+    get textContent() { return this._text; }
+    get firstChild() { return this.children[0] || null; }
+    get clientWidth() { return this._clientWidth; }
+    get offsetWidth() { return this.classList.contains("ac-tip") ? 68 : 100; }
+    get offsetHeight() { return 30; }
+    appendChild(child) { this.children.push(child); return child; }
+    removeChild(child) { const i = this.children.indexOf(child); if (i !== -1) this.children.splice(i, 1); return child; }
+    setAttribute(k, v) { this.attributes[k] = String(v); if (k === "class") this._className = String(v); }
+    getAttribute(k) { return this.attributes[k] ?? null; }
+    hasAttribute(k) { return k in this.attributes; }
+    addEventListener() {}
+    _find(selector) {
+      const cls = selector.slice(1);
+      for (const child of this.children) {
+        if (child.classList.contains(cls)) return child;
+        const found = child._find(selector);
+        if (found) return found;
+      }
+      return null;
+    }
+    querySelector(selector) { return this._find(selector); }
+  }
+  class FakeResizeObserver {
+    constructor(cb) { this.cb = cb; this.targets = []; this.disconnected = false; observed.push(this); }
+    observe(el) { this.targets.push(el); }
+    disconnect() { this.disconnected = true; }
+  }
+  const doc = {
+    readyState: "complete",
+    activeElement: null,
+    body: { matches: () => false, querySelectorAll: () => [] },
+    contains: () => true,
+    createElement: (tag) => new FakeEl(tag),
+    createElementNS: (ns, tag) => new FakeEl(tag),
+    addEventListener() {},
+  };
+  const win = {
+    document: doc,
+    ResizeObserver: FakeResizeObserver,
+    matchMedia: () => ({ matches: true }),
+    getComputedStyle: () => ({ paddingLeft: "0", paddingRight: "0", getPropertyValue: (k) => (k === "--ac-height" ? "118px" : "") }),
+    requestAnimationFrame: () => 0,
+  };
+  new Function("window", chartSrc)(win);
+  const host = new FakeEl("div");
+  host._clientWidth = 328; // built at 390 px phone width
+  win.AnalyticsChart.render(host, [{ label: "Level 1", value: 5 }, { label: "Level 4", value: 305 }], { label: "credits by level" });
+  assert.equal(host.querySelector(".ac-svg").getAttribute("viewBox"), "0 0 328 118");
+  // Another selection re-renders the same host, then the viewport narrows.
+  win.AnalyticsChart.render(host, [{ label: "Level 1", value: 0 }, { label: "Level 4", value: 380 }], { label: "credits by level" });
+  host._clientWidth = 258; // 320 px phone width
+  const live = observed.filter((ro) => !ro.disconnected);
+  assert.equal(live.length, 1, "only the observer for the current chart may stay connected");
+  live.forEach((ro) => ro.cb([]));
+  assert.equal(host.querySelector(".ac-svg").getAttribute("viewBox"), "0 0 258 118");
+  const tipX = parseFloat(host.querySelector(".ac-tip").style.getPropertyValue("--ac-x"));
+  assert.ok(tipX <= 258 - 34 - 2 + 0.1, `hidden tooltip x ${tipX} must stay inside the 258 px chart`);
+});
+
 test("audit: phone CSS wraps long stream labels, status chips and the 320 px action row", async () => {
   const css = await read("styles.css");
   const ui = await read("ui.css");
