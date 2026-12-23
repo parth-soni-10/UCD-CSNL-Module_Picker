@@ -250,6 +250,11 @@ test("the sidebar tabs use a sliding pill and a faint pointer pill", async () =>
   assert.match(js, /matchMedia\("\(hover: hover\)"\)/);
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(js, /list\.classList\.add\("is-instant"\)/);
+  assert.doesNotMatch(js, /void list\.offsetWidth/, "the pill must not force a second layout");
+  assert.match(js, /function schedulePlace\(\)/);
+  assert.match(js, /doc\.getElementById\("boot-screen"\)/);
+  assert.match(js, /attributeFilter: \["class"\]/);
+  assert.match(js, /bootWatch\.observe\(boot, \{ attributes: true/);
   // The original ARIA and keyboard behaviour stays in ui.js.
   assert.match(js, /role="tab"/);
   assert.match(js, /t\.setAttribute\("aria-selected", selected \? "true" : "false"\)/);
