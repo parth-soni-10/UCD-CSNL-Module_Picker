@@ -23,14 +23,50 @@
       var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
       if (!tabs.length) return;
       var panels = {};
+      var list = root.querySelector(".ui-tabs") || root;
+      var reduced = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
-      function panelFor(tab) {
-        var id = tab.getAttribute("aria-controls") || "";
-        if (!panels[id]) panels[id] = doc.getElementById(id);
-        return panels[id];
+      // Pill tabs: the raised pill and the faint hover pill sit behind the real
+      // buttons. ui.js still owns the ARIA state, the panels and the keys; the
+      // two spans only follow the tab that has aria-selected="true".
+      var pill = doc.createElement("span");
+      pill.className = "ui-tabs-pill";
+      pill.setAttribute("aria-hidden", "true");
+      var hover = doc.createElement("span");
+      hover.className = "ui-tabs-hover";
+      hover.setAttribute("aria-hidden", "true");
+      list.insertBefore(hover, list.firstChild);
+      list.insertBefore(pill, list.firstChild);
+      list.classList.add("has-pill");
+
+      function place(quiet) {
+        var selected = null;
+        for (var k = 0; k < tabs.length; k++) {
+          if (tabs[k].getAttribute("aria-selected") === "true") {
+            selected = tabs[k];
+            break;
+          }
+        }
+        // A hidden tab has no geometry to follow; the resize/font hooks place
+        // it again once it is shown.
+        if (!selected || !selected.offsetWidth) return;
+        list.style.setProperty("--pt-x", selected.offsetLeft + "px");
+        list.style.setProperty("--pt-w", selected.offsetWidth + "px");
+        if (reduced && reduced.matches) return;
+        if (quiet) {
+          list.classList.add("is-instant");
+          void list.offsetWidth;
+          window.requestAnimationFrame(function () {
+            list.classList.remove("is-instant");
+          });
+        }
       }
 
-      function activate(tab, focus) {
+      function hideHover() {
+        list.classList.remove("is-hovering");
+      }
+
+      function activate(tab, focus, quiet) {
         tabs.forEach(function (t) {
           var selected = t === tab;
           t.setAttribute("aria-selected", selected ? "true" : "false");
@@ -39,6 +75,13 @@
           if (panel) panel.hidden = !selected;
         });
         if (focus) tab.focus();
+        place(!!quiet);
+      }
+
+      function panelFor(tab) {
+        var id = tab.getAttribute("aria-controls") || "";
+        if (!panels[id]) panels[id] = doc.getElementById(id);
+        return panels[id];
       }
 
       tabs.forEach(function (tab, i) {
@@ -59,6 +102,39 @@
         });
       });
 
+      // A faint pill follows a mouse pointer over a tab that is not already
+      // chosen. Touch and pen never fire it; reduced motion shows no hover pill.
+      if (window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+        list.addEventListener("pointermove", function (e) {
+          if (e.pointerType && e.pointerType !== "mouse") return;
+          var tab = e.target && e.target.closest ? e.target.closest(".ui-tab") : null;
+          if (
+            !tab ||
+            !list.contains(tab) ||
+            tab.getAttribute("aria-selected") === "true" ||
+            !tab.offsetWidth ||
+            (reduced && reduced.matches)
+          ) {
+            hideHover();
+            return;
+          }
+          list.style.setProperty("--pt-hx", tab.offsetLeft + "px");
+          list.style.setProperty("--pt-hw", tab.offsetWidth + "px");
+          list.classList.add("is-hovering");
+        });
+        list.addEventListener("pointerleave", hideHover);
+        list.addEventListener("pointerdown", hideHover);
+      }
+
+      window.addEventListener("resize", function () {
+        place(true);
+      });
+      if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) {
+        doc.fonts.ready.then(function () {
+          place(true);
+        }).catch(function () {});
+      }
+
       // Remember the chosen tab on the root so app.js redraws do not reset it.
       root.activateTab = function (panelId) {
         var tab = tabs.filter(function (t) {
@@ -67,7 +143,7 @@
         if (tab) activate(tab, false);
       };
 
-      activate(tabs[0], false);
+      activate(tabs[0], false, true);
 
       // A link to the suggestion form (for example from a module's report link
       // or /contact#suggest-form) opens the Suggest tab first.
