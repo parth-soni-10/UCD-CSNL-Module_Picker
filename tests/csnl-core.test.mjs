@@ -1639,3 +1639,24 @@ test("audit2: unused doc-rule CSS is removed", async () => {
   assert.ok(ui.includes(".ui-label"));
   assert.ok(ui.includes(".ui-select"));
 });
+
+test("mobile speed: boot coalesces full renders while the loader covers the page", async () => {
+  const app = await read("app.js");
+  const fetchStart = app.indexOf("async function fetchAllTimings(");
+  const fetchEnd = app.indexOf("\n}\n", fetchStart);
+  const fetchSrc = app.slice(fetchStart, fetchEnd);
+  // Partial batches update the loader count, not a hidden full page render.
+  assert.ok(
+    fetchSrc.includes('if (els.bootScreen.classList.contains("done")) refreshUI();'),
+    "per-batch refresh must be skipped while the boot loader is up"
+  );
+  assert.ok(!/setProgress\(\);\s*refreshUI\(\);/.test(fetchSrc), "no unguarded per-batch refresh");
+  assert.match(
+    fetchSrc,
+    /await Promise\.all\(workers\);\s*progressEl\.classList\.add\("hidden"\);\s*refreshUI\(\);/,
+    "the final refresh after all timings must still render the page"
+  );
+  const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
+  assert.ok(init.includes("if (cachedCount > 0) refreshUI();"), "cached visits still paint before the loader clears");
+  assert.ok(!/purgeNonCsnl\(\);\s*refreshUI\(\);/.test(init), "fresh visits wait for the one final render");
+});
