@@ -1941,9 +1941,22 @@ function toggleOffering(code, key, checked) {
   }
   selection[activeTimetable] = sel;
   saveState();
+  // refreshUI() rebuilds the course list. Remember which offering checkbox
+  // had focus so a keyboard pick keeps its place instead of dropping to body.
+  const focused = document.activeElement;
+  const restoreFocus =
+    focused && els.courseList.contains(focused) && focused.matches('input[type="checkbox"]:not(.cmp-toggle)')
+      ? { code: focused.dataset.code || "", key: focused.dataset.key || "" }
+      : null;
   withViewTransition(() => {
     refreshUI();
     syncUrl();
+    if (restoreFocus) {
+      const target = els.courseList.querySelector(
+        `input[type="checkbox"][data-code="${CSS.escape(restoreFocus.code)}"][data-key="${CSS.escape(restoreFocus.key)}"]:not(.cmp-toggle)`
+      );
+      if (target) target.focus({ preventScroll: true });
+    }
   });
 }
 

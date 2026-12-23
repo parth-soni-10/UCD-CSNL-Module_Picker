@@ -170,13 +170,6 @@
   text-decoration: underline;
 }
 
-.doc-rule {
-  height: 1px;
-  margin: 26px 0;
-  background: var(--border);
-  border: 0;
-}
-
 .doc-card .doc-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
