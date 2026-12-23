@@ -478,3 +478,14 @@ test("mobile speed: the loader paints before the catalogue request", async () =>
   assert.ok(paintAt > 0 && fetchAt > paintAt, "the loader frame waits before the catalogue fetch");
   assert.ok(init.includes("await fetchAllTimings(false);\n      setBootTimings(totalModules, totalModules);\n      await waitForFirstPaint();\n      finishBoot();"));
 });
+
+test("mobile speed: analytics loads after the loader clears", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  assert.ok(!html.includes("<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js'"), "beacon is not an active head script");
+  assert.match(html, /<script type="text\/plain" data-defer-analytics src="https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js" data-cf-beacon='/, "beacon markup keeps its token");
+  assert.match(app, /function loadDeferredAnalytics\(\)/);
+  assert.ok(app.includes('script.src = tag.getAttribute("src");'), "app.js loads the deferred beacon");
+  const finish = app.slice(app.indexOf("function finishBoot()"), app.indexOf("function failBoot("));
+  assert.ok(finish.includes("loadDeferredAnalytics();"), "beacon starts only after the loader clears");
+});
