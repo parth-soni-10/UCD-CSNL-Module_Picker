@@ -465,6 +465,12 @@
         "description": "Collection, organisation and storage of data are major tasks in many human activities and in every modern computing system. Computer-based information systems ensure that this data is permanently maintained, quickly updated and made accessible to users. Databases are essential co..."
       },
       {
+        "name": "Contemporary Software Development (COMP47480)",
+        "credits": 5,
+        "kind": "optional",
+        "semester": "2"
+      },
+      {
         "name": "Recommender Systems (COMP31010)",
         "credits": 5,
         "kind": "optional",
@@ -479,12 +485,6 @@
         "semester": "2",
         "comments": "Level 3 module",
         "description": "The module will provide an introduction to the essentials of computer game development. The process of development by small independents, even single individuals, shares important features with development by large companies: innovation, creativity, storyboarding, software devel..."
-      },
-      {
-        "name": "Digital & Embedded Systems (EEEN40280)",
-        "credits": 5,
-        "kind": "optional",
-        "semester": "2"
       }
     ]
   },
