@@ -14,7 +14,7 @@
 }
 @font-face {
   font-family: "Geist";
-  src: url("fonts/Geist-Medium.woff2") format("woff2");
+  src: url("fonts/Geist-Regular.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -42,7 +42,7 @@
 }
 @font-face {
   font-family: "Geist Mono";
-  src: url("fonts/GeistMono-Medium.woff2") format("woff2");
+  src: url("fonts/GeistMono-Regular.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;

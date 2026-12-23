@@ -438,6 +438,12 @@ test("mobile speed: the first-load Geist fonts are subset to the site's glyphs",
     assert.equal(buf.subarray(0, 4).toString("latin1"), "wOF2", `${file} is a woff2 font`);
     assert.ok(buf.length < 20000, `${file} must stay subset (${buf.length} bytes)`);
   }
+  const news = await readFile(new URL("fonts/Newsreader-SemiBold.woff2", ROOT));
+  assert.equal(news.subarray(0, 4).toString("latin1"), "wOF2");
+  assert.ok(news.length < 22000, `Newsreader must stay subset (${news.length} bytes)`);
+  const fontStyles = await read("styles.css");
+  assert.match(fontStyles, /font-family: "Geist";\s*src: url\("fonts\/Geist-Regular\.woff2"\) format\("woff2"\);\s*font-weight: 500;/, "medium Geist reuses the regular file");
+  assert.match(fontStyles, /font-family: "Geist Mono";\s*src: url\("fonts\/GeistMono-Regular\.woff2"\) format\("woff2"\);\s*font-weight: 500;/, "medium Geist Mono reuses the regular file");
 });
 
 test("mobile speed: component scripts load after the first frame", async () => {
