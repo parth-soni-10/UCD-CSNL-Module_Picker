@@ -1384,6 +1384,44 @@ test("audit: the animated counter no longer hijacks the analytics chart .ac clas
   assert.match(chartCss, /^\.ac\s*\{[^}]*display:\s*block;/m);
 });
 
+test("audit4: reload gives keyboard focus back to the Reload button only when focus was not moved away", async () => {
+  const app = await read("app.js");
+  const src = functionSource(app, "reloadModuleListAndTimings");
+  async function runReload(moveAway) {
+    const doc = { body: { tag: "BODY" }, activeElement: null };
+    const btn = {
+      _disabled: false,
+      focusCalls: 0,
+      focus(opts) { this.focusCalls++; this.focusOpts = opts; doc.activeElement = this; },
+    };
+    Object.defineProperty(btn, "disabled", {
+      get() { return this._disabled; },
+      set(v) {
+        this._disabled = v;
+        if (v && doc.activeElement === btn) doc.activeElement = doc.body;
+      },
+    });
+    doc.activeElement = btn;
+    const fn = new Function(
+      "els", "document", "setLoadingStatus", "fetchCatalogueData", "applyCatalogue", "purgeNonCsnl", "refreshUI", "fetchAllTimings", "lastAutoRefresh", "setErrorStatus",
+      `return (async ${src});`
+    )(
+      { refreshBtn: btn }, doc, () => {}, async () => ({}), () => {}, () => {}, () => {},
+      async () => { if (moveAway) doc.activeElement = { tag: "OTHER" }; }, { v: 0 }, () => {}
+    );
+    await fn();
+    return { btn, doc };
+  }
+  const stayed = await runReload(false);
+  assert.equal(stayed.btn.disabled, false);
+  assert.equal(stayed.btn.focusCalls, 1, "focus returns to the reload button after it is re-enabled");
+  assert.deepEqual(stayed.btn.focusOpts, { preventScroll: true });
+  assert.equal(stayed.doc.activeElement, stayed.btn);
+  const moved = await runReload(true);
+  assert.equal(moved.btn.focusCalls, 0, "a visitor who moved on keeps their new focus");
+  assert.equal(moved.doc.activeElement.tag, "OTHER");
+});
+
 test("audit4: the committed fallback list matches UCD's current CSNL page", async () => {
   const raw = JSON.parse(await read("modules.json"));
   const themes = core.parseCatalogue(raw);

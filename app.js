@@ -4252,6 +4252,7 @@ els.clearBtn.addEventListener("click", () => {
 
 async function reloadModuleListAndTimings() {
   if (els.refreshBtn.disabled) return;
+  const hadFocus = document.activeElement === els.refreshBtn;
   setLoadingStatus("Reloading module list and timings from UCD…");
   els.refreshBtn.disabled = true;
   try {
@@ -4265,6 +4266,11 @@ async function reloadModuleListAndTimings() {
     setErrorStatus(`Reload failed: ${e.message}`);
   } finally {
     els.refreshBtn.disabled = false;
+    // Disabling a focused button drops keyboard focus to the body. Give it
+    // back on completion, unless the visitor has already moved somewhere else.
+    if (hadFocus && (document.activeElement === document.body || document.activeElement === null)) {
+      els.refreshBtn.focus({ preventScroll: true });
+    }
   }
 }
 
