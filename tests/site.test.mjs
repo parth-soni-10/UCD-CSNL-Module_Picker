@@ -419,3 +419,21 @@ test("mobile speed: component CSS stays off the render-blocking path", async () 
   assert.ok(app.includes('link[rel="stylesheet"][media="print"]'), "app.js finds the deferred stylesheets");
   assert.match(app, /requestAnimationFrame\(\(\) => setTimeout\(enableDeferredStyles, 0\)\);/);
 });
+
+test("mobile speed: the first-load Geist fonts are subset to the site's glyphs", async () => {
+  const styles = await read("styles.css");
+  for (const weight of [400, 500, 600]) {
+    assert.match(styles, new RegExp(`font-family: "Geist";[\\s\\S]*?font-weight: ${weight};`), `Geist ${weight} stays declared`);
+  }
+  for (const weight of [400, 500]) {
+    assert.match(styles, new RegExp(`font-family: "Geist Mono";[\\s\\S]*?font-weight: ${weight};`), `Geist Mono ${weight} stays declared`);
+  }
+  for (const file of [
+    "Geist-Regular.woff2", "Geist-Medium.woff2", "Geist-SemiBold.woff2",
+    "GeistMono-Regular.woff2", "GeistMono-Medium.woff2",
+  ]) {
+    const buf = await readFile(new URL(`fonts/${file}`, ROOT));
+    assert.equal(buf.subarray(0, 4).toString("latin1"), "wOF2", `${file} is a woff2 font`);
+    assert.ok(buf.length < 20000, `${file} must stay subset (${buf.length} bytes)`);
+  }
+});
