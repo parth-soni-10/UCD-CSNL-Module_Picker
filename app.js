@@ -4902,6 +4902,9 @@ if (document.querySelector("script[data-defer-component][src]")) {
   loadCompare();
   setAppInert(true);
   setBootLoading();
+  // Let the static loader paint before the catalogue request and its render
+  // work begin, so a slow catalogue call never delays the first frame.
+  await waitForFirstPaint();
   try {
     // Prefer the catalogue service (it auto-refreshes the module list each
     // 1 August); fall back to the committed modules.json if it's unavailable.

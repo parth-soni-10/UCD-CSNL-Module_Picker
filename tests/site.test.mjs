@@ -463,3 +463,12 @@ test("mobile speed: component scripts load after the first frame", async () => {
   assert.ok(app.includes("function mountTimeUndo()"), "undo mount can run after the scripts arrive");
   assert.ok(app.includes("if (timeUndoMounted || !window.TimeUndo) return;"), "undo mount waits for its script");
 });
+
+test("mobile speed: the loader paints before the catalogue request", async () => {
+  const app = await read("app.js");
+  const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
+  const paintAt = init.indexOf("await waitForFirstPaint();");
+  const fetchAt = init.indexOf("await fetchCatalogueData();");
+  assert.ok(paintAt > 0 && fetchAt > paintAt, "the loader frame waits before the catalogue fetch");
+  assert.ok(init.includes("await fetchAllTimings(false);\n      setBootTimings(totalModules, totalModules);\n      await waitForFirstPaint();\n      finishBoot();"));
+});
