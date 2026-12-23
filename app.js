@@ -4835,8 +4835,31 @@ function startAutoRefresh() {
   });
 }
 
+// Run after the browser has actually painted its first frame. A plain rAF
+// callback runs before paint, so switching CSS or adding scripts there can
+// still land on the critical path when the main thread is busy. Poll the
+// paint timing entry instead, with a bounded fallback for old browsers.
+function afterFirstPaint(callback) {
+  const hasPaint = () => typeof performance !== "undefined" &&
+    typeof performance.getEntriesByType === "function" &&
+    performance.getEntriesByType("paint").length > 0;
+  if (hasPaint()) {
+    setTimeout(callback, 0);
+    return;
+  }
+  let tries = 0;
+  const check = () => {
+    if (hasPaint() || ++tries > 120) {
+      setTimeout(callback, 0);
+      return;
+    }
+    requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+}
+
 // Component stylesheets are fetched with media="print" so they do not block
-// the loader's first paint. Switch them on after that first frame, while the
+// the loader's first paint. Switch them on after that first paint, while the
 // loader still covers the page, so the revealed page is fully styled.
 function enableDeferredStyles() {
   for (const link of document.querySelectorAll('link[rel="stylesheet"][media="print"]')) {
@@ -4844,11 +4867,11 @@ function enableDeferredStyles() {
   }
 }
 if (document.querySelector('link[rel="stylesheet"][media="print"]')) {
-  requestAnimationFrame(() => setTimeout(enableDeferredStyles, 0));
+  afterFirstPaint(enableDeferredStyles);
 }
 
 // The small component scripts are marked inert in index.html and injected
-// after the first frame, while the loader still covers the page. Their load
+// after the first paint, while the loader still covers the page. Their load
 // promises let the stepper and undo behaviour mount before the loader clears.
 function loadDeferredComponents() {
   const tags = [...document.querySelectorAll("script[data-defer-component][src]")];
@@ -4863,13 +4886,13 @@ function loadDeferredComponents() {
   })));
 }
 if (document.querySelector("script[data-defer-component][src]")) {
-  requestAnimationFrame(() => setTimeout(() => {
+  afterFirstPaint(() => {
     loadDeferredComponents().then(() => {
       attachStepper();
       mountTimeUndo();
       refreshUI();
     });
-  }, 0));
+  });
 }
 
 (async function init() {
