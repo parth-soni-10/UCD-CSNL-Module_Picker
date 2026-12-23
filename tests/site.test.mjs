@@ -437,3 +437,27 @@ test("mobile speed: the first-load Geist fonts are subset to the site's glyphs",
     assert.ok(buf.length < 20000, `${file} must stay subset (${buf.length} bytes)`);
   }
 });
+
+test("mobile speed: component scripts load after the first frame", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  for (const file of [
+    "glide-select.js", "jelly-radio.js", "rubber-segment.js", "squish-switch.js",
+    "swipe-row.js", "animated-counter.js", "comet-dial.js", "analytics-chart.js",
+    "time-undo.js", "stepper.js", "inline-menu.js", "switch-mode.js", "motion.js",
+  ]) {
+    assert.ok(
+      html.includes(`<script type="text/plain" src="${file}" data-defer-component></script>`),
+      `${file} must stay inert until app.js injects it`
+    );
+  }
+  for (const file of ["ui.js", "csnl-core.js", "best-plan.js"]) {
+    assert.ok(html.includes(`<script src="${file}" defer></script>`), `${file} stays a normal deferred script`);
+  }
+  assert.match(app, /querySelectorAll\("script\[data-defer-component\]\[src\]"\)/);
+  assert.match(app, /document\.body\.appendChild\(script\)/);
+  assert.match(app, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{\s*loadDeferredComponents\(\)\.then/);
+  assert.ok(app.includes("function attachStepper()"), "stepper attach can run after the scripts arrive");
+  assert.ok(app.includes("function mountTimeUndo()"), "undo mount can run after the scripts arrive");
+  assert.ok(app.includes("if (timeUndoMounted || !window.TimeUndo) return;"), "undo mount waits for its script");
+});

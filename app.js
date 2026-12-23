@@ -3437,15 +3437,18 @@ for (const el of [els.prefNoEarly, els.prefNoFriday, els.prefMaxPerDay]) {
 }
 // max/day is a four-value preference, not a number to type: the stepper keeps
 // it one gesture and leaves the hidden input as the value the planner reads.
-if (window.Stepper && els.prefMaxPerDay) {
-  Stepper.attach(els.prefMaxPerDay, {
-    min: 0,
-    max: 4,
-    label: "Max modules per day",
-    unit: "module",
-    size: "sm"
-  });
+function attachStepper() {
+  if (window.Stepper && els.prefMaxPerDay) {
+    Stepper.attach(els.prefMaxPerDay, {
+      min: 0,
+      max: 4,
+      label: "Max modules per day",
+      unit: "module",
+      size: "sm"
+    });
+  }
 }
+attachStepper();
 readPlanPrefs();
 els.planResults.addEventListener("click", (e) => {
   const more = e.target.closest(".plan-more");
@@ -4210,37 +4213,43 @@ els.timetableSwitcher.addEventListener("change", (e) => {
 // replaces the old slide-to-confirm: the action is no longer delayed, and the
 // restore is the same snapshot the clear-selection path already used.
 const deleteTimetableBtn = els.deleteTimetableBtn;
-TimeUndo.mount(deleteTimetableBtn, {
-  seconds: 6,
-  onStart: () => {
-    if (Object.keys(selection).length <= 1) {
-      showToast("Keep at least one timetable.", null, 3000);
-      return false;
+let timeUndoMounted = false;
+function mountTimeUndo() {
+  if (timeUndoMounted || !window.TimeUndo) return;
+  timeUndoMounted = true;
+  TimeUndo.mount(deleteTimetableBtn, {
+    seconds: 6,
+    onStart: () => {
+      if (Object.keys(selection).length <= 1) {
+        showToast("Keep at least one timetable.", null, 3000);
+        return false;
+      }
+      const snapshot = { key: activeTimetable, picks: snapshotSelection() };
+      delete selection[activeTimetable];
+      activeTimetable = Object.keys(selection)[0];
+      saveState();
+      refreshUI();
+      syncUrl();
+      deleteTimetableBtn.__tuSnapshot = snapshot;
+      return true;
+    },
+    onCancel: () => {
+      const snapshot = deleteTimetableBtn.__tuSnapshot;
+      if (!snapshot) return;
+      selection[snapshot.key] = snapshot.picks;
+      activeTimetable = snapshot.key;
+      saveState();
+      refreshUI();
+      syncUrl();
+      showToast("Timetable restored.", null, 3000);
+    },
+    onCommit: () => {
+      delete deleteTimetableBtn.__tuSnapshot;
+      showToast("Timetable deleted.", null, 3000);
     }
-    const snapshot = { key: activeTimetable, picks: snapshotSelection() };
-    delete selection[activeTimetable];
-    activeTimetable = Object.keys(selection)[0];
-    saveState();
-    refreshUI();
-    syncUrl();
-    deleteTimetableBtn.__tuSnapshot = snapshot;
-    return true;
-  },
-  onCancel: () => {
-    const snapshot = deleteTimetableBtn.__tuSnapshot;
-    if (!snapshot) return;
-    selection[snapshot.key] = snapshot.picks;
-    activeTimetable = snapshot.key;
-    saveState();
-    refreshUI();
-    syncUrl();
-    showToast("Timetable restored.", null, 3000);
-  },
-  onCommit: () => {
-    delete deleteTimetableBtn.__tuSnapshot;
-    showToast("Timetable deleted.", null, 3000);
-  }
-});
+  });
+}
+mountTimeUndo();
 
 els.clearBtn.addEventListener("click", () => {
   const n = currentSelection().length;
@@ -4836,6 +4845,31 @@ function enableDeferredStyles() {
 }
 if (document.querySelector('link[rel="stylesheet"][media="print"]')) {
   requestAnimationFrame(() => setTimeout(enableDeferredStyles, 0));
+}
+
+// The small component scripts are marked inert in index.html and injected
+// after the first frame, while the loader still covers the page. Their load
+// promises let the stepper and undo behaviour mount before the loader clears.
+function loadDeferredComponents() {
+  const tags = [...document.querySelectorAll("script[data-defer-component][src]")];
+  if (!tags.length) return Promise.resolve();
+  return Promise.all(tags.map((tag) => new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = tag.getAttribute("src");
+    script.async = false;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  })));
+}
+if (document.querySelector("script[data-defer-component][src]")) {
+  requestAnimationFrame(() => setTimeout(() => {
+    loadDeferredComponents().then(() => {
+      attachStepper();
+      mountTimeUndo();
+      refreshUI();
+    });
+  }, 0));
 }
 
 (async function init() {

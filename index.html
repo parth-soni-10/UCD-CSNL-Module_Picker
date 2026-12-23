@@ -829,25 +829,27 @@
         <button class="btn btn-secondary" type="submit">Close</button>
       </form>
     </dialog>
-    <!-- Only one script, and it is same-origin: the deployed CSP is
-         script-src 'self'. The service worker is registered from app.js - an
-         inline registration here would be blocked by that policy. -->
-    <script src="glide-select.js" defer></script>
-    <script src="jelly-radio.js" defer></script>
-    <script src="rubber-segment.js" defer></script>
-    <script src="squish-switch.js" defer></script>
-    <script src="swipe-row.js" defer></script>
-    <script src="animated-counter.js" defer></script>
-    <script src="comet-dial.js" defer></script>
-    <script src="analytics-chart.js" defer></script>
-    <script src="time-undo.js" defer></script>
-    <script src="stepper.js" defer></script>
-    <script src="inline-menu.js" defer></script>
-    <script src="switch-mode.js" defer></script>
-    <script src="motion.js" defer></script>
+    <!-- Only same-origin scripts: the deployed CSP is script-src 'self'. The
+         service worker is registered from app.js - an inline registration here
+         would be blocked by that policy. The small component scripts stay
+         inert here with their src visible to the shell list; app.js injects
+         them after the first frame so they do not delay the loader's paint. -->
+    <script type="text/plain" src="glide-select.js" data-defer-component></script>
+    <script type="text/plain" src="jelly-radio.js" data-defer-component></script>
+    <script type="text/plain" src="rubber-segment.js" data-defer-component></script>
+    <script type="text/plain" src="squish-switch.js" data-defer-component></script>
+    <script type="text/plain" src="swipe-row.js" data-defer-component></script>
+    <script type="text/plain" src="animated-counter.js" data-defer-component></script>
+    <script type="text/plain" src="comet-dial.js" data-defer-component></script>
+    <script type="text/plain" src="analytics-chart.js" data-defer-component></script>
+    <script type="text/plain" src="time-undo.js" data-defer-component></script>
+    <script type="text/plain" src="stepper.js" data-defer-component></script>
+    <script type="text/plain" src="inline-menu.js" data-defer-component></script>
+    <script type="text/plain" src="switch-mode.js" data-defer-component></script>
+    <script type="text/plain" src="motion.js" data-defer-component></script>
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=43" defer></script>
+    <script src="app.js?v=44" defer></script>
   </body>
 </html>
