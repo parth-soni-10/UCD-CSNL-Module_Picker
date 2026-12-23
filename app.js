@@ -88,6 +88,7 @@ const els = {
   filterClear: document.getElementById("filter-clear"),
   searchHint: document.getElementById("search-hint"),
   timingSummary: document.getElementById("timing-summary"),
+  examFreeNote: document.getElementById("exam-free-note"),
   csnlBadge: document.getElementById("csnl-badge"),
   statusPill: document.getElementById("status-pill"),
   snapshotTotal: document.getElementById("snapshot-total"),
@@ -184,9 +185,46 @@ function setAppInert(on) {
   if (main) main.inert = on;
 }
 
+// Wait for the browser to paint the first frame after the real module list and
+// timings render. The loader stays up until this resolves, so the student never
+// sees an empty or half-built page.
+function waitForFirstPaint() {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame !== "function" || document.hidden) {
+      setTimeout(resolve, 0);
+      return;
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+function setBootLoading() {
+  if (!els.bootScreen || els.bootScreen.classList.contains("done")) return;
+  els.bootFill.style.width = "0%";
+  els.bootPercent.textContent = "Loading";
+  els.bootCountText.textContent = "Module list: loading… Timings: waiting";
+}
+
+function setBootTimings(done, total) {
+  if (!els.bootScreen || els.bootScreen.classList.contains("done")) return;
+  const safeTotal = Math.max(0, total);
+  const pct = safeTotal ? Math.round((done / safeTotal) * 100) : 0;
+  els.bootFill.style.width = `${pct}%`;
+  els.bootPercent.textContent = `${done} / ${safeTotal}`;
+  els.bootCountText.textContent = `Module list: ${safeTotal} module${safeTotal === 1 ? "" : "s"} · Timings fetched: ${done} of ${safeTotal}`;
+}
+
+function setBootCached(cached, total) {
+  if (!els.bootScreen || els.bootScreen.classList.contains("done")) return;
+  const safeTotal = Math.max(0, total);
+  const safeCached = Math.min(Math.max(0, cached), safeTotal);
+  const pct = safeTotal ? Math.round((safeCached / safeTotal) * 100) : 0;
+  els.bootFill.style.width = `${pct}%`;
+  els.bootPercent.textContent = `${safeCached} / ${safeTotal}`;
+  els.bootCountText.textContent = `Module list: ${safeTotal} module${safeTotal === 1 ? "" : "s"} · Timings cached: ${safeCached} of ${safeTotal} · Checking UCD…`;
+}
+
 function finishBoot() {
-  els.bootFill.style.width = "100%";
-  els.bootPercent.textContent = "100%";
   els.bootScreen.setAttribute("aria-busy", "false");
   els.bootScreen.classList.add("done");
   setAppInert(false);
@@ -692,15 +730,17 @@ async function fetchAllTimings(fresh, refreshAll) {
   // the bar is only revealed for a fetch the reader started after the overlay
   // is gone. Nothing visible changes; the page no longer jumps.
   const progressEl = els.progress;
-  if (els.bootScreen.classList.contains("done")) progressEl.classList.remove("hidden");
+  if (els.bootScreen.classList.contains("done")) {
+    progressEl.classList.remove("hidden");
+    els.progressFill.style.width = "0%";
+    els.progressText.textContent = `${fresh || refreshAll ? "Reloading" : "Loading"} class timings from UCD… 0/${total}`;
+  }
 
   const setProgress = () => {
     const pct = Math.round((done / total) * 100);
     els.progressFill.style.width = `${pct}%`;
-    els.progressText.textContent = `Fetching live timetables from UCD… ${done}/${total}`;
-    els.bootFill.style.width = `${pct}%`;
-    els.bootPercent.textContent = `${pct}%`;
-    els.bootCountText.textContent = `${done}/${total} modules`;
+    els.progressText.textContent = `${fresh || refreshAll ? "Reloading" : "Loading"} class timings from UCD… ${done}/${total}`;
+    setBootTimings(done, total);
   };
 
   const batches = [];
@@ -788,7 +828,9 @@ function timingStats() {
 // EXAM/EXM rows when the scrape hasn't settled). Mirrors isExamModule.
 function isExamFreeModule(code) {
   const data = live.get(code);
-  return examMapLoaded && !(examMap && examMap[code]) && !moduleHasExam(data);
+  if (!examMapLoaded) return false;
+  if (!examMapFailed && examMap && examMap[code]) return false;
+  return !moduleHasExam(data);
 }
 
 // At-a-glance per-module status: how many modules have a live timetable,
@@ -803,24 +845,44 @@ function renderTimingSummary() {
     const name = chip.dataset.ts;
     chip.classList.toggle("active", timingFilter === name);
     chip.setAttribute("aria-pressed", String(timingFilter === name));
-    chip.querySelector(".ts-count").textContent =
-      name === "all" ? stats.total : name === "examfree" ? curatedCodes().filter(isExamFreeModule).length : stats[name];
+    const countEl = chip.querySelector(".ts-count");
+    if (name === "examfree") {
+      // Show a clear checking state until the UCD module-page check settles.
+      // A failure keeps the real timetable-row signal but says it is partial.
+      chip.classList.remove("hidden");
+      chip.classList.toggle("checking", !examMapLoaded);
+      chip.classList.toggle("partial", examMapLoaded && examMapFailed);
+      if (!examMapLoaded) {
+        countEl.textContent = "…";
+        chip.title = "Checking UCD module pages for final exams…";
+        chip.setAttribute("aria-label", "Exam-free, checking UCD module pages");
+      } else {
+        countEl.textContent = String(curatedCodes().filter(isExamFreeModule).length);
+        chip.removeAttribute("aria-label");
+        chip.title = examMapFailed
+          ? "Exam data could not be fully checked. Showing modules with no timetable exam row only. Reload the page to try again."
+          : `Modules with no final exam on their UCD module page (click to show only these)`;
+      }
+    } else {
+      countEl.textContent = name === "all" ? stats.total : stats[name];
+    }
     if (name === "live") {
       chip.title = `Modules with a published ${year} timetable (click to show only these)`;
-    }
-    if (name === "examfree") {
-      // only meaningful once the exam map has loaded (until then the count
-      // would be misleading), so keep the chip hidden until it settles
-      const ready = examMapLoaded && curatedCodes().filter(isExamFreeModule).length > 0;
-      chip.classList.toggle("hidden", !ready);
-      if (ready) {
-        chip.title = `Modules with no final exam on their UCD module page (click to show only these)`;
-      }
     }
     if (name === "failed") {
       // only worth showing the chip once something actually failed
       chip.classList.toggle("hidden", stats.failed === 0 && timingFilter !== "failed");
     }
+  }
+  if (els.examFreeNote) {
+    let note = "";
+    if (!examMapLoaded) {
+      note = "Checking UCD module pages for final exams… The Exam-free filter works when this check finishes.";
+    } else if (examMapFailed) {
+      note = "Could not check UCD module pages for final exams. Exam-free uses timetable exam rows only. Reload the page to try again.";
+    }
+    els.examFreeNote.textContent = note;
+    els.examFreeNote.classList.toggle("hidden", !note);
   }
 }
 
@@ -986,13 +1048,13 @@ function renderDataFreshness() {
   }
   if (serviceHealth) {
     const a = serviceHealth.assessments || {};
-    if (a.ok && a.generatedAt) bits.push(`exam data refreshed ${ago(Date.parse(a.generatedAt))}`);
+    if (a.ok && a.generatedAt) bits.push(`exam data checked ${ago(Date.parse(a.generatedAt))}`);
     else if (a.ok === false) bits.push("exam data unavailable");
     if (serviceHealth.verified) bits.push(`UCD CSNL list updated ${serviceHealth.pageUpdated || ""}`.trim());
   } else if (lastAssessAt) {
-    bits.push(`exam data refreshed ${ago(lastAssessAt)}`);
+    bits.push(`exam data checked ${ago(lastAssessAt)}`);
   }
-  el.textContent = bits.join(" · ") + (bits.length ? " · " : "") + "not an official UCD service";
+  el.textContent = bits.join(" · ");
 }
 
 // --- selection export / import (JSON file) -----------------------------------
@@ -1307,6 +1369,9 @@ function render() {
     if (examFreeTerm && !examMapLoaded) {
       els.searchHint.textContent = "Checking UCD module pages for final exams…";
       els.searchHint.classList.remove("hidden");
+    } else if (examFreeTerm && examMapFailed) {
+      els.searchHint.textContent = "Exam data could not be checked. Showing timetable exam rows only; reload the page to try again.";
+      els.searchHint.classList.remove("hidden");
     } else if (examFreeTerm) {
       els.searchHint.textContent = 'Showing exam-free modules only - the same as the "Exam-free" chip.';
       els.searchHint.classList.remove("hidden");
@@ -1437,14 +1502,16 @@ function render() {
   }
 
   if (shownCodes.size === 0) {
-    if (examFreeTerm && !examMapLoaded) {
-      list.innerHTML = `<p class="empty">Checking UCD module pages for final exams… try again in a moment.</p>`;
+    if ((examFreeTerm || timingFilter === "examfree") && !examMapLoaded) {
+      list.innerHTML = `<p class="empty">Checking UCD module pages for final exams… This can take a few seconds.</p>`;
     } else if (timingFilter !== "all") {
       const msgs = {
         live: "No modules with a published timetable match your search.",
         none: "No modules without a published timetable. UCD has scheduled everything it lists.",
         failed: "No modules failed to load.",
-        examfree: "No exam-free modules match your search.",
+        examfree: examMapFailed
+          ? "No exam-free modules found in timetable exam rows. Exam data is partial; reload the page to try again."
+          : "No exam-free modules match your search.",
       };
       list.innerHTML = `<p class="empty">${msgs[timingFilter]}</p>`;
     } else if (term) {
@@ -2713,12 +2780,18 @@ const LS_ASSESS = "csnlPicker:assessments:v4";
 const ASSESS_TTL_MS = 24 * 60 * 60 * 1000;
 let examMap = null; // code -> true when the module page lists a final exam
 let examMapLoaded = false; // fetch settled (success or fallback applied)
+let examMapFailed = false; // check failed: use timetable exam rows only and say so
 
 // Why a module is (not) exam-free, from the assessment scrape: a human
 // sentence for the card note / tooltip, so the filter is auditable in-app.
 function examReasonLabel(code) {
   const data = live.get(code);
   if (!examMapLoaded) return null;
+  if (examMapFailed) {
+    return moduleHasExam(data)
+      ? "Has a final exam sitting (timetable EXAM/EXM row)"
+      : "No timetable exam row found; UCD module-page check did not load";
+  }
   if (examMap && examMap[code]) return "Has a final exam (per UCD module page)";
   if (moduleHasExam(data)) return "Has a final exam sitting (timetable EXAM/EXM row)";
   const info = moduleInfo(code);
@@ -2786,6 +2859,7 @@ async function loadAssessments() {
     examMap = cached.map;
     assessRows = cached.rows;
     fullDescriptions = cached.descriptions;
+    examMapFailed = false;
     examMapLoaded = true;
     refreshExamInfo();
     return;
@@ -2812,6 +2886,7 @@ async function loadAssessments() {
     assessRows = rows;
     fullDescriptions = descriptions;
     lastAssessAt = json.generatedAt ? Date.parse(json.generatedAt) : null;
+    examMapFailed = false;
     examMapLoaded = true;
     try {
       localStorage.setItem(
@@ -2822,15 +2897,13 @@ async function loadAssessments() {
       /* private mode / quota - cache is best-effort */
     }
   } catch (e) {
-    // Service unavailable: fall back to the timetable-row heuristic so the
-    // button still works (weaker signal, but never blocks the plan builder).
-    const map = {};
-    for (const code of curatedCodes()) {
-      if (moduleHasExam(live.get(code))) map[code] = true;
-    }
-    examMap = map;
+    // Service unavailable: keep the real timetable-row signal only. The read
+    // side checks moduleHasExam() dynamically, because timings can arrive after
+    // this failure; the note next to the chip says the data is partial.
+    examMap = null;
     assessRows = {};
     fullDescriptions = {};
+    examMapFailed = true;
     examMapLoaded = true;
     refreshExamInfo();
   }
@@ -3825,7 +3898,7 @@ function runBestPlan() {
   const el = els.bestPlanResults;
   if (!el) return;
   if (!window.CSNLBestPlan) {
-    el.innerHTML = '<p class="muted">The planner did not load. Refresh the page and try again.</p>';
+    el.innerHTML = '<p class="muted">The planner did not load. Reload the page and try again.</p>';
     return;
   }
   if (live.size < curatedCodes().length) {
@@ -4136,10 +4209,25 @@ els.clearBtn.addEventListener("click", () => {
   showToast(`Cleared ${n} selected class${n > 1 ? "es" : ""}.`, () => restoreSelection(snapshot, "Selection"));
 });
 
-els.refreshBtn.addEventListener("click", () => {
-  setLoadingStatus("Refreshing timings from UCD…");
-  fetchAllTimings(true).catch((e) => setErrorStatus(`Refresh failed: ${e.message}`));
-});
+async function reloadModuleListAndTimings() {
+  if (els.refreshBtn.disabled) return;
+  setLoadingStatus("Reloading module list and timings from UCD…");
+  els.refreshBtn.disabled = true;
+  try {
+    const data = await fetchCatalogueData();
+    applyCatalogue(data);
+    purgeNonCsnl();
+    refreshUI();
+    await fetchAllTimings(true);
+    lastAutoRefresh = Date.now();
+  } catch (e) {
+    setErrorStatus(`Reload failed: ${e.message}`);
+  } finally {
+    els.refreshBtn.disabled = false;
+  }
+}
+
+els.refreshBtn.addEventListener("click", () => reloadModuleListAndTimings());
 
 els.printBtn.addEventListener("click", () => window.print());
 
@@ -4451,15 +4539,15 @@ function addModuleByCode(rawCode) {
   const code = String(rawCode || "").trim().toUpperCase();
   if (!code) return; // empty field - nothing to do
   if (!CSNLCore.isModuleCode(code)) {
-    showAddCodeError(`“${esc(rawCode || "")}” doesn't look like a module code. Try e.g. COMP30960`);
+    showAddCodeError(`“${String(rawCode || "").trim()}” is not a valid module code. Use letters and 5 digits, for example COMP30960.`);
     els.addCodeInput.focus();
     return;
   }
   if (!curatedCodes().includes(code)) {
-    // A valid code outside the current CSNL catalogue cannot be added to the
-    // list, so say so plainly instead of pretending it exists.
+    // A valid code outside the current CSNL catalogue has no card to open, so
+    // say so plainly and change nothing.
     showAddCodeError(
-      `${code} isn't on the CSNL module list. Only modules from UCD's CSNL streams page can be added.`
+      `${code} is not on UCD's CSNL module list, so its card is not shown. Check the code or search by title.`
     );
     els.addCodeInput.focus();
     return;
@@ -4592,6 +4680,49 @@ function purgeNonCsnl() {
   saveState();
 }
 
+// Read the module list from the catalogue service and fall back to the
+// committed modules.json if the service is unavailable.
+async function fetchCatalogueData() {
+  let data = null;
+  try {
+    const res = await fetch(CATALOGUE_URL);
+    if (res.ok) {
+      const json = await res.json();
+      if (Array.isArray(json)) {
+        data = json;
+      } else {
+        data = json.themes;
+        catalogueMeta = {
+          verified: !!json.verified,
+          stale: !!json.stale,
+          lastCheckedAt: json.lastCheckedAt || null,
+          pageUpdated: json.pageUpdated,
+          year: json.year,
+        };
+      }
+    }
+  } catch (e) {
+    /* fall through to modules.json */
+  }
+  if (!data) {
+    const res = await fetch("modules.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    data = await res.json();
+    // committed fallback - CSNL-only but not live-verified this load
+    catalogueMeta = { verified: false, pageUpdated: null, year: null };
+  }
+  return data;
+}
+
+// Both shapes - the committed array and the service's { themes } - are read by
+// the one parser in csnl-core.js. Replacing the list resets the cached code set.
+function applyCatalogue(data) {
+  catalogue.length = 0;
+  for (const t of CSNLCore.parseCatalogue(data)) catalogue.push(t);
+  csnlSet = null;
+  updateCsnlBadge();
+}
+
 // ---------------------------------------------------------------------------
 // boot
 // ---------------------------------------------------------------------------
@@ -4608,11 +4739,11 @@ async function autoRefresh() {
   if (Date.now() - lastAutoRefresh < AUTO_REFRESH_MS) return;
   autoRefreshing = true;
   try {
-    setLoadingStatus("Refreshing live timings…");
+    setLoadingStatus("Reloading live timings from UCD…");
     await fetchAllTimings(false, true); // respect the server cache; updates the browser cache too
     lastAutoRefresh = Date.now();
   } catch (e) {
-    setErrorStatus(`Auto-refresh failed: ${e.message}`);
+    setErrorStatus(`Auto-reload failed: ${e.message}`);
   } finally {
     autoRefreshing = false;
   }
@@ -4648,41 +4779,12 @@ function startAutoRefresh() {
   initTheme();
   loadCompare();
   setAppInert(true);
+  setBootLoading();
   try {
     // Prefer the catalogue service (it auto-refreshes the module list each
     // 1 August); fall back to the committed modules.json if it's unavailable.
-    let data = null;
-    try {
-      const res = await fetch(CATALOGUE_URL);
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json)) {
-          data = json;
-        } else {
-          data = json.themes;
-          catalogueMeta = {
-            verified: !!json.verified,
-            stale: !!json.stale,
-            lastCheckedAt: json.lastCheckedAt || null,
-            pageUpdated: json.pageUpdated,
-            year: json.year,
-          };
-        }
-      }
-    } catch (e) {
-      /* fall through to modules.json */
-    }
-    if (!data) {
-      const res = await fetch("modules.json");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      data = await res.json();
-      // committed fallback - CSNL-only but not live-verified this load
-      catalogueMeta = { verified: false, pageUpdated: null, year: null };
-    }
-    // Both shapes - the committed array and the service's { themes } - are
-    // read by the one parser in csnl-core.js.
-    for (const t of CSNLCore.parseCatalogue(data)) catalogue.push(t);
-    updateCsnlBadge();
+    const data = await fetchCatalogueData();
+    applyCatalogue(data);
   } catch (e) {
     setErrorStatus("Could not load module list");
     failBoot("Could not load the module list.");
@@ -4690,9 +4792,11 @@ function startAutoRefresh() {
   }
 
   createGrid();
+  const totalModules = curatedCodes().length;
+  setBootTimings(0, totalModules);
 
   // Restore saved timetables from the browser cache so the page is usable
-  // instantly on repeat visits, then refresh from UCD in the background.
+  // instantly on repeat visits, then reload from UCD in the background.
   const cachedCount = loadTimingsCache();
   purgeNonCsnl();
   refreshUI();
@@ -4700,21 +4804,22 @@ function startAutoRefresh() {
   // arrives (or a cached copy exists) refreshUI() adds the Final Exam badges.
   loadAssessments().then(() => refreshUI()).catch(() => {});
   if (cachedCount > 0) {
-    els.bootSub.textContent = `Restored ${cachedCount} saved timetables. Refreshing from UCD…`;
-    els.bootCountText.textContent = `${cachedCount} cached modules`;
-    els.bootFill.style.width = "100%";
-    els.bootPercent.textContent = "100%";
+    setBootCached(cachedCount, totalModules);
+    els.bootSub.textContent = `Loaded ${cachedCount} saved timetables. Checking UCD for changes…`;
+    await waitForFirstPaint();
     finishBoot();
-    setLoadingStatus("Refreshing live timings from UCD…");
+    setLoadingStatus("Reloading live timings from UCD…");
     try {
       await fetchAllTimings(false, true);
     } catch (e) {
-      setErrorStatus(`Refresh failed: ${e.message}`);
+      setErrorStatus(`Reload failed: ${e.message}`);
     }
   } else {
-    setLoadingStatus("Fetching live timings from UCD…");
+    setLoadingStatus("Loading live timings from UCD…");
     try {
       await fetchAllTimings(false);
+      setBootTimings(totalModules, totalModules);
+      await waitForFirstPaint();
       finishBoot();
     } catch (e) {
       setErrorStatus(`Failed to fetch timings: ${e.message}`);

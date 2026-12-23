@@ -1003,7 +1003,8 @@ test("passed and add-by-code fields are real comboboxes, and free-text passed co
   assert.ok(!/csnl\.has/.test(keptBlock), "a valid passed code outside the catalogue is kept");
   const addCode = functionSource(app, "addModuleByCode");
   assert.match(addCode, /CSNLCore\.isModuleCode\(code\)/);
-  assert.match(addCode, /isn't on the CSNL module list\. Only modules from UCD's CSNL streams page can be added\./);
+  assert.match(addCode, /is not on UCD's CSNL module list, so its card is not shown\. Check the code or search by title\./);
+  assert.match(addCode, /is not a valid module code\. Use letters and 5 digits, for example COMP30960\./);
 });
 
 test("best-plan and credit wording is plain and has no stale yet", async () => {
@@ -1187,4 +1188,149 @@ test("the compare checkbox has a readable screen-reader label and keeps its visi
   assert.match(card, /> compare<\/label>/);
   assert.doesNotMatch(card, /aria-label="Add \$\{esc\(c\.title/);
   assert.ok(!card.includes("cmp</label>"));
+});
+
+// ---------------------------------------------------------------------------
+// Batch G: polish and truthfulness (findings 20, 22, 38, 39, 41, 42, 43)
+// ---------------------------------------------------------------------------
+
+test("G38: the loader stays until the module list and timings have painted", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const wait = functionSource(app, "waitForFirstPaint");
+  assert.match(wait, /requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => resolve\(\)\)\)/);
+  const finish = functionSource(app, "finishBoot");
+  assert.ok(!finish.includes("100%"), "finishBoot must not force a fake 100%");
+  assert.ok(!finish.includes("bootFill"), "finishBoot must not change the progress fill");
+  assert.ok(!finish.includes("bootPercent"), "finishBoot must not change the count pill");
+  const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
+  assert.match(init, /await fetchAllTimings\(false\);\s*setBootTimings\(totalModules, totalModules\);\s*await waitForFirstPaint\(\);\s*finishBoot\(\);/);
+  assert.match(init, /setBootCached\(cachedCount, totalModules\);\s*els\.bootSub\.textContent = `Loaded \$\{cachedCount\} saved timetables\. Checking UCD for changes…`;\s*await waitForFirstPaint\(\);\s*finishBoot\(\);/);
+  const boot = html.slice(html.indexOf('id="boot-screen"'), html.indexOf('id="boot-retry"'));
+  assert.ok(!boot.includes("100%"), "the boot markup must not start at a fake 100%");
+  assert.ok(!app.includes('bootFill.style.width = "100%"'));
+  assert.ok(!app.includes('bootPercent.textContent = "100%"'));
+});
+
+test("G39: boot progress shows real module and timing counts, never a fake percentage", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const load = functionSource(app, "setBootLoading");
+  assert.ok(load.includes("Module list: loading… Timings: waiting"));
+  const timings = functionSource(app, "setBootTimings");
+  assert.ok(timings.includes("Math.round((done / safeTotal) * 100)"));
+  assert.ok(timings.includes("els.bootPercent.textContent = `${done} / ${safeTotal}`;"));
+  assert.ok(timings.includes("Timings fetched: ${done} of ${safeTotal}"));
+  assert.ok(timings.includes("Module list: ${safeTotal} module${safeTotal === 1 ? \"\" : \"s\"}"));
+  const cached = functionSource(app, "setBootCached");
+  assert.ok(cached.includes("Timings cached: ${safeCached} of ${safeTotal}"));
+  assert.ok(cached.includes("els.bootPercent.textContent = `${safeCached} / ${safeTotal}`;"));
+  assert.ok(cached.includes("Checking UCD…"));
+  const fetchStart = app.indexOf("async function fetchAllTimings(");
+  const fetchEnd = app.indexOf("\n}\n", fetchStart);
+  const fetchSrc = app.slice(fetchStart, fetchEnd);
+  assert.ok(fetchSrc.includes("setBootTimings(done, total);"));
+  assert.ok(fetchSrc.includes("${done}/${total}"));
+  assert.ok(fetchSrc.includes("class timings from UCD… 0/${total}"), "a reload must reset the progress text to a real 0 of the total");
+  assert.ok(!fetchSrc.includes("100%"), "fetch progress must come from the real batch count");
+  assert.ok(!fetchSrc.includes("bootPercent"), "fetch progress must not write a raw percentage");
+  assert.match(html, /<div id="boot-percent" class="boot-percent" aria-hidden="true">Loading<\/div>/);
+  assert.match(html, /<span id="boot-count-text">Module list: loading… Timings: waiting<\/span>/);
+});
+
+test("G41: the footer keeps student trust links and drops internal developer files", async () => {
+  const html = await read("index.html");
+  const footer = html.match(/<div class="footnote">[\s\S]*?<\/div>/);
+  assert.ok(footer, "the page must keep its footnote");
+  const text = footer[0];
+  for (const link of ["About", "Contact", "Privacy"]) {
+    assert.ok(text.includes(`>${link}</a>`), `the footnote must keep ${link}`);
+  }
+  assert.ok(!text.includes("Sitemap") && !text.includes("/sitemap.xml"), "sitemap.xml is a file, not a student link");
+  assert.ok(!text.includes("Agent guide") && !text.includes("/llms.txt"), "llms.txt is a file, not a student link");
+});
+
+test("G42: the reload button says it reloads the module list and timings from UCD for this page", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const button = html.match(/<button id="refresh-btn"[\s\S]*?<\/button>/);
+  assert.ok(button, "the reload button must exist");
+  assert.ok(button[0].includes("Reload list + timings"));
+  assert.ok(button[0].includes('title="Reload the module list and class timings from UCD for this page"'));
+  assert.ok(button[0].includes('aria-label="Reload the module list and class timings from UCD for this page"'));
+  assert.ok(!html.includes("Refresh Timings"));
+  const start = app.indexOf("async function reloadModuleListAndTimings()");
+  assert.ok(start > -1, "reloadModuleListAndTimings must exist");
+  const reload = app.slice(start, app.indexOf('els.refreshBtn.addEventListener("click"', start));
+  assert.ok(reload.includes('setLoadingStatus("Reloading module list and timings from UCD…")'));
+  assert.ok(reload.includes("const data = await fetchCatalogueData();"));
+  assert.ok(reload.includes("applyCatalogue(data);"));
+  assert.ok(reload.includes("purgeNonCsnl();"));
+  assert.ok(reload.includes("await fetchAllTimings(true);"));
+  assert.ok(!reload.includes("fetchAllTimings(true).catch"), "reload must await the full result");
+  assert.match(app, /els\.refreshBtn\.addEventListener\("click", \(\) => reloadModuleListAndTimings\(\)\);/);
+  const fetchCat = app.slice(app.indexOf("async function fetchCatalogueData()"), app.indexOf("// Both shapes - the committed array"));
+  assert.ok(fetchCat.includes("await fetch(CATALOGUE_URL)"));
+  assert.ok(fetchCat.includes('await fetch("modules.json")'));
+  const apply = functionSource(app, "applyCatalogue");
+  assert.ok(apply.includes("catalogue.length = 0;"));
+  assert.ok(apply.includes("csnlSet = null;"));
+  assert.match(app, /els\.refreshBtn\.disabled = true;/);
+  assert.match(app, /els\.refreshBtn\.disabled = false;/);
+});
+
+test("G43: Independent, not UCD appears once in visible page copy", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  assert.equal((html.match(/Independent, not UCD/g) || []).length, 1);
+  assert.equal((html.match(/not an official UCD/gi) || []).length, 0);
+  assert.ok(html.includes('<p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD\'s General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>'));
+  assert.ok(!app.includes("not an official UCD service"), "freshness text must not repeat the independence line");
+  assert.ok(!html.includes("an independent planner"), "the guide must not repeat the independence line");
+  const guide = html.slice(html.indexOf('id="how-it-works"'), html.indexOf("</details>", html.indexOf('id="how-it-works"')));
+  assert.ok(guide.includes("It cannot register you for modules."));
+});
+
+test("G20: the exam-free chip shows checking and partial-failure states from real data only", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  assert.match(html, /<button type="button" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count"[^>]*>…<\/strong><\/button>/);
+  assert.ok(!/class="ts-chip ts-examfree hidden"/.test(html), "the chip must show its checking state, not hide");
+  assert.match(html, /<p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"><\/p>/);
+  assert.ok(app.includes("let examMapFailed = false;"));
+  const summary = functionSource(app, "renderTimingSummary");
+  assert.ok(summary.includes("chip.classList.toggle(\"checking\", !examMapLoaded);"));
+  assert.ok(summary.includes("chip.classList.toggle(\"partial\", examMapLoaded && examMapFailed);"));
+  assert.ok(summary.includes("countEl.textContent = \"…\";"));
+  assert.ok(summary.includes("Checking UCD module pages for final exams…"));
+  assert.ok(summary.includes("The Exam-free filter works when this check finishes."));
+  assert.ok(summary.includes("Could not check UCD module pages for final exams. Exam-free uses timetable exam rows only. Reload the page to try again."));
+  assert.ok(summary.includes("chip.classList.remove(\"hidden\");"));
+  const isExam = functionSource(app, "isExamFreeModule");
+  assert.ok(isExam.includes("if (!examMapLoaded) return false;"));
+  assert.ok(isExam.includes("if (!examMapFailed && examMap && examMap[code]) return false;"));
+  assert.ok(isExam.includes("return !moduleHasExam(data);"));
+  const catchPart = app.slice(app.indexOf("// Service unavailable: keep the real timetable-row signal only"), app.indexOf("function renderTimingNotice", app.indexOf("// Service unavailable: keep the real timetable-row signal only")));
+  assert.ok(catchPart.includes("examMap = null;"));
+  assert.ok(catchPart.includes("examMapFailed = true;"));
+  assert.ok(!catchPart.includes("map[code] = true;"), "a failed check must not snapshot an empty timetable");
+  assert.ok(app.includes("No exam-free modules found in timetable exam rows. Exam data is partial; reload the page to try again."));
+  assert.ok(app.includes("Checking UCD module pages for final exams… This can take a few seconds."));
+});
+
+test("G22: add-by-code wording says what it does, what a valid code is and what happens off-list", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  assert.match(html, /aria-label="Find a module on the CSNL list by code"/);
+  assert.match(html, /placeholder="CSNL code, e.g. COMP30960"/);
+  assert.match(html, /aria-describedby="add-code-hint add-code-error"/);
+  assert.match(html, /id="add-code-btn"[^>]*title="Open this module's card in the list\. This does not add the module\.">Go to<\/button>/);
+  assert.ok(html.includes("Type a CSNL module code (letters and 5 digits, for example COMP30960) and press Go to."));
+  assert.ok(html.includes("This opens that module's card in the list; it does not add the module."));
+  assert.ok(html.includes("A valid code that is not on UCD's CSNL list shows an error and changes nothing."));
+  const add = functionSource(app, "addModuleByCode");
+  assert.ok(add.includes("is not a valid module code. Use letters and 5 digits, for example COMP30960."));
+  assert.ok(add.includes("is not on UCD's CSNL module list, so its card is not shown. Check the code or search by title."));
+  assert.ok(!add.includes("Only modules from UCD's CSNL streams page can be added."));
+  assert.ok(!add.includes("esc(rawCode"), "the error helper uses textContent, so the code must not be HTML-escaped twice");
 });
