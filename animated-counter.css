@@ -8,7 +8,9 @@
  * counter sits in a line of text without changing the line's height.
  */
 
-.ac {
+/* Only the counter host: the analytics chart kit also uses an `.ac` class, so
+ * a bare `.ac` rule here would rewrite the chart host's layout. */
+.ac-counter {
   display: inline-flex;
   align-items: baseline;
   white-space: nowrap;

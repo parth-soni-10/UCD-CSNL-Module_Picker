@@ -582,8 +582,7 @@ a {
 .badge,
 .ui-badge,
 .plan-badge,
-.plan-kind-note,
-.cs-progress-tag {
+.plan-kind-note {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-mono);
@@ -599,8 +598,7 @@ a {
 }
 
 .badge.live,
-.badge.core,
-.ui-badge.accent {
+.badge.core {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -1321,7 +1319,6 @@ select.input {
   color: var(--text-2);
 }
 
-.off-note,
 .exam-why {
   font-size: 12px;
   color: var(--text-2);
@@ -2942,11 +2939,10 @@ select.input {
   }
   .timing-summary,
   .timing-summary[data-rubber-segment] {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    min-height: 48px;
-    padding: 2px 0;
+    flex-wrap: wrap;
+    overflow: visible;
+    min-height: 0;
+    padding: 2px 0 6px;
     top: calc(var(--topbar-h, 105px) + var(--credits-bar-h, 48px) + var(--compare-bar-h, 0px));
     z-index: 44;
     scrollbar-width: none;

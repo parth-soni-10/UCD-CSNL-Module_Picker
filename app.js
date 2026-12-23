@@ -682,16 +682,16 @@ function friendlyFailure(reason) {
   const m = r.match(/HTTP (\d{3})/);
   if (m) {
     const code = parseInt(m[1], 10);
-    if (code === 429) return "UCD is rate-limiting requests. Wait a moment and retry";
-    if (code === 408 || code === 504) return "UCD's timetable service timed out. Retry";
-    if (code >= 500) return `UCD's timetable service returned an error (HTTP ${code}). Retry`;
-    return `UCD rejected the request (HTTP ${code}). Retry`;
+    if (code === 429) return "UCD is rate-limiting requests. Wait a moment.";
+    if (code === 408 || code === 504) return "UCD's timetable service timed out.";
+    if (code >= 500) return `UCD's timetable service returned an error (HTTP ${code}).`;
+    return `UCD rejected the request (HTTP ${code}).`;
   }
   if (/failed to fetch|networkerror|load failed|net::/i.test(r)) {
-    return "No response from UCD. Check your internet connection, or UCD may be down. Retry";
+    return "No response from UCD. Check your internet connection, or UCD may be down.";
   }
-  if (/abort|timeout/i.test(r)) return "The request timed out. Retry";
-  return r || "Unknown error. Retry";
+  if (/abort|timeout/i.test(r)) return "The request timed out.";
+  return r || "Unknown error.";
 }
 
 // Re-fetch a single module that failed to load, bypassing the server cache.
@@ -974,7 +974,7 @@ function updateCsnlBadge() {
     els.csnlBadge.classList.remove("warn");
     els.csnlBadge.title =
       "Verified against UCD's CSNL streams page" +
-      (catalogueMeta.pageUpdated ? ` (updated ${catalogueMeta.pageUpdated})` : "") +
+      (catalogueMeta.pageUpdated ? ` (updated ${formatUcdDate(catalogueMeta.pageUpdated)})` : "") +
       ". Only modules on that list are offered.";
   } else {
     els.csnlBadge.classList.add("warn");
@@ -1030,6 +1030,19 @@ function refreshUI() {
 
 // "How live is this data?" - one quiet line under the timetable footnote:
 // when UCD's payload was generated and when the exam map was last built.
+// UCD publishes its page date as DD/MM/YYYY. Show it with the month name so a
+// reader never has to guess the order (11/09/2026 is 11 Sep 2026, not 9 Nov).
+function formatUcdDate(text) {
+  const raw = String(text || "").trim();
+  const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return raw;
+  const day = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (!day || !month || month > 12) return raw;
+  return `${day} ${names[month - 1]} ${m[3]}`;
+}
+
 function renderDataFreshness() {
   const el = els.freshness;
   if (!el) return;
@@ -1050,7 +1063,7 @@ function renderDataFreshness() {
     const a = serviceHealth.assessments || {};
     if (a.ok && a.generatedAt) bits.push(`exam data checked ${ago(Date.parse(a.generatedAt))}`);
     else if (a.ok === false) bits.push("exam data unavailable");
-    if (serviceHealth.verified) bits.push(`UCD CSNL list updated ${serviceHealth.pageUpdated || ""}`.trim());
+    if (serviceHealth.verified) bits.push(`UCD CSNL list updated ${formatUcdDate(serviceHealth.pageUpdated)}`.trim());
   } else if (lastAssessAt) {
     bits.push(`exam data checked ${ago(lastAssessAt)}`);
   }
@@ -1146,9 +1159,11 @@ function renderCompareBar() {
     return;
   }
   els.compareBar.classList.remove("hidden");
+  const ready = comparePick.size >= 2;
   els.compareBar.innerHTML =
     `<span>${comparePick.size} module${comparePick.size > 1 ? "s" : ""} picked to compare</span>` +
-    `<button class="btn btn-primary btn-compare-go" type="button">Compare modules</button>` +
+    (ready ? "" : `<span class="compare-hint">Pick at least 2 modules to compare.</span>`) +
+    `<button class="btn btn-primary btn-compare-go" type="button"${ready ? "" : " disabled"}>Compare modules</button>` +
     `<button class="btn btn-ghost btn-compare-clear" type="button">Clear comparison</button>`;
   syncStickyHeights();
 }
@@ -1227,7 +1242,10 @@ if (els.compareBar) {
   els.compareBar.addEventListener("click", (e) => {
     if (e.target.closest(".btn-compare-go")) {
       renderCompareTable();
-      els.compareTable.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      if (!els.compareTable.classList.contains("hidden")) {
+        els.compareTable.focus({ preventScroll: true });
+        els.compareTable.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      }
     } else if (e.target.closest(".btn-compare-clear")) {
       comparePick.clear();
       document.querySelectorAll(".cmp-toggle").forEach((t) => (t.checked = false));
@@ -1242,7 +1260,9 @@ if (els.compareBar) {
 // [ / ] step through visible module cards. Skips when typing in a field.
 document.addEventListener("keydown", (e) => {
   const tag = (e.target.tagName || "").toLowerCase();
-  const typing = tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable;
+  // A focused checkbox or radio is not a text field: C, / and [ ] still work there.
+  const control = tag === "input" && ["checkbox", "radio", "button", "submit", "reset"].includes((e.target.type || "").toLowerCase());
+  const typing = !control && (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable);
   if (e.key === "/" && !typing) {
     e.preventDefault();
     els.search.focus();
@@ -1258,6 +1278,14 @@ document.addEventListener("keydown", (e) => {
     }
     if (!typing) els.search.blur();
     return;
+  }
+  if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "c") {
+    const go = els.compareBar && els.compareBar.querySelector(".btn-compare-go");
+    if (go && !go.disabled) {
+      e.preventDefault();
+      go.focus();
+      return;
+    }
   }
   if (typing || e.ctrlKey || e.metaKey || e.altKey || !(e.key === "[" || e.key === "]")) return;
   const cards = [...document.querySelectorAll(".course-card")].filter((c) => c.offsetParent);

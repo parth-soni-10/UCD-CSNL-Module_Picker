@@ -213,7 +213,7 @@
               <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
             </svg>
           </button>
-          <button id="refresh-btn" class="btn btn-secondary" title="Reload the module list and class timings from UCD for this page" aria-label="Reload the module list and class timings from UCD for this page">
+          <button id="refresh-btn" class="btn btn-secondary" title="Reload the module list and class timings from UCD for this page" aria-label="Reload list + timings from UCD for this page">
             <span class="refresh-btn-glyph" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
@@ -304,7 +304,7 @@
           <div class="best-plan-intro">
             <p class="plan-hint">
               Tick the modules you are considering in Available Modules below, then press the button.
-              Builds the plan for you from the modules you have ticked, your semester and the
+              It builds the plan for you from the modules you have ticked, your semester and the
               modules you have already passed. Nothing is typed twice. It meets the CSNL rules
               first, then fills what you still need, then keeps the fewest timetable clashes and
               the fewest class hours.
@@ -515,7 +515,7 @@
             <h2>Selection</h2>
             <!-- The badge is the odometer: app.js still writes the number where it
                  always wrote it, and the counter rolls the digits to meet it. -->
-            <span id="total-credits" class="credits-badge" aria-live="polite" data-animated-counter>0 credits</span>
+            <span id="total-credits" class="credits-badge" role="status" aria-live="polite" data-animated-counter>0 credits</span>
           </div>
           <div id="credits-breakdown" class="credits-breakdown" aria-live="polite"></div>
           <div id="credit-progress" class="credit-progress" aria-live="polite"></div>
@@ -672,7 +672,7 @@
       </aside>
 
       <!-- Module comparison table -->
-      <section id="compare-table" class="compare-table hidden" aria-label="Compare modules"></section>
+      <section id="compare-table" class="compare-table hidden" tabindex="-1" aria-label="Compare modules"></section>
 
       <!-- Weekly timetable -->
       <section class="col-timetable">
@@ -819,6 +819,7 @@
         <dt><kbd>&darr;</kbd> <kbd>&uarr;</kbd></dt><dd>Move through search suggestions, then press <kbd>Enter</kbd> to jump to a module.</dd>
         <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next visible module card. Works when you are not typing in a field.</dd>
                         <dt><kbd>Esc</kbd></dt><dd>Close an open tooltip, the Compare modules bar, or the search suggestions.</dd>
+        <dt><kbd>C</kbd></dt><dd>Jump to the Compare modules button when 2 or more modules are picked to compare.</dd>
         <dt><kbd>?</kbd></dt><dd>Open this list.</dd>
       </dl>
       <form method="dialog" class="ui-dialog-foot">
@@ -844,6 +845,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=37" defer></script>
+    <script src="app.js?v=38" defer></script>
   </body>
 </html>

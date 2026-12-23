@@ -191,6 +191,29 @@ test("suggestions validates input and stores one record", async () => {
   suggestions.setStore(null);
 });
 
+test("suggestions does not log the visitor's email or message when no store is wired", async () => {
+  suggestions.setStore(null);
+  suggestions._resetRateLimit();
+  const logged = [];
+  const original = console.log;
+  console.log = (...args) => logged.push(args.map(String).join(" "));
+  try {
+    const res = await suggestions.handler({
+      httpMethod: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": "198.51.100.31" },
+      body: new URLSearchParams({ name: "Student Name", email: "private.student@example.com", suggestion: "Please fix my private note" }).toString(),
+    });
+    assert.equal(res.statusCode, 200);
+  } finally {
+    console.log = original;
+  }
+  const text = logged.join("\n");
+  assert.ok(text.includes("no store backend wired"), "the warning still says the store is missing");
+  assert.ok(!text.includes("private.student@example.com"), "email must not be logged");
+  assert.ok(!text.includes("Please fix my private note"), "suggestion text must not be logged");
+  assert.ok(!text.includes("Student Name"), "name must not be logged");
+});
+
 test("suggestions limits one IP to 8 submissions per 10 minutes", async () => {
   suggestions.setStore(memoryStore());
   suggestions._resetRateLimit();

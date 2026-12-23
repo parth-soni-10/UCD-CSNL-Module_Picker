@@ -1099,7 +1099,7 @@ test("the sticky bars stack in their own rows and measured heights keep them fro
   const block = ui.slice(ui.indexOf("/* Finding 34:"), ui.indexOf("/*Finding 35", ui.indexOf("/* Finding 34:")));
   assert.match(block, /\.compare-bar\s*\{[^}]*top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\)\);[^}]*z-index:\s*45;/);
   assert.match(block, /\.timing-summary[\s\S]*?top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\) \+ var\(--compare-bar-h, 0px\)\);[^}]*z-index:\s*44;/);
-  assert.match(block, /flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/);
+  assert.match(block, /flex-wrap:\s*wrap;[^}]*overflow:\s*visible;/);
   assert.match(block, /scroll-padding-top:\s*calc\(var\(--topbar-h, 105px\) \+ var\(--credits-bar-h, 48px\) \+ var\(--compare-bar-h, 0px\) \+ 60px\)/);
   assert.match(block, /\.course-card,[\s\S]*?scroll-margin-top:/);
 });
@@ -1172,7 +1172,8 @@ test("bracket shortcuts focus the visible module card they step to and skip text
   const handlerStart = app.indexOf('document.addEventListener("keydown"');
   assert.ok(handlerStart > -1);
   const handler = app.slice(handlerStart, app.indexOf("// Fills the print-only header", handlerStart));
-  assert.match(handler, /const typing = tag === "input" \|\| tag === "textarea" \|\| tag === "select" \|\| e\.target\.isContentEditable;/);
+  assert.ok(handler.includes('["checkbox", "radio", "button", "submit", "reset"].includes((e.target.type || "").toLowerCase())'), "checkboxes and buttons do not count as typing");
+  assert.match(handler, /const typing = !control && \(tag === "input" \|\| tag === "textarea" \|\| tag === "select" \|\| e\.target\.isContentEditable\);/);
   assert.ok(handler.includes('if (typing || e.ctrlKey || e.metaKey || e.altKey || !(e.key === "[" || e.key === "]")) return;'));
   assert.match(handler, /const activeCard = document\.activeElement\?\.closest\?\.\("\.course-card"\);/);
   assert.match(handler, /target\.focus\(\{ preventScroll: true \}\);/);
@@ -1257,7 +1258,8 @@ test("G42: the reload button says it reloads the module list and timings from UC
   assert.ok(button, "the reload button must exist");
   assert.ok(button[0].includes("Reload list + timings"));
   assert.ok(button[0].includes('title="Reload the module list and class timings from UCD for this page"'));
-  assert.ok(button[0].includes('aria-label="Reload the module list and class timings from UCD for this page"'));
+  assert.ok(button[0].includes('aria-label="Reload list + timings from UCD for this page"'));
+  assert.ok("Reload list + timings from UCD for this page".includes("Reload list + timings"), "the visible label is part of the accessible name");
   assert.ok(!html.includes("Refresh Timings"));
   const start = app.indexOf("async function reloadModuleListAndTimings()");
   assert.ok(start > -1, "reloadModuleListAndTimings must exist");
@@ -1333,4 +1335,114 @@ test("G22: add-by-code wording says what it does, what a valid code is and what 
   assert.ok(add.includes("is not on UCD's CSNL module list, so its card is not shown. Check the code or search by title."));
   assert.ok(!add.includes("Only modules from UCD's CSNL streams page can be added."));
   assert.ok(!add.includes("esc(rawCode"), "the error helper uses textContent, so the code must not be HTML-escaped twice");
+});
+
+// ---------------------------------------------------------------------------
+// Continuous audit: follow-ups, accessibility, 390/320 layout, states, copy
+// ---------------------------------------------------------------------------
+
+test("audit: the reload button visible label is part of its accessible name", async () => {
+  const html = await read("index.html");
+  const button = html.match(/<button id="refresh-btn"[\s\S]*?<\/button>/);
+  assert.ok(button);
+  const aria = button[0].match(/aria-label="([^"]+)"/);
+  assert.ok(aria, "the button has an aria-label");
+  assert.ok(aria[1].includes("Reload list + timings"), "axe label-content-name-mismatch must stay fixed");
+});
+
+test("audit: the credits counter has a role that supports its aria-label", async () => {
+  const html = await read("index.html");
+  assert.match(html, /<span id="total-credits" class="credits-badge" role="status" aria-live="polite" data-animated-counter>/);
+});
+
+test("audit: compare needs two modules, explains why, moves focus and has a shortcut", async () => {
+  const app = await read("app.js");
+  const html = await read("index.html");
+  const bar = functionSource(app, "renderCompareBar");
+  assert.ok(bar.includes("const ready = comparePick.size >= 2;"));
+  assert.ok(bar.includes("Pick at least 2 modules to compare."));
+  assert.ok(bar.includes('${ready ? "" : " disabled"}>Compare modules</button>'));
+  const click = app.slice(app.indexOf('els.compareBar.addEventListener("click"'), app.indexOf("// --- keyboard pass"));
+  assert.ok(click.includes("els.compareTable.focus({ preventScroll: true });"));
+  assert.ok(click.includes('if (!els.compareTable.classList.contains("hidden"))'));
+  assert.match(html, /<section id="compare-table" class="compare-table hidden" tabindex="-1" aria-label="Compare modules">/);
+  assert.match(html, /<dt><kbd>C<\/kbd><\/dt><dd>Jump to the Compare modules button when 2 or more modules are picked to compare\.<\/dd>/);
+  const keys = app.slice(app.indexOf("// --- keyboard pass"), app.indexOf("// Fills the print-only header"));
+  assert.ok(keys.includes('e.key.toLowerCase() === "c"'));
+  assert.ok(keys.includes("if (go && !go.disabled)"));
+  assert.ok(keys.includes('["checkbox", "radio", "button", "submit", "reset"].includes((e.target.type || "").toLowerCase())'), "shortcuts must still work while a compare checkbox has focus");
+});
+
+test("audit: the animated counter no longer hijacks the analytics chart .ac class", async () => {
+  const counterCss = await read("animated-counter.css");
+  const counterJs = await read("animated-counter.js");
+  const chartCss = await read("analytics-chart.css");
+  assert.doesNotMatch(counterCss, /^\.ac\s*\{/m, "no bare .ac host rule may leak into the chart");
+  assert.match(counterCss, /\.ac-counter\s*\{/);
+  assert.ok(counterJs.includes("host.classList.add('ac-counter');"));
+  assert.doesNotMatch(counterJs, /host\.classList\.add\('ac'\)/);
+  assert.match(chartCss, /^\.ac\s*\{[^}]*display:\s*block;/m);
+});
+
+test("audit: phone CSS wraps long stream labels, status chips and the 320 px action row", async () => {
+  const css = await read("styles.css");
+  const ui = await read("ui.css");
+  const narrow = css.slice(css.indexOf("@media (max-width: 720px)"));
+  assert.match(narrow, /\.theme-label\s*\{[^}]*white-space:\s*normal;[^}]*overflow:\s*visible;[^}]*text-overflow:\s*clip;/);
+  assert.match(ui, /\.timing-summary,\n  \.timing-summary\[data-rubber-segment\]\s*\{[^}]*flex-wrap:\s*wrap;[^}]*overflow:\s*visible;/);
+  assert.match(css, /@media \(max-width: 360px\)\s*\{\s*\.timetable-tools \.row\s*\{[^}]*flex-wrap:\s*wrap;/);
+  assert.match(css, /\.timetable-tools #clear-btn,\s*\.timetable-tools #delete-timetable-btn\s*\{[^}]*flex:\s*1 1 100%;/);
+});
+
+test("audit: failure copy leaves the Retry word to the button", async () => {
+  const app = await read("app.js");
+  const fail = functionSource(app, "friendlyFailure");
+  assert.doesNotMatch(fail, /Retry/, "the adjacent Retry button is the only Retry label");
+  assert.match(functionSource(app, "renderCourseCard"), /<button class="retry-module" data-code="\$\{esc\(c\.code\)\}">Retry<\/button>/);
+});
+
+test("audit: the UCD list date is written with a month name, not DD/MM/YYYY", async () => {
+  const app = await read("app.js");
+  const src = functionSource(app, "formatUcdDate");
+  const formatUcdDate = new Function(`return (${src});`)();
+  assert.equal(formatUcdDate("11/09/2026"), "11 Sep 2026");
+  assert.equal(formatUcdDate("10/12/2026"), "10 Dec 2026");
+  assert.equal(formatUcdDate("2026-12-23"), "2026-12-23");
+  assert.equal(formatUcdDate(""), "");
+  const fresh = functionSource(app, "renderDataFreshness");
+  assert.ok(fresh.includes("formatUcdDate(serviceHealth.pageUpdated)"));
+  assert.ok(app.includes("formatUcdDate(catalogueMeta.pageUpdated)"));
+});
+
+test("audit: doc pages and agent copy use the current reload label and plain wording", async () => {
+  const about = await read("about.html");
+  const contact = await read("contact.html");
+  const privacy = await read("privacy.html");
+  const agent = await read("functions/_agent-docs.js");
+  const html = await read("index.html");
+  for (const [name, text] of [["about.html", about], ["contact.html", contact], ["privacy.html", privacy], ["functions/_agent-docs.js", agent], ["index.html", html]]) {
+    assert.ok(!text.includes("Refresh Timings"), `${name} must not name the old button label`);
+  }
+  assert.ok(about.includes("from 5 to 120 credits"));
+  assert.ok(!about.includes("at any 5–120 credit target"));
+  assert.ok(contact.includes("Suggestions</strong> tab in the side panel"));
+  assert.ok(html.includes("It builds the plan for you"));
+});
+
+test("audit: doc page footers keep student links and drop internal files", async () => {
+  for (const name of ["about.html", "contact.html", "privacy.html"]) {
+    const html = await read(name);
+    const footer = html.slice(html.indexOf('<footer class="doc-footnote">'));
+    assert.ok(footer.length > 0, `${name} has a footer`);
+    assert.ok(!footer.includes("Sitemap") && !footer.includes("/sitemap.xml"), `${name} footer must not link sitemap.xml`);
+    assert.ok(!footer.includes("Agent guide") && !footer.includes("/llms.txt"), `${name} footer must not link llms.txt`);
+  }
+});
+
+test("audit: unused legacy CSS selectors are removed", async () => {
+  const css = await read("styles.css");
+  const ui = await read("ui.css");
+  for (const dead of [".import-label", ".ni-field", ".pref .ni ", ".cs-progress-tag", ".off-note", ".ui-badge.accent"]) {
+    assert.ok(!css.includes(dead) && !ui.includes(dead), `${dead.trim()} must be gone`);
+  }
 });
