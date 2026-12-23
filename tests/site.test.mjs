@@ -417,7 +417,9 @@ test("mobile speed: component CSS stays off the render-blocking path", async () 
   assert.match(html, /<link rel="stylesheet" href="styles\.css" \/>/);
   assert.match(html, /<link rel="stylesheet" href="ui\.css" \/>/);
   assert.ok(app.includes('link[rel="stylesheet"][media="print"]'), "app.js finds the deferred stylesheets");
-  assert.match(app, /requestAnimationFrame\(\(\) => setTimeout\(enableDeferredStyles, 0\)\);/);
+  assert.match(app, /afterFirstPaint\(enableDeferredStyles\);/);
+  assert.match(app, /function afterFirstPaint\(callback\)/, "deferred work waits for the real first paint");
+  assert.ok(app.includes('performance.getEntriesByType("paint")'), "uses the paint timing entry");
 });
 
 test("mobile speed: the first-load Geist fonts are subset to the site's glyphs", async () => {
@@ -456,7 +458,7 @@ test("mobile speed: component scripts load after the first frame", async () => {
   }
   assert.match(app, /querySelectorAll\("script\[data-defer-component\]\[src\]"\)/);
   assert.match(app, /document\.body\.appendChild\(script\)/);
-  assert.match(app, /requestAnimationFrame\(\(\) => setTimeout\(\(\) => \{\s*loadDeferredComponents\(\)\.then/);
+  assert.match(app, /afterFirstPaint\(\(\) => \{\s*loadDeferredComponents\(\)\.then/);
   assert.ok(app.includes("function attachStepper()"), "stepper attach can run after the scripts arrive");
   assert.ok(app.includes("function mountTimeUndo()"), "undo mount can run after the scripts arrive");
   assert.ok(app.includes("if (timeUndoMounted || !window.TimeUndo) return;"), "undo mount waits for its script");
