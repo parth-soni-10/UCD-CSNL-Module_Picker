@@ -104,7 +104,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const ui = html.indexOf('src="ui.js"');
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=41/);
+  assert.match(html, /app\.js\?v=42/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);

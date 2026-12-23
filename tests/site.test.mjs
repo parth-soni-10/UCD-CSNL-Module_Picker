@@ -399,3 +399,23 @@ test("the ui.css phone block raises the interactive controls that styles.css can
   assert.match(bodyFor(".module-link").join(""), /padding-block:\s*14px/);
   assert.match(bodyFor(".footnote a").join(""), /padding:\s*0 6px/);
 });
+
+test("mobile speed: component CSS stays off the render-blocking path", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  for (const file of [
+    "glide-select.css", "jelly-radio.css", "analytics-chart.css", "rubber-segment.css",
+    "squish-switch.css", "swipe-row.css", "animated-counter.css", "comet-dial.css",
+    "time-undo.css", "stepper.css", "inline-menu.css", "switch-mode.css",
+  ]) {
+    assert.match(
+      html,
+      new RegExp(`<link rel="stylesheet" href="${file.replace(".", "\\.")}" media="print" />`),
+      `${file} must not block first paint`
+    );
+  }
+  assert.match(html, /<link rel="stylesheet" href="styles\.css" \/>/);
+  assert.match(html, /<link rel="stylesheet" href="ui\.css" \/>/);
+  assert.ok(app.includes('link[rel="stylesheet"][media="print"]'), "app.js finds the deferred stylesheets");
+  assert.match(app, /requestAnimationFrame\(\(\) => setTimeout\(enableDeferredStyles, 0\)\);/);
+});

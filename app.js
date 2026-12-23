@@ -4826,6 +4826,18 @@ function startAutoRefresh() {
   });
 }
 
+// Component stylesheets are fetched with media="print" so they do not block
+// the loader's first paint. Switch them on after that first frame, while the
+// loader still covers the page, so the revealed page is fully styled.
+function enableDeferredStyles() {
+  for (const link of document.querySelectorAll('link[rel="stylesheet"][media="print"]')) {
+    link.media = "all";
+  }
+}
+if (document.querySelector('link[rel="stylesheet"][media="print"]')) {
+  requestAnimationFrame(() => setTimeout(enableDeferredStyles, 0));
+}
+
 (async function init() {
   loadState();
   readUrlParams();

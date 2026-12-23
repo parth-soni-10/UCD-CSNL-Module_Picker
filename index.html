@@ -136,19 +136,22 @@
     <link rel="preload" href="fonts/Newsreader-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <!-- The component's own defaults load first so the host stylesheet, which
-         maps the --gs-* variables onto this site's tokens, can win. -->
-    <link rel="stylesheet" href="glide-select.css" />
-    <link rel="stylesheet" href="jelly-radio.css" />
-    <link rel="stylesheet" href="analytics-chart.css" />
-    <link rel="stylesheet" href="rubber-segment.css" />
-    <link rel="stylesheet" href="squish-switch.css" />
-    <link rel="stylesheet" href="swipe-row.css" />
-    <link rel="stylesheet" href="animated-counter.css" />
-    <link rel="stylesheet" href="comet-dial.css" />
-    <link rel="stylesheet" href="time-undo.css" />
-    <link rel="stylesheet" href="stepper.css" />
-    <link rel="stylesheet" href="inline-menu.css" />
-    <link rel="stylesheet" href="switch-mode.css" />
+         maps the --gs-* variables onto this site's tokens, can win. They are
+         fetched with a non-matching media so they never block the loader's
+         first paint; app.js switches them on after the first frame, before the
+         loader clears, so the page is fully styled when it is revealed. -->
+    <link rel="stylesheet" href="glide-select.css" media="print" />
+    <link rel="stylesheet" href="jelly-radio.css" media="print" />
+    <link rel="stylesheet" href="analytics-chart.css" media="print" />
+    <link rel="stylesheet" href="rubber-segment.css" media="print" />
+    <link rel="stylesheet" href="squish-switch.css" media="print" />
+    <link rel="stylesheet" href="swipe-row.css" media="print" />
+    <link rel="stylesheet" href="animated-counter.css" media="print" />
+    <link rel="stylesheet" href="comet-dial.css" media="print" />
+    <link rel="stylesheet" href="time-undo.css" media="print" />
+    <link rel="stylesheet" href="stepper.css" media="print" />
+    <link rel="stylesheet" href="inline-menu.css" media="print" />
+    <link rel="stylesheet" href="switch-mode.css" media="print" />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="ui.css" />
   <meta name="google-site-verification" content="HkazW2pbKNbaIJp901Sa-uoQz8MDAvnu9Sk01uhfFCo">
@@ -845,6 +848,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=41" defer></script>
+    <script src="app.js?v=42" defer></script>
   </body>
 </html>
