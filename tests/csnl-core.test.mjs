@@ -1384,6 +1384,19 @@ test("audit: the animated counter no longer hijacks the analytics chart .ac clas
   assert.match(chartCss, /^\.ac\s*\{[^}]*display:\s*block;/m);
 });
 
+test("audit4: the committed fallback list matches UCD's current CSNL page", async () => {
+  const raw = JSON.parse(await read("modules.json"));
+  const themes = core.parseCatalogue(raw);
+  const courses = themes.flatMap((t) => t.courses);
+  const unique = new Map(courses.map((c) => [c.key, c]));
+  assert.equal(themes.length, 5);
+  assert.equal(courses.length, 76);
+  assert.equal(unique.size, 69);
+  assert.equal([...unique.values()].reduce((sum, c) => sum + c.credits, 0), 385);
+  assert.ok(unique.has("COMP47480"), "Contemporary Software Development is on the real UCD list");
+  assert.ok(!unique.has("EEEN40280"), "EEEN40280 is not on the current UCD CSNL page");
+});
+
 test("audit3: stepper.js has no defined-but-never-called setBusy helper", async () => {
   const stepper = await read("stepper.js");
   assert.doesNotMatch(stepper, /function setBusy\b/);

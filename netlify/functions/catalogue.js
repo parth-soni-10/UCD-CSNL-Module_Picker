@@ -78,7 +78,10 @@ function parseStreamTable(tbl, stream, kind) {
   if (!tbl) return;
   const rows = tbl.split(/<tr[^>]*>/).slice(1);
   for (const row of rows) {
-    const codeM = row.match(/ucd\.ie\/modules\/([A-Za-z0-9]+)/i);
+    // Most rows link to ucd.ie/modules/CODE; a few only have a hub.ucd.ie
+    // link whose code sits in the MODULE= query parameter.
+    const codeM = row.match(/ucd\.ie\/modules\/([A-Za-z0-9]+)/i) ||
+      row.match(/[?&](?:amp;)?MODULE=([A-Za-z0-9]+)/i);
     if (!codeM) continue;
     const tds = row.split(/<td[^>]*>/).slice(1).map(cleanCellTagsTight);
     const linkM = row.match(/title="Go to '([^']+)'/);
@@ -349,6 +352,17 @@ function markStale(stored) {
   };
 }
 
+function catalogueCodeSet(themes) {
+  const set = new Set();
+  for (const t of themes || []) {
+    for (const c of t.courses || []) {
+      if (!c || !c.name) continue;
+      set.add(parenCodeAsWritten(c.name).toUpperCase());
+    }
+  }
+  return set;
+}
+
 async function getCatalogue(opts) {
   const force = opts && opts.force;
   const targetYear = currentCatalogueYear();
@@ -361,7 +375,13 @@ async function getCatalogue(opts) {
     try {
       const html = await fetchText(NL_STREAMS_URL);
       const { streams, pageUpdated } = parseNlStreams(html);
-      if (stored.pageUpdated === pageUpdated) {
+      // Compare the actual codes too: UCD can add or remove a row without
+      // changing the page_last_update stamp, and a stored list that misses a
+      // row must be rebuilt rather than trusted just because the stamp matched.
+      const storedCodes = catalogueCodeSet(stored.themes);
+      const pageCodes = new Set(streams.flatMap((s) => s.modules.map((m) => m.code.toUpperCase())));
+      const sameCodes = storedCodes.size === pageCodes.size && [...pageCodes].every((code) => storedCodes.has(code));
+      if (stored.pageUpdated === pageUpdated && sameCodes) {
         // Page unchanged - but if this stored catalogue predates the
         // assessment export (v8) it lacks c.assessments. Backfill from the
         // stored assessment map (peek only) instead of serving rows forever

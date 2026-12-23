@@ -59,6 +59,70 @@ test("parseNlStreams reads the streams table, title and duplicate rows", async (
   assert.equal(built.themes[0].courses[1].comments, "Optional note");
 });
 
+test("parseNlStreams reads a module linked through hub.ucd.ie and keeps its credits", () => {
+  const html = `<!doctype html><html><body>
+    <script>var settings = { 'page_last_update': '11/09/2026' };</script>
+    <article class="accordion-item">
+      <h2><button class="accordion-button">Software Engineering</button></h2>
+      <div class="accordion-body">
+        <p>Optional Modules</p>
+        <table>
+          <tr>
+            <td><a href="https://hub.ucd.ie/usis/!W_HU_MENU.P_PUBLISH?p_tag=MODULE&amp;MODULE=COMP47480" target="_blank" rel="noopener" title="Go to 'Contemporary Software Development (COMP47480)' page">Contemporary Software Development (COMP47480)</a></td>
+            <td>2</td>
+            <td>5</td>
+            <td>&nbsp;</td>
+          </tr>
+        </table>
+      </div>
+    </article>
+  </body></html>`;
+  const { streams, pageUpdated } = catalogue.parseNlStreams(html);
+  assert.equal(pageUpdated, "11/09/2026");
+  assert.equal(streams.length, 1);
+  assert.deepEqual(streams[0].modules.map((m) => [m.code, m.title, m.kind, m.credits, m.semester]), [
+    ["COMP47480", "Contemporary Software Development", "optional", 5, "2"],
+  ]);
+  const built = catalogue.buildFromStreams(streams, pageUpdated);
+  assert.equal(built.verified, true);
+  assert.equal(built.themes[0].courses[0].name, "Contemporary Software Development (COMP47480)");
+});
+
+test("a stored catalogue that misses a page code is rebuilt even when pageUpdated matches", async () => {
+  const savedFetch = globalThis.fetch;
+  const store = memoryStore();
+  catalogue.setStore(store);
+  const html = await fixture("nlstreams.html");
+  const old = {
+    v: 8,
+    year: 9999,
+    pageUpdated: "10/12/2026",
+    verified: true,
+    themes: [{
+      theme: "Artificial Intelligence",
+      courses: [
+        { name: "Artificial/Human Intelligence (COMP41760)", credits: 5, kind: "core", semester: "Autumn" },
+        { name: "Generative AI & Language Models (COMP47980)", credits: 5, kind: "optional", semester: "Spring" },
+      ],
+    }],
+  };
+  await store.set("csnl-catalogue", "modules", old);
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("nlstreams")) return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+    return new Response("unavailable", { status: 500 });
+  };
+  try {
+    const fresh = await catalogue.getCatalogue();
+    const codes = fresh.themes.flatMap((t) => t.courses.map((c) => c.name));
+    assert.ok(codes.some((name) => name.includes("COMP40370")), "the missing page module is added back");
+    const saved = await store.get("csnl-catalogue", "modules");
+    assert.ok(saved.themes.some((t) => t.courses.some((c) => c.name.includes("COMP40370"))), "the rebuilt list is stored");
+  } finally {
+    globalThis.fetch = savedFetch;
+    catalogue.setStore(null);
+  }
+});
+
 test("parseSearchResults and parseTimetable read the CM802/CM801 fixtures", async () => {
   const searchHtml = await fixture("timetable-search.html");
   const parsed = timetable.parseSearchResults(searchHtml);
