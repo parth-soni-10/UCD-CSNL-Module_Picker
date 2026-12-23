@@ -718,7 +718,10 @@ async function fetchAllTimings(fresh, refreshAll) {
   const codes = [];
   for (const code of curatedCodes()) if (!live.has(code)) codes.push(code);
 
-  if (codes.length === 0 && !fresh && !refreshAll) return;
+  if (codes.length === 0 && !fresh && !refreshAll) {
+    refreshUI();
+    return;
+  }
 
   const toFetch = fresh || refreshAll ? curatedCodes() : codes;
   const total = toFetch.length;
@@ -772,7 +775,10 @@ async function fetchAllTimings(fresh, refreshAll) {
       } finally {
         done += batch.length;
         setProgress();
-        refreshUI();
+        // While the boot loader covers the page, one full render after all
+        // batches is enough. Re-rendering the whole page after every partial
+        // batch would only burn the main thread behind the loader.
+        if (els.bootScreen.classList.contains("done")) refreshUI();
         saveTimingsCache(); // keep the browser cache current as results land
       }
     }
@@ -4846,7 +4852,10 @@ function startAutoRefresh() {
   // instantly on repeat visits, then reload from UCD in the background.
   const cachedCount = loadTimingsCache();
   purgeNonCsnl();
-  refreshUI();
+  // With saved timetables the page can paint at once. On a fresh visit the
+  // loader stays up, so the single render inside fetchAllTimings paints the
+  // module list and the live timings together.
+  if (cachedCount > 0) refreshUI();
   // Pull the module-page exam map without blocking first paint; when it
   // arrives (or a cached copy exists) refreshUI() adds the Final Exam badges.
   loadAssessments().then(() => refreshUI()).catch(() => {});
