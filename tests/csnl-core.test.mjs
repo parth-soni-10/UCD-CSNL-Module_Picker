@@ -1384,6 +1384,12 @@ test("audit: the animated counter no longer hijacks the analytics chart .ac clas
   assert.match(chartCss, /^\.ac\s*\{[^}]*display:\s*block;/m);
 });
 
+test("audit3: stepper.js has no defined-but-never-called setBusy helper", async () => {
+  const stepper = await read("stepper.js");
+  assert.doesNotMatch(stepper, /function setBusy\b/);
+  assert.doesNotMatch(stepper, /data-stp-busy/);
+});
+
 test("audit: the level chart follows a resize after a re-render and keeps its hidden tooltip inside the box", async () => {
   const chartSrc = await read("analytics-chart.js");
   const observed = [];
