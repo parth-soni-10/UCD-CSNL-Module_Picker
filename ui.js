@@ -52,14 +52,45 @@
         if (!selected || !selected.offsetWidth) return;
         list.style.setProperty("--pt-x", selected.offsetLeft + "px");
         list.style.setProperty("--pt-w", selected.offsetWidth + "px");
-        if (reduced && reduced.matches) return;
-        if (quiet) {
+        if (quiet && !(reduced && reduced.matches)) {
           list.classList.add("is-instant");
-          void list.offsetWidth;
           window.requestAnimationFrame(function () {
             list.classList.remove("is-instant");
           });
         }
+      }
+
+      // Reading a tab's box forces a layout. While the full-screen loader
+      // covers the page that layout would be extra work in the middle of boot,
+      // so wait for the loader to clear and place the pill in the reveal frame.
+      var bootWatch = null;
+      function schedulePlace() {
+        var boot = doc.getElementById("boot-screen");
+        if (!boot || boot.classList.contains("done")) {
+          window.requestAnimationFrame(function () {
+            place(true);
+          });
+          return;
+        }
+        if (bootWatch || !window.MutationObserver) return;
+        bootWatch = new window.MutationObserver(function () {
+          if (!boot.classList.contains("done")) return;
+          bootWatch.disconnect();
+          bootWatch = null;
+          window.requestAnimationFrame(function () {
+            place(true);
+          });
+        });
+        bootWatch.observe(boot, { attributes: true, attributeFilter: ["class"] });
+      }
+
+      function settle(quiet) {
+        var boot = doc.getElementById("boot-screen");
+        if (boot && !boot.classList.contains("done")) {
+          schedulePlace();
+          return;
+        }
+        place(quiet);
       }
 
       function hideHover() {
@@ -75,7 +106,7 @@
           if (panel) panel.hidden = !selected;
         });
         if (focus) tab.focus();
-        place(!!quiet);
+        settle(!!quiet);
       }
 
       function panelFor(tab) {
@@ -127,11 +158,11 @@
       }
 
       window.addEventListener("resize", function () {
-        place(true);
+        settle(true);
       });
       if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) {
         doc.fonts.ready.then(function () {
-          place(true);
+          settle(true);
         }).catch(function () {});
       }
 
