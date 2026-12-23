@@ -1446,3 +1446,47 @@ test("audit: unused legacy CSS selectors are removed", async () => {
     assert.ok(!css.includes(dead) && !ui.includes(dead), `${dead.trim()} must be gone`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Audit pass 2: keyboard focus after picking, wrapping long names, dead CSS
+// ---------------------------------------------------------------------------
+
+test("audit2: picking an offering with the keyboard keeps focus on that checkbox", async () => {
+  const app = await read("app.js");
+  const toggle = functionSource(app, "toggleOffering");
+  assert.ok(toggle.includes("els.courseList.contains(focused)"));
+  assert.ok(toggle.includes("focused.matches('input[type=\"checkbox\"]:not(.cmp-toggle)')"));
+  assert.ok(toggle.includes("const restoreFocus ="));
+  assert.ok(toggle.includes("data-code=\"${CSS.escape(restoreFocus.code)}\""));
+  assert.ok(toggle.includes("data-key=\"${CSS.escape(restoreFocus.key)}\""));
+  assert.ok(toggle.includes("if (target) target.focus({ preventScroll: true });"));
+  // The restore runs after the re-render that replaced the checkbox.
+  const restoreAt = toggle.indexOf("target.focus({ preventScroll: true })");
+  const refreshAt = toggle.indexOf("refreshUI();");
+  assert.ok(refreshAt > -1 && restoreAt > refreshAt, "focus is restored after refreshUI()");
+});
+
+test("audit2: phone combobox suggestions wrap long module names", async () => {
+  const ui = await read("ui.css");
+  const block = ui.slice(ui.indexOf(".ui-combobox-option .cb-title {"), ui.indexOf(".ui-combobox-option .cb-code {"));
+  assert.match(block, /white-space:\s*normal;/);
+  assert.match(block, /overflow:\s*visible;/);
+  assert.match(block, /text-overflow:\s*clip;/);
+  assert.ok(!/white-space:\s*nowrap/.test(block), "long names must not be cut with an ellipsis");
+});
+
+test("audit2: the 320 px card code column wraps inside the card", async () => {
+  const css = await read("styles.css");
+  const block = css.slice(css.indexOf(".card-code-col {"), css.indexOf(".course-card h3 {"));
+  assert.match(block, /flex-wrap:\s*wrap;/);
+  assert.match(block, /max-width:\s*100%;/);
+});
+
+test("audit2: unused doc-rule CSS is removed", async () => {
+  const pages = await read("pages.css");
+  assert.ok(!pages.includes(".doc-rule"));
+  const ui = await read("ui.css");
+  // These two stay: the design contract test in redesign.test.mjs requires them.
+  assert.ok(ui.includes(".ui-label"));
+  assert.ok(ui.includes(".ui-select"));
+});
