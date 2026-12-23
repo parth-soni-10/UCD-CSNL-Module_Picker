@@ -2121,9 +2121,14 @@ function renderCreditProgress(credits) {
         : credits >= TOTAL_YEAR_TARGET
           ? `Full-year target reached. The thesis brings the total to about ${TOTAL_YEAR_TARGET} credits.`
           : `${TOTAL_YEAR_TARGET - credits} more credits to reach the ${TOTAL_YEAR_TARGET}-credit year.`;
+  const spoken = `${credits} of ${TOTAL_YEAR_TARGET} credits`;
   el.innerHTML = `
-    <div class="cp-track"><div class="cp-fill zone-${zone}"></div></div>
-    <div class="cp-meta"><span data-countup data-countup-key="cp-pct">${pct}% of ${TOTAL_YEAR_TARGET}</span><span>${esc(label)}</span></div>
+    <div class="cp-head">
+      <span>Progress to the year</span>
+      <span class="cp-value"><span data-countup data-countup-key="cp-pct">${pct}%</span> of ${TOTAL_YEAR_TARGET}</span>
+    </div>
+    <div class="cp-track" role="meter" aria-label="Progress toward the ${TOTAL_YEAR_TARGET}-credit year" aria-valuemin="0" aria-valuemax="${TOTAL_YEAR_TARGET}" aria-valuenow="${Math.min(credits, TOTAL_YEAR_TARGET)}" aria-valuetext="${esc(spoken)}"><div class="cp-fill zone-${zone}"></div></div>
+    <p class="cp-note">${esc(label)}</p>
   `;
   // Width through CSSOM rather than a style="…" attribute: the deployed CSP is
   // `style-src 'self'` with no 'unsafe-inline', which blocks style attributes
@@ -4155,6 +4160,75 @@ function renderAlsoCard(c, firstStream) {
   return el;
 }
 
+// Stream accordion: opens and closes a stream panel by its measured height so
+// the rows slide instead of jumping. Reduced motion, an old browser without
+// Element.animate or the first render gets the plain hidden toggle.
+function setThemeBody(body, open, animate) {
+  if (!body) return;
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (body._accAnim) {
+    body._accAnim.cancel();
+    body._accAnim = null;
+  }
+  if (!animate || reduce || typeof body.animate !== "function") {
+    body.style.overflow = "";
+    body.classList.toggle("hidden", !open);
+    return;
+  }
+  if (open) {
+    body.classList.remove("hidden");
+    const h = body.scrollHeight;
+    // A very tall stream (the 28-module one) opens at once: sliding thousands
+    // of pixels for a quarter second is not worth the layout work on a phone.
+    if (!h || h > 5000) {
+      body.style.overflow = "";
+      return;
+    }
+    body.style.overflow = "hidden";
+    const anim = body.animate(
+      [
+        { height: "0px", opacity: 0 },
+        { height: `${h}px`, opacity: 1 },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+    );
+    body._accAnim = anim;
+    anim.onfinish = () => {
+      if (body._accAnim !== anim) return;
+      body._accAnim = null;
+      body.style.overflow = "";
+    };
+    anim.oncancel = () => {
+      if (body._accAnim === anim) body._accAnim = null;
+    };
+    return;
+  }
+  const h = body.scrollHeight;
+  if (h > 5000) {
+    body.style.overflow = "";
+    body.classList.add("hidden");
+    return;
+  }
+  body.style.overflow = "hidden";
+  const anim = body.animate(
+    [
+      { height: `${h}px`, opacity: 1 },
+      { height: "0px", opacity: 0 },
+    ],
+    { duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" }
+  );
+  body._accAnim = anim;
+  anim.onfinish = () => {
+    if (body._accAnim !== anim) return;
+    body._accAnim = null;
+    body.style.overflow = "";
+    body.classList.add("hidden");
+  };
+  anim.oncancel = () => {
+    if (body._accAnim === anim) body._accAnim = null;
+  };
+}
+
 els.courseList.addEventListener("click", (e) => {
   const jump = e.target.closest(".also-jump");
   if (jump) {
@@ -4174,15 +4248,15 @@ els.courseList.addEventListener("click", (e) => {
     const body = toggle.nextElementSibling;
     const collapsed = toggle.classList.contains("collapsed");
     for (const t of document.querySelectorAll(".theme-toggle")) {
-      if (t !== toggle) {
+      if (t !== toggle && !t.classList.contains("collapsed")) {
         t.classList.add("collapsed");
         t.setAttribute("aria-expanded", "false");
-        t.nextElementSibling.classList.add("hidden");
+        setThemeBody(t.nextElementSibling, false, true);
       }
     }
     toggle.classList.toggle("collapsed", !collapsed);
     toggle.setAttribute("aria-expanded", String(collapsed));
-    body.classList.toggle("hidden", !collapsed);
+    setThemeBody(body, collapsed, true);
   }
 });
 

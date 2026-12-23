@@ -229,3 +229,154 @@ test("dark document pages follow the OS preference through the semantic tokens",
     assert.ok(block.includes(role + ":"), `OS dark block sets ${role}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// UI component pass: pill tabs, stream accordion, credit usage meter
+// ---------------------------------------------------------------------------
+
+test("the sidebar tabs use a sliding pill and a faint pointer pill", async () => {
+  const js = await read("ui.js");
+  const css = await read("ui.css");
+  // Two decorative spans, aria-hidden, behind the real tab buttons.
+  assert.match(js, /pill\.className = "ui-tabs-pill"/);
+  assert.match(js, /hover\.className = "ui-tabs-hover"/);
+  assert.match(js, /pill\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(js, /hover\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(js, /list\.classList\.add\("has-pill"\)/);
+  assert.match(js, /setProperty\("--pt-x", selected\.offsetLeft/);
+  assert.match(js, /setProperty\("--pt-w", selected\.offsetWidth/);
+  assert.match(js, /setProperty\("--pt-hx", tab\.offsetLeft/);
+  assert.match(js, /setProperty\("--pt-hw", tab\.offsetWidth/);
+  assert.match(js, /matchMedia\("\(hover: hover\)"\)/);
+  assert.match(js, /prefers-reduced-motion: reduce/);
+  assert.match(js, /list\.classList\.add\("is-instant"\)/);
+  // The original ARIA and keyboard behaviour stays in ui.js.
+  assert.match(js, /role="tab"/);
+  assert.match(js, /t\.setAttribute\("aria-selected", selected \? "true" : "false"\)/);
+  assert.match(js, /e\.key === "ArrowRight"/);
+  assert.match(js, /panel\.hidden = !selected/);
+  // Styling: pill behind the buttons, no pointer capture, reduced motion off.
+  assert.match(css, /\.ui-tabs-pill,\s*\n\.ui-tabs-hover\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;[^}]*z-index:\s*0;/);
+  assert.match(css, /\.ui-tabs-pill\s*\{[^}]*transform:\s*translateX\(var\(--pt-x/);
+  assert.match(css, /\.ui-tabs\.has-pill \.ui-tabs-pill\s*\{[^}]*opacity:\s*1;[^}]*transition:\s*transform/);
+  assert.match(css, /\.ui-tab\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*1;/);
+  assert.match(css, /\.ui-tab\[aria-selected="true"\]\s*\{[^}]*font-weight:\s*600;/);
+  assert.match(css, /\.ui-tabs\.is-instant \.ui-tabs-pill,[\s\S]*?transition:\s*none;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.ui-tabs\.has-pill \.ui-tabs-pill,[\s\S]*?\.ui-tabs\.is-hovering \.ui-tabs-hover\s*\{[^}]*opacity:\s*0;/);
+});
+
+function accordionHarness(appSrc, options) {
+  const start = appSrc.indexOf("function setThemeBody(");
+  assert.ok(start >= 0, "setThemeBody exists in app.js");
+  const end = appSrc.indexOf("\n}\n", start) + 3;
+  const source = appSrc.slice(start, end);
+  const calls = [];
+  const hidden = new Set(options.hidden ? ["hidden"] : []);
+  const body = {
+    style: {},
+    scrollHeight: options.height,
+    _accAnim: null,
+    classList: {
+      contains: (c) => hidden.has(c),
+      add: (c) => hidden.add(c),
+      remove: (c) => hidden.delete(c),
+      toggle: (c, force) => {
+        if (force === undefined) hidden.has(c) ? hidden.delete(c) : hidden.add(c);
+        else if (force) hidden.add(c);
+        else hidden.delete(c);
+      },
+    },
+    animate(frames, opts) {
+      const anim = {
+        frames,
+        opts,
+        cancel() {
+          if (this.oncancel) this.oncancel();
+        },
+        finish() {
+          if (this.onfinish) this.onfinish();
+        },
+      };
+      calls.push(anim);
+      return anim;
+    },
+  };
+  let reduce = !!options.reduce;
+  const matchMedia = () => ({ matches: reduce });
+  const fn = new Function("matchMedia", `${source}\nreturn setThemeBody;`)(matchMedia);
+  return { fn, body, calls, hidden };
+}
+
+test("the stream accordion animates the measured height and skips motion when asked", async () => {
+  const app = await read("app.js");
+  assert.ok(app.includes("function setThemeBody(body, open, animate)"));
+  assert.ok(app.includes('easing: "cubic-bezier(0.23, 1, 0.32, 1)"'), "opening uses the site ease-out");
+  assert.ok(app.includes("setThemeBody(t.nextElementSibling, false, true)"), "an opened stream closes the others with motion");
+  assert.ok(app.includes("setThemeBody(body, collapsed, true)"), "the clicked stream opens or closes with motion");
+  assert.ok(app.includes('body.classList.add("hidden")'), "closing hides the panel once the height reaches zero");
+  assert.ok(app.includes('matchMedia("(prefers-reduced-motion: reduce)")'), "reduced motion toggles instantly");
+
+  const open = accordionHarness(app, { hidden: true, height: 240 });
+  open.fn(open.body, true, true);
+  assert.equal(open.hidden.has("hidden"), false, "opening shows the panel first");
+  assert.equal(open.calls.length, 1, "opening animates once");
+  assert.deepEqual(open.calls[0].frames, [
+    { height: "0px", opacity: 0 },
+    { height: "240px", opacity: 1 },
+  ]);
+  assert.equal(open.body.style.overflow, "hidden", "content is clipped while the height moves");
+  open.calls[0].finish();
+  assert.equal(open.body.style.overflow, "", "the clip is removed after opening");
+  assert.equal(open.body._accAnim, null);
+
+  const close = accordionHarness(app, { hidden: false, height: 240 });
+  close.fn(close.body, false, true);
+  assert.equal(close.hidden.has("hidden"), false, "the panel stays in flow while it shrinks");
+  assert.equal(close.calls.length, 1, "closing animates once");
+  assert.deepEqual(close.calls[0].frames, [
+    { height: "240px", opacity: 1 },
+    { height: "0px", opacity: 0 },
+  ]);
+  close.calls[0].finish();
+  assert.equal(close.hidden.has("hidden"), true, "closing hides the panel after the animation");
+  assert.equal(close.body.style.overflow, "", "the clip is removed after closing");
+
+  const quiet = accordionHarness(app, { hidden: true, height: 240, reduce: true });
+  quiet.fn(quiet.body, true, true);
+  assert.equal(quiet.calls.length, 0, "reduced motion does not animate");
+  assert.equal(quiet.hidden.has("hidden"), false, "reduced motion opens at once");
+  quiet.fn(quiet.body, false, true);
+  assert.equal(quiet.calls.length, 0);
+  assert.equal(quiet.hidden.has("hidden"), true, "reduced motion closes at once");
+
+  const css = await read("ui.css");
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.theme-toggle \.chev\s*\{[^}]*transition:\s*none;/);
+});
+
+test("the credit progress is a labelled usage meter with a readable value line", async () => {
+  const app = await read("app.js");
+  const css = await read("ui.css");
+  const render = app.slice(app.indexOf("function renderCreditProgress(credits)"), app.indexOf("// Live credit breakdown in the Selection panel"));
+  assert.match(render, /role="meter"/);
+  assert.match(render, /aria-label="Progress toward the \$\{TOTAL_YEAR_TARGET\}-credit year"/);
+  assert.match(render, /aria-valuemin="0"/);
+  assert.match(render, /aria-valuemax="\$\{TOTAL_YEAR_TARGET\}"/);
+  assert.match(render, /aria-valuenow="\$\{Math\.min\(credits, TOTAL_YEAR_TARGET\)\}"/);
+  assert.match(render, /aria-valuetext="\$\{esc\(spoken\)\}"/);
+  assert.ok(render.includes('class="cp-head"'), "the percentage has its own line");
+  assert.ok(render.includes('class="cp-value"'), "the value sits beside the label");
+  assert.ok(render.includes('class="cp-note"'), "the plain-language line sits below the bar");
+  assert.ok(render.includes('data-countup-key="cp-pct"'), "the percentage still counts up");
+  assert.ok(!render.includes('class="cp-meta"'), "the old cramped meta row is gone");
+  assert.ok(render.includes("fill.style.width = `${pct}%`;"), "the bar still grows through the CSSOM");
+
+  assert.match(css, /\.credit-progress\s*\{[^}]*display:\s*grid;/);
+  assert.match(css, /\.cp-head\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
+  assert.match(css, /\.cp-value\s*\{[^}]*white-space:\s*nowrap;/);
+  assert.match(css, /\.cp-track\s*\{[^}]*height:\s*6px;[^}]*border-radius:\s*var\(--radius-pill\);/);
+  assert.match(css, /\.cp-fill\s*\{[^}]*transition:\s*width var\(--motion-base\) var\(--ease-out\)/);
+  assert.match(css, /\.cp-fill\.zone-near\s*\{[^}]*background:\s*var\(--warn\);/);
+  assert.match(css, /\.cp-fill\.zone-good\s*\{[^}]*background:\s*var\(--ok\);/);
+  assert.match(css, /\.cp-fill\.zone-over\s*\{[^}]*background:\s*var\(--danger\);/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.cp-fill\s*\{[^}]*transition:\s*none;/);
+});
