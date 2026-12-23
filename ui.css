@@ -987,6 +987,23 @@ select.input {
   margin-bottom: 14px;
 }
 
+/* Exam-free data has a visible checking state and a partial-data note. */
+.exam-free-note {
+  margin: -4px 0 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.ts-chip.ts-examfree.checking,
+.ts-chip.ts-examfree.partial {
+  border-style: dashed;
+}
+
+.ts-chip.ts-examfree.partial {
+  border-color: var(--warn-border);
+}
+
 .timing-summary[data-rubber-segment] {
   --rs-thumb: var(--accent-soft);
 }

@@ -336,7 +336,8 @@ test("the homepage has real server-rendered text about the picker and its module
   assert.ok(guide.length >= 700, `how-it-works has only ${guide.length} characters of text`);
   assert.ok(visibleText(html).length >= 950, "the home page still has too little HTML text");
   assert.match(guide, /General Reference Timetable/, "the guide must name the timetable source");
-  assert.match(guide, /not an official UCD service/i, "the guide must say it is independent");
+  assert.match(guide, /cannot register you for modules/i, "the guide must say it cannot register you");
+  assert.equal((html.match(/Independent, not UCD/g) || []).length, 1, "the page must say it is independent once");
   assert.match(guide, /localStorage/, "the guide must explain where selections are kept");
 
   // Every stream in the committed catalogue is named.

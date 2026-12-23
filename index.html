@@ -7,7 +7,7 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141613" />
     <meta
       name="description"
-      content="Plan your UCD Computer Science (NL) master's year: browse every CSNL module, see clash-free timetables and build a no-exam plan. Independent, not UCD."
+      content="Plan your UCD Computer Science (NL) master's year: browse every CSNL module, see clash-free timetables and build a no-exam plan."
     />
     <!-- One canonical address, and the alternate representations an agent can
          ask for: the Markdown body is negotiated on this same URL, and
@@ -63,7 +63,7 @@
             "name": "CSNL Module Picker",
             "alternateName": "UCD CSNL Module Picker",
             "url": "https://ucdcsnlmodulepicker.pages.dev/",
-            "description": "An independent timetable planner for UCD's Computer Science (Negotiated Learning) master's, built from UCD's module list and live General Reference Timetable.",
+            "description": "A timetable planner for UCD's Computer Science (Negotiated Learning) master's, built from UCD's module list and live General Reference Timetable.",
             "logo": {
               "@type": "ImageObject",
               "url": "https://ucdcsnlmodulepicker.pages.dev/icon-512.png",
@@ -165,14 +165,14 @@
       <div class="boot-card">
         <div class="boot-mark" aria-hidden="true">CS</div>
         <div class="boot-title">CSNL Module Picker</div>
-        <p id="boot-sub" class="boot-sub">Plan a clash-free timetable for UCD's Computer Science (Negotiated Learning) master's. Independent, not UCD.</p>
+        <p id="boot-sub" class="boot-sub">Plan a clash-free timetable for UCD's Computer Science (Negotiated Learning) master's.</p>
         <div class="boot-meter">
           <div class="boot-track">
             <div id="boot-fill" class="boot-fill"></div>
           </div>
-          <div id="boot-percent" class="boot-percent" aria-hidden="true">0%</div>
+          <div id="boot-percent" class="boot-percent" aria-hidden="true">Loading</div>
         </div>
-        <p class="boot-count mono" role="status"><span id="boot-count-text">Loading module list…</span></p>
+        <p class="boot-count mono" role="status"><span id="boot-count-text">Module list: loading… Timings: waiting</span></p>
         <button id="boot-retry" class="btn btn-primary hidden" type="button">Retry</button>
       </div>
     </div>
@@ -213,7 +213,7 @@
               <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
             </svg>
           </button>
-          <button id="refresh-btn" class="btn btn-secondary" title="Fetch the latest timings from UCD right now">
+          <button id="refresh-btn" class="btn btn-secondary" title="Reload the module list and class timings from UCD for this page" aria-label="Reload the module list and class timings from UCD for this page">
             <span class="refresh-btn-glyph" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
@@ -222,7 +222,7 @@
                 <path d="M8 16H3v5"></path>
               </svg>
             </span>
-            Refresh Timings
+            Reload list + timings
           </button>
         </div>
       </div>
@@ -298,7 +298,7 @@
       <section id="best-plan" class="panel ui-card best-plan" aria-labelledby="best-plan-title">
         <div class="panel-head">
           <h2 id="best-plan-title">Find my best plan</h2>
-          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning) &middot; Independent, not UCD</span>
+          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning)</span>
         </div>
         <div class="best-plan-grid">
           <div class="best-plan-intro">
@@ -421,19 +421,19 @@
                 aria-expanded="false"
                 aria-autocomplete="list"
                 aria-controls="add-code-suggest"
-                placeholder="Jump to a module on the CSNL list, e.g. COMP30960…"
+                placeholder="CSNL code, e.g. COMP30960"
                 autocomplete="off"
                 autocapitalize="characters"
                 spellcheck="false"
-                aria-label="Add a UCD module by code"
-                aria-describedby="add-code-error"
+                aria-label="Find a module on the CSNL list by code"
+                aria-describedby="add-code-hint add-code-error"
               />
               <ul id="add-code-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching CSNL modules" hidden></ul>
             </div>
-            <button id="add-code-btn" class="btn btn-secondary" title="Fetch this module's live timetable from UCD">Add</button>
+            <button id="add-code-btn" class="btn btn-secondary" type="button" title="Open this module's card in the list. This does not add the module.">Go to</button>
           </div>
           <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
-          <p class="add-code-hint">Only modules on UCD's CSNL list are offered. Timings come from UCD and can be cached for up to 30 minutes.</p>
+          <p id="add-code-hint" class="add-code-hint">Type a CSNL module code (letters and 5 digits, for example COMP30960) and press Go to. This opens that module's card in the list; it does not add the module. A valid code that is not on UCD's CSNL list shows an error and changes nothing.</p>
           <!-- The status chips are one single-choice filter, so they take Rubber
                Segment: the thumb crosses the gap between two statuses and lands
                on the new chip. The semester row above the timetable keeps Jelly
@@ -444,9 +444,10 @@
             <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
             <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">No timetable yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
             <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
-            <button type="button" class="ts-chip ts-examfree hidden" data-ts="examfree" aria-pressed="false" title="Modules with no final exam on their UCD module page (click to show only these)">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">0</strong></button>
+            <button type="button" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">…</strong></button>
             <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
           </div>
+          <p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"></p>
           <!-- Module filters: semester, kind, credits, level, non-COMP. Each
                group is single-choice (a second click clears it); the state is
                kept in the URL as f=... and read back on load. -->
@@ -743,17 +744,14 @@
           <span>
             Timings come from
             <a href="https://www.ucd.ie/students/course_search/generalreferencetimetable/" target="_blank" rel="noopener">UCD's General Reference Timetable</a>
-            and are cached for up to 30 minutes. Not an official UCD service. Built by
+            and are cached for up to 30 minutes. Built by
             <a href="https://parth-portfolio-wb.pages.dev/" target="_blank" rel="noopener">Parth</a>.
-            <!-- The trust pages and the machine-readable files a reader or an
-                 agent checks next. Kept in the footnote so they exist on the
-                 one page everybody lands on, without adding a second bar. -->
+            <!-- The trust pages stay in the footnote for students. File outputs
+                 such as sitemap.xml and llms.txt stay out of the visible footer. -->
             <span class="fn-links">
               <a href="/about">About</a>
               <a href="/contact">Contact</a>
               <a href="/privacy">Privacy</a>
-              <a href="/sitemap.xml">Sitemap</a>
-              <a href="/llms.txt">Agent guide</a>
             </span>
             <span id="data-freshness" class="data-freshness"></span>
           </span>
@@ -771,7 +769,7 @@
           <span class="muted">CSNL &middot; Computer Science (Negotiated Learning)</span>
         </div>
         <p class="guide-lede">
-          CSNL Module Picker is an independent planner for UCD's Computer Science (Negotiated Learning) master's. It lists the modules on UCD's CSNL streams page with their credits, core or optional status, semester and UCD comments, then fetches each module's class times from UCD's General Reference Timetable for the current academic year. It uses that data to draw a weekly timetable, flag clashes and search for clash-free sets of modules. It is not an official UCD service and cannot register you for modules.
+          CSNL Module Picker is a planner for UCD's Computer Science (Negotiated Learning) master's. It lists the modules on UCD's CSNL streams page with their credits, core or optional status, semester and UCD comments, then fetches each module's class times from UCD's General Reference Timetable for the current academic year. It uses that data to draw a weekly timetable, flag clashes and search for clash-free sets of modules. It cannot register you for modules.
         </p>
         <div class="guide-grid">
           <div class="guide-block">
@@ -846,6 +844,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=36" defer></script>
+    <script src="app.js?v=37" defer></script>
   </body>
 </html>
