@@ -271,7 +271,7 @@ exports.handler = async (event) => {
   };
 
   if (!storeBackend) {
-    console.log("[suggestion] no store backend wired -", JSON.stringify(record));
+    console.log("[suggestion] no store backend wired");
     return succeed(null);
   }
 

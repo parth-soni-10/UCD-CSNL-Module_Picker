@@ -118,7 +118,7 @@
     var host = state.el;
     var label = host.getAttribute('data-ac-label') || spec.prefix + format(spec.value, spec) + spec.suffix;
     while (host.firstChild) host.removeChild(host.firstChild);
-    host.classList.add('ac');
+    host.classList.add('ac-counter');
     host.setAttribute('aria-label', label);
 
     var sr = doc.createElement('span');

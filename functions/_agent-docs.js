@@ -138,7 +138,7 @@ export const HOME_MARKDOWN = lines(
   "- **Not an official UCD service.** It reads public UCD pages; it cannot register a student or",
   "  change a record.",
   "- **UCD is the source of truth.** If UCD changes a room, a week pattern or a module's",
-  "  availability, the site follows on a later load or after Refresh Timings; class times can be cached for up to 30 minutes. When UCD is unreachable the site says so",
+  "  availability, the site follows on a later load or after Reload list + timings; class times can be cached for up to 30 minutes. When UCD is unreachable the site says so",
   "  instead of inventing timings.",
   "- **CSNL only.** Modules outside UCD's CSNL list are rejected by the timetable endpoint rather",
   "  than proxied.",
