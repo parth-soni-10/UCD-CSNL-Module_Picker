@@ -134,7 +134,6 @@
     </script>
     <link rel="preload" href="fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/Newsreader-SemiBold.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <!-- The component's own defaults load first so the host stylesheet, which
          maps the --gs-* variables onto this site's tokens, can win. They are
          fetched with a non-matching media so they never block the loader's
@@ -185,10 +184,7 @@
       <div class="topbar-inner">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">CS</div>
-          <div>
-            <span class="brand-name">CSNL Module Picker</span>
-            <p>Build a clash-free timetable for UCD's CSNL master's</p>
-          </div>
+          <span class="brand-name">CSNL Module Picker</span>
         </div>
         <div class="topbar-actions">
           <div id="status-pill" class="status-pill">
@@ -240,7 +236,6 @@
     <main class="layout" id="main-content">
       <section class="masthead" aria-labelledby="masthead-title">
         <div class="masthead-copy">
-          <p class="masthead-kicker">UCD &middot; Computer Science (Negotiated Learning)</p>
           <h1 id="masthead-title" class="masthead-title">A week that fits, <span>before you register.</span></h1>
           <p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD's General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>
         </div>
@@ -262,7 +257,6 @@
           </dl>
           <p class="snapshot-note"><span id="snapshot-semester">Semester &mdash;</span> &middot; Updated <span id="snapshot-updated">&mdash;</span></p>
         </aside>
-        <hr class="masthead-rule" />
       </section>
 
       <!-- Shown only when UCD returns no weekly schedule for any CSNL module. -->
@@ -284,10 +278,9 @@
         </span>
         <span class="discord-cta-copy">
           <strong>Join the UCD CS NL Discord</strong>
-          <span>Module channels for every CSNL module, study rooms &amp; team-finding - pick your modules here, then say hi in #lounge.</span>
+          <span>Module channels, study rooms and team-finding.</span>
           <span class="sr-only"> (opens in a new tab)</span>
         </span>
-        <span class="discord-cta-pill" aria-hidden="true">Free to join</span>
         <span class="discord-cta-arrow" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M7 17 17 7"></path>
@@ -301,17 +294,12 @@
            says what the button does and which rules a plan must meet. -->
       <section id="best-plan" class="panel ui-card best-plan" aria-labelledby="best-plan-title">
         <div class="panel-head">
-          <h2 id="best-plan-title">Find my best plan</h2>
-          <span id="best-plan-programme" class="best-plan-programme">CSNL &middot; Computer Science (Negotiated Learning)</span>
+          <h2 id="best-plan-title">Best plan</h2>
         </div>
         <div class="best-plan-grid">
           <div class="best-plan-intro">
             <p class="plan-hint">
-              Tick the modules you are considering in Available Modules below, then press the button.
-              It builds the plan for you from the modules you have ticked, your semester and the
-              modules you have already passed. Nothing is typed twice. It meets the CSNL rules
-              first, then fills what you still need, then keeps the fewest timetable clashes and
-              the fewest class hours.
+              Tick modules in Available Modules below, then press the button. It builds the plan for you from your ticked modules, your semester and passed modules. The plan meets the CSNL rules first, fills the credits you still need, and keeps timetable clashes and class hours low.
             </p>
             <ul class="best-plan-rules" aria-label="Rules every plan meets">
               <li>60 taught credits in the year, plus the 30-credit thesis</li>
@@ -533,7 +521,7 @@
             <select id="timetable-switcher" class="input" aria-label="Current timetable" data-glide data-glide-menu-width="220"></select>
             <div class="row">
               <input id="new-timetable-name" name="timetable-name" class="input grow" placeholder="New timetable name…" autocomplete="off" spellcheck="false" aria-label="New timetable name" />
-              <button id="add-timetable-btn" class="btn btn-primary" title="Add timetable" aria-label="Add timetable">+</button>
+              <button id="add-timetable-btn" class="btn btn-secondary" type="button" title="Add timetable" aria-label="Add timetable">Add</button>
             </div>
             <div class="row">
               <button id="clear-btn" class="btn btn-ghost grow">Clear Selection</button>
@@ -773,10 +761,9 @@
       <section id="how-it-works" class="panel ui-card guide" aria-labelledby="how-it-works-title">
         <div class="panel-head">
           <h2 id="how-it-works-title">How this picker works</h2>
-          <span class="muted">CSNL &middot; Computer Science (Negotiated Learning)</span>
         </div>
         <p class="guide-lede">
-          CSNL Module Picker is a planner for UCD's Computer Science (Negotiated Learning) master's. It lists the modules on UCD's CSNL streams page with their credits, core or optional status, semester and UCD comments, then fetches each module's class times from UCD's General Reference Timetable for the current academic year. It uses that data to draw a weekly timetable, flag clashes and search for clash-free sets of modules. It cannot register you for modules.
+          It lists UCD's CSNL modules with their credits, core or optional status, semester and UCD comments, then fetches each module's class times from UCD's General Reference Timetable to draw a weekly timetable and flag clashes. It cannot register you for modules.
         </p>
         <div class="guide-grid">
           <div class="guide-block">
