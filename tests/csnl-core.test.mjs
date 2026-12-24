@@ -883,7 +883,7 @@ test("the target credit control has 30 and 60 presets and keeps its default and 
   assert.match(css, /\.plan-preset\[aria-pressed="true"\]\s*\{[^}]*background:/);
 });
 
-test("level badges read Level 4 or Level 3 on cards, filters and Compare", async () => {
+test("level labels read Level 4 or Level 3 on cards, filters and Compare", async () => {
   assert.equal(core.levelLabel("COMP41730"), "Level 4");
   assert.equal(core.levelLabel("COMP30940"), "Level 3");
   assert.equal(core.levelLabel("COMP20001"), "Level 2");
@@ -895,7 +895,7 @@ test("level badges read Level 4 or Level 3 on cards, filters and Compare", async
   const html = await read("index.html");
   const card = functionSource(app, "renderCourseCard");
   assert.match(card, /CSNLCore\.levelLabel\(c\.code\)/);
-  assert.match(card, /badges\.push\(\{ text: CSNLCore\.levelLabel\(c\.code\), cls: "level"/);
+  assert.match(card, /meta\.push\(\{ text: CSNLCore\.levelLabel\(c\.code\), title: `UCD module level \$\{lvl\}` \}\);/);
   assert.match(card, /badges\.push\(\{ text: "non-COMP"/);
   const compare = functionSource(app, "renderCompareTable");
   assert.match(compare, /<tr><th>Level<\/th>/);

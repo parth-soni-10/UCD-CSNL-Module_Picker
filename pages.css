@@ -200,11 +200,109 @@
   margin: 24px 0 0;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: 10px;
   background: var(--surface-2);
   max-width: none;
   font-size: 13.5px;
+}
+
+/* Full-row links on doc pages: the whole row is the click target. */
+.doc-card .doc-link-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-card .doc-link-list li {
+  margin: 0;
+}
+
+.doc-card .doc-link-list a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  padding: 11px 38px 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+}
+
+/* A chevron at the row end shows the whole row is the link, before hover. */
+.doc-card .doc-link-list a::after,
+.doc-facts li a.fact-link::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid var(--text-3);
+  border-right: 1.5px solid var(--text-3);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.doc-card .doc-link-list a:hover::after,
+.doc-card .doc-link-list a:focus-visible::after,
+.doc-facts li a.fact-link:hover::after,
+.doc-facts li a.fact-link:focus-visible::after {
+  border-color: var(--accent);
+}
+
+.doc-card .doc-link-list a strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.doc-card .doc-link-list a span {
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.doc-card .doc-link-list a:hover,
+.doc-card .doc-link-list a:focus-visible {
+  border-color: var(--accent);
+  text-decoration: none;
+}
+
+.doc-card .doc-link-list a:hover strong {
+  color: var(--accent);
+}
+
+.doc-facts li a.fact-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: -12px -14px;
+  padding: 12px 34px 12px 14px;
+  border-radius: 12px;
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.doc-facts li a.fact-link:hover,
+.doc-facts li a.fact-link:focus-visible {
+  text-decoration: none;
+}
+
+.doc-facts li a.fact-link .fact-value {
+  text-decoration: underline;
+  text-decoration-color: var(--input);
+  text-underline-offset: 2px;
+}
+
+.doc-facts li a.fact-link:hover .fact-value,
+.doc-facts li a.fact-link:focus-visible .fact-value {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 
 /* Specific enough to beat `.doc-card a`, which colours every link in the card

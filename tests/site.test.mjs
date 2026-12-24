@@ -547,3 +547,92 @@ test("audit4: de-slop rules keep one type system, no eyebrows, capped cards and 
   // Rule 5: the small add action is no longer a primary button, and its label is a word.
   assert.match(html, /<button id="add-timetable-btn" class="btn btn-secondary"[^>]*>Add<\/button>/);
 });
+
+test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exception badges, row links and one skeleton", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const pages = await read("pages.css");
+  const about = await read("about.html");
+  const contact = await read("contact.html");
+  const privacy = await read("privacy.html");
+  const notFound = await read("404.html");
+
+  // 1. No coloured left borders (1px neutral grid dividers in tables stay).
+  for (const [name, text] of [["ui.css", ui], ["styles.css", css], ["pages.css", pages]]) {
+    assert.doesNotMatch(text, /border-left\s*:\s*[23]px/, `${name} has a thick left border`);
+    assert.doesNotMatch(text, /border-left-(?:width|color)/, `${name} has a left-border accent override`);
+  }
+  assert.match(ui, /\.card-note\s*\{[^}]*border:\s*1px solid var\(--border\)/);
+  assert.match(ui, /\.timetable-event\s*\{[^}]*border:\s*1px solid hsl/);
+  assert.match(ui, /\.doc-card \.doc-note\s*\{[^}]*border:\s*1px solid var\(--border\)/);
+
+  // 2 and 4. Extra text and plain copy.
+  assert.ok(!html.includes("snapshot-kicker"), "no snapshot kicker");
+  assert.ok(!ui.includes("snapshot-kicker"), "no dead snapshot kicker CSS");
+  assert.ok(!contact.includes("genuinely useful"));
+  assert.ok(!contact.includes("which\n          keeps the discussion next to the code"));
+  assert.ok(!contact.includes("guaranteed response time; messages are"));
+  assert.ok(!privacy.includes("so nothing about it is a surprise"));
+  assert.ok(!notFound.includes("and they are all linked below"));
+  assert.ok(!html.includes("fills the credits you still need"));
+  assert.match(html, /Tick modules below, then press the button\. It builds the plan for you/);
+  assert.match(contact, /Suggestions<\/strong> tab in the side panel/);
+  assert.match(about, /from 5 to 120 credits/);
+
+  // 3. One dialog at most, never nested.
+  assert.equal((html.match(/<dialog\b/g) || []).length, 1, "one dialog on the home page");
+  assert.ok(!/<dialog\b[^>]*>[\s\S]*?<dialog\b/.test(html), "the dialog is not nested");
+  for (const doc of [about, contact, privacy, notFound]) assert.ok(!doc.includes("<dialog"));
+
+  // 6. Badges only for exceptions; normal module facts are plain text.
+  assert.match(app, /meta\.push\(c\.kind === "core" \? "Core" : "Optional"\)/);
+  assert.match(app, /meta\.push\(semester === "1, 2" \? "Both semesters" : "Semester " \+ semester\)/);
+  assert.match(app, /meta\.push\(\{ text: CSNLCore\.levelLabel\(c\.code\), title:/);
+  assert.match(app, /if \(c\.credits\) meta\.push/);
+  assert.ok(!app.includes("badges.push({ text: c.kind"));
+  assert.ok(!app.includes("badges.push(semester ==="));
+  assert.ok(!app.includes("badges.push({ text: CSNLCore.levelLabel"));
+  assert.ok(!app.includes("badges.push(`${c.credits} cr`)"));
+  assert.match(app, /<div class="card-meta">/);
+  assert.match(app, /<span class="card-code">\$\{esc\(c\.code\)\}<\/span>/);
+  assert.match(app, /badges\.push\(\{ text: "Prerequisites", cls: "prereq", title: note \|\| c\.comments \}\);/);
+  assert.match(app, /badges\.push\(\{ text: "No timetable yet", cls: "none" \}\);/);
+  assert.match(app, /badges\.push\(\{ text: "Final Exam", cls: "exam" \}\);/);
+  assert.match(app, /class="tt-row tt-meta"/);
+  assert.ok(!app.includes('class="tt-badge ${esc(info.kind)}"'));
+  assert.doesNotMatch(ui, /\.plan-badge\s*\{[^}]*background:/);
+  assert.doesNotMatch(css, /\.plan-badge\s*\{[^}]*background:/);
+
+  // 7. No layout shift: the desktop status box has a fixed width, and the
+  // best-plan situation line reserves its height before JavaScript fills it.
+  assert.match(ui, /@media \(min-width:\s*961px\)\s*\{[\s\S]*?\.topbar-actions \.status-pill\s*\{[^}]*width:\s*380px;/);
+  assert.match(ui, /\.best-plan-situation\s*\{[^}]*min-height:\s*20px;/);
+  assert.match(ui, /@media \(max-width:\s*640px\)\s*\{[^}]*\.best-plan-situation\s*\{[^}]*min-height:\s*41px;/);
+
+  // 8. Full-row links: 404 rows and contact fact rows are whole-row anchors.
+  assert.match(notFound, /<ul class="doc-link-list">/);
+  const list = notFound.slice(notFound.indexOf('<ul class="doc-link-list">'), notFound.indexOf("</ul>", notFound.indexOf('<ul class="doc-link-list">')));
+  const rows = [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1].trim());
+  assert.equal(rows.length, 5);
+  for (const row of rows) assert.match(row, /^<a href="[^"]+">[\s\S]*<strong>[\s\S]*<\/strong><span>[\s\S]*<\/span><\/a>$/);
+  const facts = [...contact.matchAll(/<a class="fact-link" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(facts.length, 4, "four contact fact rows are links");
+  assert.ok(facts.includes("mailto:soni.soni.parth@gmail.com"));
+  assert.ok(facts.includes("/#suggest-form"));
+  assert.ok(facts.includes("https://discord.gg/6Jp2hVFYdt"));
+  assert.ok(facts.includes("https://github.com/parth-soni-10/UCD-CSNL-Module_Picker/issues"));
+  assert.match(pages, /\.doc-card \.doc-link-list a\s*\{[^}]*display:\s*flex;[^}]*min-height:\s*44px;/);
+  assert.match(pages, /\.doc-facts li a\.fact-link\s*\{[^}]*display:\s*flex;[^}]*margin:\s*-12px -14px;/);
+  assert.match(pages, /\.doc-link-list a::after,\s*\n\.doc-facts li a\.fact-link::after\s*\{[^}]*content:/);
+
+  // 10. One skeleton style: boxes with one pulse. Loading text does not pulse.
+  assert.ok(!css.includes("pulse-soft") && !ui.includes("pulse-soft"), "no second loading pulse");
+  assert.equal((ui.match(/@keyframes skeleton-pulse/g) || []).length, 1);
+  assert.doesNotMatch(ui, /\.note\.loading\s*\{[^}]*animation:/);
+  assert.doesNotMatch(css, /\.note\.loading\s*\{/);
+  assert.match(ui, /\.sk-line,\s*\n\.sk-pill\s*\{[^}]*animation:\s*skeleton-pulse/);
+  const theme = css.slice(css.indexOf(".sk-theme {"), css.indexOf(".sk-theme {") + 260);
+  assert.ok(!/background:|border:/.test(theme), "the skeleton box is styled once, in ui.css");
+});
