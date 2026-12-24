@@ -40,24 +40,22 @@
       <article class="doc-card">
         <h1>That page does not exist</h1>
         <p class="doc-lede">
-          Nothing is published at this address. The link may be mistyped, or the page may have moved
-          - this site has four pages, and they are all linked below.
+          Nothing is published at this address. The link may be mistyped, or the page may have moved.
         </p>
 
         <h2>Where to go next</h2>
-        <ul>
-          <li><a href="/">The module picker</a> - build a clash-free UCD CSNL timetable.</li>
-          <li><a href="/about">About</a> - what the tool does, and where its data comes from.</li>
-          <li><a href="/contact">Contact</a> - report a wrong timing or a missing module.</li>
-          <li><a href="/privacy">Privacy</a> - what stays in your browser and what is stored.</li>
-          <li><a href="/sitemap.xml">Sitemap</a> - every published URL, in one file.</li>
-          <li><a href="/llms.txt">llms.txt</a> - the agent guide, including the JSON endpoints.</li>
+        <ul class="doc-link-list">
+          <li><a href="/about"><strong>About</strong><span>What the tool does, and where its data comes from.</span></a></li>
+          <li><a href="/contact"><strong>Contact</strong><span>Report a wrong timing or a missing module.</span></a></li>
+          <li><a href="/privacy"><strong>Privacy</strong><span>What stays in your browser and what is stored.</span></a></li>
+          <li><a href="/sitemap.xml"><strong>Sitemap</strong><span>Every published URL, in one file.</span></a></li>
+          <li><a href="/llms.txt"><strong>llms.txt</strong><span>The agent guide, including the JSON endpoints.</span></a></li>
         </ul>
 
         <p class="doc-note">
           <strong>An agent reading this as text?</strong> Request the same URL with
-          <code>Accept: text/markdown</code> for a Markdown 404 that links the sitemap and the agent
-          guide, or read <a href="/llms.txt">/llms.txt</a> directly.
+          <code>Accept: text/markdown</code> for a Markdown 404, or read
+          <a href="/llms.txt">/llms.txt</a>.
         </p>
 
         <p><a class="doc-cta" href="/">Open the module picker</a></p>

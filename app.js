@@ -1684,18 +1684,22 @@ function renderCourseCard(c, over, alsoIn) {
     }
   }
 
+  // Plain facts about the module stay as text. Badges are kept for exceptions
+  // only: prerequisites, non-COMP, missing timings, load failure, final exam
+  // and over-limit warnings.
+  const meta = [];
   const badges = [];
   if (c.kind === "core" || c.kind === "optional") {
-    badges.push({ text: c.kind === "core" ? "Core" : "Optional", cls: c.kind });
+    meta.push(c.kind === "core" ? "Core" : "Optional");
   }
   const semester = c.semester || (data && data.semester);
   if (semester) {
-    badges.push(semester === "1, 2" ? "Both semesters" : "Semester " + semester);
+    meta.push(semester === "1, 2" ? "Both semesters" : "Semester " + semester);
   }
   // Readable level and non-COMP mark, so the 20-credit Level 3 cap and the
   // 15-credit non-COMP cap are visible before a module is picked.
   const lvl = moduleLevel(c.code);
-  badges.push({ text: CSNLCore.levelLabel(c.code), cls: "level", title: `UCD module level ${lvl}` });
+  meta.push({ text: CSNLCore.levelLabel(c.code), title: `UCD module level ${lvl}` });
   if (!String(c.code).startsWith("COMP")) {
     badges.push({ text: "non-COMP", cls: "nc", title: "Not COMP coded. At most 15 credits of non-COMP modules count toward CSNL." });
   }
@@ -1707,13 +1711,13 @@ function renderCourseCard(c, over, alsoIn) {
   }
   const prereq = CSNLCore.prereqInfo(c);
   const prereqView = prereq.needs ? prereqCardView(c, prereq, selectedCodeSet(), new Set(passedModules)) : null;
-  if (c.credits) badges.push(`${c.credits} cr`);
+  if (c.credits) meta.push(`${c.credits} cr`);
   if (data && data.found && data.year) {
     const terms =
       data.trimesters && data.trimesters.length > 1
         ? data.trimesters.join(" + ")
         : data.trimester || "";
-    badges.push(`${data.year} · ${terms}`.trim());
+    meta.push(`${data.year} · ${terms}`.trim());
   }
   const failed = data && data.failed;
   const noTimetable =
@@ -1793,13 +1797,16 @@ function renderCourseCard(c, over, alsoIn) {
     <div class="card-top">
       <div>
         <h3><a class="module-link" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(c.title || moduleTitle(c.code))}</a></h3>
-        <div class="badges">
+        <div class="card-meta">
+          ${meta.map((m) => typeof m === "string" ? `<span>${esc(m)}</span>` : `<span${m.title ? ` title="${esc(m.title)}"` : ""}>${esc(m.text)}</span>`).join(`<span class="meta-dot" aria-hidden="true">·</span>`)}
+        </div>
+        ${overBadge || badges.length ? `<div class="badges">
           ${overBadge}
           ${badges.map((b) => `<span class="badge ui-badge${b.cls ? " " + esc(b.cls) : ""}${data && data.found ? " live" : ""}"${b.title ? ` title="${esc(b.title)}"` : ""}>${esc(b.text !== undefined ? b.text : b)}</span>`).join("")}
-        </div>
+        </div>` : ""}
       </div>
       <div class="card-code-col">
-        <span class="badge">${esc(c.code)}</span>
+        <span class="card-code">${esc(c.code)}</span>
         <label class="cmp-pick" title="Add to compare modules"><input type="checkbox" class="cmp-toggle" data-code="${esc(c.code)}" aria-label="Compare ${esc(c.code)} ${esc(c.title || moduleTitle(c.code))}" ${comparePick.has(c.code) ? "checked" : ""} /> compare</label>
         ${reportLink}
       </div>
@@ -2250,16 +2257,17 @@ function createGrid() {
 
 // Hover tooltip for a timetable event: module metadata + class details.
 function evTooltipMarkup(info, data, cls, code) {
+  const meta = [];
   const badges = [];
   if (info.kind === "core" || info.kind === "optional") {
-    badges.push(`<span class="tt-badge ${esc(info.kind)}">${info.kind === "core" ? "Core" : "Optional"}</span>`);
+    meta.push(info.kind === "core" ? "Core" : "Optional");
   }
-  if (info.credits) badges.push(`<span class="tt-badge">${info.credits} cr</span>`);
+  if (info.credits) meta.push(`${info.credits} cr`);
+  const sem = info.semester || (data && data.semester);
+  if (sem) meta.push(`Sem ${sem.replace(",", "+")}`);
   if (examMapLoaded && isExamModule(code, data)) {
     badges.push(`<span class="tt-badge exam">Final Exam</span>`);
   }
-  const sem = info.semester || (data && data.semester);
-  if (sem) badges.push(`<span class="tt-badge">Sem ${sem.replace(",", "+")}</span>`);
   // The why-behind-the-badge, same source the exam-free filter uses.
   const why = examInfo[code] ? examInfo[code].label : null;
   // Alternative offerings of the same session type: one click swaps the
@@ -2282,6 +2290,7 @@ function evTooltipMarkup(info, data, cls, code) {
       <div class="tt-title">${esc(info.title)} <span class="mono">${esc(code)}</span></div>
       <div class="tt-sub">${data && data.year ? esc(data.year) + " · " : ""}${esc(cls.typeLabel)} ${esc(cls.day)} ${esc(cls.startTime)}-${esc(cls.endTime)}</div>
       <div class="tt-divider"></div>
+      ${meta.length ? `<div class="tt-row tt-meta">${esc(meta.join(" · "))}</div>` : ""}
       ${badges.length ? `<div class="tt-row">${badges.join("")}</div>` : ""}
       ${why ? `<div class="tt-row tt-why">${esc(why)}</div>` : ""}
       ${swapHtml}
@@ -4151,7 +4160,7 @@ function renderAlsoCard(c, firstStream) {
     <div class="also-main">
       <a class="module-link also-title" href="${UCD_MODULE_BASE}${esc(c.code)}" target="_blank" rel="noopener" title="View ${esc(c.code)} on ucd.ie">${esc(c.title || moduleTitle(c.code))}</a>
       <div class="also-meta">
-        <span class="badge">${esc(c.code)}</span>
+        <span class="card-code">${esc(c.code)}</span>
         ${meta ? `<span class="also-kind">${esc(meta)}</span>` : ""}
         <span>Also listed in ${esc(firstStream)}. <a href="#card-${esc(c.code)}" class="also-jump" data-code="${esc(c.code)}">Full card</a></span>
       </div>

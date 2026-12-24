@@ -406,7 +406,6 @@ a {
   margin: 0 auto 20px;
   padding: 14px 18px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: var(--radius-card);
   background: var(--card);
   box-shadow: none;
@@ -444,15 +443,6 @@ a {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-}
-
-.snapshot-kicker {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
 }
 
 .snapshot-stats {
@@ -576,9 +566,7 @@ a {
 
 /* shadcn badge language: flat, small radius, mono labels */
 .badge,
-.ui-badge,
-.plan-badge,
-.plan-kind-note {
+.ui-badge {
   display: inline-flex;
   align-items: center;
   font-family: var(--font-mono);
@@ -1116,6 +1104,29 @@ select.input {
   color: var(--accent);
 }
 
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.card-meta .meta-dot {
+  color: var(--text-3);
+}
+
+.card-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
 .badges {
   gap: 5px;
   margin-top: 8px;
@@ -1231,9 +1242,9 @@ select.input {
   line-height: 1.55;
   color: var(--text-2);
   padding: 8px 10px;
-  border-left: 2px solid var(--accent);
+  border: 1px solid var(--border);
   background: var(--secondary);
-  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  border-radius: var(--radius-xs);
 }
 
 .card-code-col {
@@ -1348,10 +1359,6 @@ select.input {
   border: 1px solid var(--danger-border);
   border-radius: var(--radius-sm);
   padding: 9px 11px;
-}
-
-.note.loading {
-  animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
 
 .note a.note-link {
@@ -1706,13 +1713,17 @@ select.input {
   margin-bottom: 8px;
 }
 
-.plan-item .plan-badge {
-  border-radius: var(--radius-xs);
+.plan-badge,
+.plan-kind-note {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
 }
 
 .plan-badge.exact,
 .plan-kind-note {
-  background: var(--ok-soft);
   color: var(--ok);
 }
 
@@ -1828,8 +1839,16 @@ select.input {
 }
 
 .best-plan-situation {
+  min-height: 20px;
   font-size: 13px;
+  line-height: 1.55;
   color: var(--foreground);
+}
+
+@media (max-width: 640px) {
+  .best-plan-situation {
+    min-height: 41px;
+  }
 }
 
 .best-plan-passed summary {
@@ -2088,7 +2107,6 @@ select.input {
   background: hsl(var(--ev-hue) 26% 94%);
   color: hsl(var(--ev-hue) 32% 20%);
   border: 1px solid hsl(var(--ev-hue) 28% 82%);
-  border-left: 3px solid hsl(var(--ev-hue) 38% 42%);
   box-shadow: none;
   transition: border-color var(--motion-fast) var(--ease-out),
     background-color var(--motion-fast) var(--ease-out),
@@ -2099,7 +2117,6 @@ select.input {
   background: hsl(var(--ev-hue) 24% 17%);
   color: hsl(var(--ev-hue) 34% 86%);
   border: 1px solid hsl(var(--ev-hue) 24% 30%);
-  border-left: 3px solid hsl(var(--ev-hue) 40% 56%);
   box-shadow: none;
 }
 
@@ -2108,7 +2125,6 @@ select.input {
     background: hsl(var(--ev-hue) 24% 17%);
     color: hsl(var(--ev-hue) 34% 86%);
     border: 1px solid hsl(var(--ev-hue) 24% 30%);
-    border-left: 3px solid hsl(var(--ev-hue) 40% 56%);
     box-shadow: none;
   }
 }
@@ -2128,7 +2144,6 @@ select.input {
   background: var(--danger-soft) !important;
   color: var(--danger) !important;
   border: 1px solid var(--danger-border) !important;
-  border-left: 3px solid var(--danger) !important;
 }
 
 .timetable-event .ev-title {
@@ -2165,21 +2180,17 @@ select.input {
   color: var(--text-2);
 }
 
-.ev-tooltip .tt-badge {
-  border-radius: var(--radius-xs);
-  background: var(--secondary);
-  color: var(--text-2);
+.ev-tooltip .tt-meta {
   font-size: 12px;
+  color: var(--text-2);
 }
 
 .ev-tooltip .tt-badge.exam {
+  border-radius: var(--radius-xs);
   background: var(--danger-soft);
   color: var(--danger);
-}
-
-.ev-tooltip .tt-badge.core {
-  background: var(--accent-soft);
-  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .swap-offering {
@@ -2202,18 +2213,14 @@ select.input {
   padding: 10px 12px;
   font-size: 12.5px;
   line-height: 1.55;
-  border: 1px solid var(--border);
-  border-left-width: 3px;
+  border: 1px solid var(--warn-border);
   background: var(--warn-soft);
-  border-color: var(--warn-border);
-  border-left-color: var(--warn);
   color: var(--warn);
 }
 
 .clash-warning {
   background: var(--danger-soft);
   border-color: var(--danger-border);
-  border-left-color: var(--danger);
   color: var(--danger);
   font-weight: 500;
 }
@@ -2221,7 +2228,6 @@ select.input {
 .total-warning.over {
   background: var(--danger-soft);
   border-color: var(--danger-border);
-  border-left-color: var(--danger);
   color: var(--danger);
 }
 
@@ -2688,7 +2694,6 @@ select.input {
 .doc-card .doc-note {
   background: var(--secondary);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
   padding: 14px 16px;
   font-size: 13px;
@@ -2842,6 +2847,19 @@ select.input {
   .ui-tab {
     min-height: 44px;
     padding: 10px 14px;
+  }
+}
+
+/* Desktop: the status text changes as timings arrive. Keep its box fixed so
+   the buttons beside it do not move. */
+@media (min-width: 961px) {
+  .topbar-actions {
+    flex-wrap: nowrap;
+  }
+
+  .topbar-actions .status-pill {
+    flex: 0 0 380px;
+    width: 380px;
   }
 }
 
@@ -3366,6 +3384,5 @@ select.input {
   .timetable-event {
     background: hsl(var(--ev-hue) 20% 94%) !important;
     color: #111111 !important;
-    border-left: 3px solid #333333 !important;
   }
 }
