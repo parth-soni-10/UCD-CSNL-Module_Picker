@@ -654,6 +654,82 @@
     return parts.join("&");
   }
 
+  // ---------------------------------------------------------------------------
+  // Calendar export (.ics)
+  // ---------------------------------------------------------------------------
+  // UCD gives a class's first and last date as dates ("10 Sep 2026" for a
+  // Thursday class) plus its weekday. The weekday must be mapped to the same
+  // Monday-first scale as the date, or every event lands one day late.
+  var ICS_MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  var ICS_DAY_INDEX = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+  function icsParseDate(text) {
+    var m = String(text || "").match(/^(\d{2}) (\w{3}) (\d{4})$/);
+    if (!m || ICS_MONTHS[m[2]] === undefined) return null;
+    var d = new Date(+m[3], ICS_MONTHS[m[2]], +m[1]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function icsEscape(text) {
+    return String(text || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  }
+
+  // Floating local time, shared by DTSTART, DTEND and UNTIL. RFC 5545 requires
+  // a floating DTSTART to pair with a floating UNTIL, not a UTC "Z" stamp.
+  function icsLocalStamp(d) {
+    function p(n) { return String(n).padStart(2, "0"); }
+    return "" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "T" + p(d.getHours()) + p(d.getMinutes()) + "00";
+  }
+
+  // DTSTAMP is always UTC in RFC 5545.
+  function icsUtcStamp(d) {
+    function p(n) { return String(n).padStart(2, "0"); }
+    return "" + d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + "T" + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + "Z";
+  }
+
+  // One VEVENT for a selected class, or "" when UCD has no first date (never
+  // invent one). `info` carries the module title and code; `now` and `uid` are
+  // parameters so the output is deterministic in tests.
+  function icsEvent(cls, info, now, uid) {
+    var c = cls || {};
+    var meta = info || {};
+    var first = icsParseDate(c.firstDate);
+    var dayIndex = ICS_DAY_INDEX[c.day];
+    if (!first || dayIndex === undefined || !c.startTime || !c.endTime) return "";
+    var firstMon = (first.getDay() + 6) % 7;
+    var shift = (dayIndex - firstMon + 7) % 7;
+    var firstClass = new Date(first.getFullYear(), first.getMonth(), first.getDate() + shift);
+    var last = icsParseDate(c.lastDate);
+    var lastClass = null;
+    if (last) {
+      var lastMon = (last.getDay() + 6) % 7;
+      var back = (lastMon - dayIndex + 7) % 7;
+      lastClass = new Date(last.getFullYear(), last.getMonth(), last.getDate() - back);
+    }
+    var startParts = String(c.startTime).split(":").map(Number);
+    var endParts = String(c.endTime).split(":").map(Number);
+    var dtStart = new Date(firstClass.getFullYear(), firstClass.getMonth(), firstClass.getDate(), startParts[0], startParts[1] || 0);
+    var dtEnd = new Date(firstClass.getFullYear(), firstClass.getMonth(), firstClass.getDate(), endParts[0], endParts[1] || 0);
+    var stamp = now || new Date();
+    var typeLabel = c.typeLabel || c.type || "";
+    var lines = [
+      "BEGIN:VEVENT",
+      "UID:" + (uid || (icsLocalStamp(stamp) + "-" + Math.random().toString(36).slice(2, 10) + "@csnl-picker")),
+      "DTSTAMP:" + icsUtcStamp(stamp),
+      "DTSTART:" + icsLocalStamp(dtStart),
+      "DTEND:" + icsLocalStamp(dtEnd),
+      "SUMMARY:" + icsEscape((meta.title || meta.code || "") + " " + typeLabel),
+      "DESCRIPTION:" + icsEscape((meta.code || "") + " · " + typeLabel + " " + c.day + " " + c.startTime + "-" + c.endTime + (c.location ? " · " + c.location : "")),
+      "LOCATION:" + icsEscape(c.location || ""),
+    ];
+    if (lastClass && lastClass > firstClass) {
+      var until = new Date(lastClass.getFullYear(), lastClass.getMonth(), lastClass.getDate(), endParts[0], endParts[1] || 0);
+      lines.push("RRULE:FREQ=WEEKLY;BYDAY=" + String(c.day).toUpperCase().slice(0, 2) + ";UNTIL=" + icsLocalStamp(until));
+    }
+    lines.push("END:VEVENT");
+    return lines.join("\r\n");
+  }
+
   return {
     parseCourseName: parseCourseName,
     parseCatalogue: parseCatalogue,
@@ -688,5 +764,6 @@
     passedToParam: passedToParam,
     passedFromParam: passedFromParam,
     pageQuery: pageQuery,
+    icsEvent: icsEvent,
   };
 });

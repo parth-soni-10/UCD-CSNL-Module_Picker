@@ -489,3 +489,31 @@ test("mobile speed: analytics loads after the loader clears", async () => {
   const finish = app.slice(app.indexOf("function finishBoot()"), app.indexOf("function failBoot("));
   assert.ok(finish.includes("loadDeferredAnalytics();"), "beacon starts only after the loader clears");
 });
+
+// ---------------------------------------------------------------------------
+// Audit pass: copy, target size, no-JS state and mobile header stability
+// ---------------------------------------------------------------------------
+
+test("audit3: the h1 reads as one sentence with a space before the second line", async () => {
+  const html = await read("index.html");
+  const h1 = html.match(/<h1 id="masthead-title"[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
+  assert.equal(h1.replace(/\s+/g, " ").trim(), "A week that fits, before you register.");
+});
+
+test("audit3: the module panel explains the no-JavaScript state", async () => {
+  const html = await read("index.html");
+  const panel = html.slice(html.indexOf('<section class="col-modules">'), html.indexOf("<!-- Sidebar -->"));
+  assert.match(panel, /<noscript>\s*<p class="noscript-note">[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
+  assert.match(await read("styles.css"), /\n\.noscript-note\s*\{[^}]*border:\s*1px dashed/);
+});
+
+test("audit3: desktop source link is at least 24px tall and the phone header reserves status height", async () => {
+  const css = await read("styles.css");
+  const base = css.slice(css.indexOf("\n.csnl-source {"), css.indexOf("\n.csnl-source svg {"));
+  assert.match(base, /min-height:\s*24px;/);
+  const marker = "@media (max-width: 640px)";
+  const start = css.lastIndexOf(marker);
+  const block = css.slice(start);
+  const pill = block.slice(block.indexOf(".status-pill {"), block.indexOf(".status-pill {") + 500);
+  assert.match(pill, /min-height:\s*52px;/);
+});

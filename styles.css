@@ -783,6 +783,7 @@ body {
 .csnl-source {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 4px;
   font-size: var(--text-xs);
   font-weight: 600;
@@ -2228,6 +2229,24 @@ body {
   .boot-screen {
     display: none;
   }
+  /* The loaded module list replaces these; without script they would show a
+     false "0 modules" count and skeleton rows forever. */
+  #course-list,
+  #module-count {
+    display: none;
+  }
+}
+
+/* No-JS note in the module panel: the list, search and filters need script. */
+.noscript-note {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--text-md);
+  line-height: 1.5;
 }
 
 .boot-card {
@@ -3174,6 +3193,9 @@ body {
     max-width: none;
     flex: 1;
     min-width: 0;
+    /* Reserve the height of the loaded three-line status so the header and
+       the page below it do not move when the loader hands over. */
+    min-height: 52px;
     font-size: var(--text-xs);
     padding: 0;
   }

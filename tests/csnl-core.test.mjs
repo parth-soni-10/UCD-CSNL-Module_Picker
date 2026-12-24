@@ -1660,3 +1660,48 @@ test("mobile speed: boot coalesces full renders while the loader covers the page
   assert.ok(init.includes("if (cachedCount > 0) refreshUI();"), "cached visits still paint before the loader clears");
   assert.ok(!/purgeNonCsnl\(\);\s*refreshUI\(\);/.test(init), "fresh visits wait for the one final render");
 });
+
+// ---------------------------------------------------------------------------
+// Calendar export: UCD dates map to the real class day (RFC 5545 VEVENT)
+// ---------------------------------------------------------------------------
+
+test("ics: a real Thursday COMP41760 class starts on 10 Sep 2026, not 11 Sep", () => {
+  // UCD's own values for Artificial / Human Intelligence Lecture (Autumn 2026/27).
+  const cls = {
+    type: "LEC", typeLabel: "Lecture", day: "Thu", startTime: "11:00", endTime: "11:50",
+    firstDate: "10 Sep 2026", lastDate: "26 Nov 2026", location: "G-08.AG",
+  };
+  const now = new Date(2026, 11, 24, 7, 30, 0);
+  const out = core.icsEvent(cls, { title: "Artificial / Human Intelligence", code: "COMP41760" }, now, "uid@csnl-picker");
+  assert.match(out, /^BEGIN:VEVENT\r\n/);
+  assert.match(out, /DTSTART:20260910T110000\r\n/);
+  assert.match(out, /DTEND:20260910T115000\r\n/);
+  // 10 Sep 2026 and 26 Nov 2026 are both Thursdays.
+  assert.equal(new Date(2026, 8, 10).getDay(), 4);
+  assert.equal(new Date(2026, 10, 26).getDay(), 4);
+  assert.match(out, /RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20261126T115000\r\n/);
+  assert.ok(!out.includes("20260911"), "must not land on Friday 11 Sep");
+  assert.ok(!out.includes("20261127"), "the last meeting must not roll to Friday 27 Nov");
+  // Floating local DTSTART pairs with a floating UNTIL, not a UTC "Z".
+  assert.ok(!/UNTIL=\d{8}T\d{6}Z/.test(out), "UNTIL must not be UTC against a floating DTSTART");
+  assert.match(out, /DTSTAMP:20261224T073000Z\r\n/, "DTSTAMP is UTC");
+  assert.match(out, /SUMMARY:Artificial \/ Human Intelligence Lecture\r\n/);
+  assert.match(out, /LOCATION:G-08\.AG\r\n/);
+  assert.match(out, /END:VEVENT$/);
+});
+
+test("ics: weekday arithmetic handles a first date earlier in the week and a week-end last date", () => {
+  // Week starts Monday 7 Sep 2026; a Thursday class meets 10 Sep, and the last
+  // day of its week (Wed 9 Sep) still maps back to that Thursday for the end.
+  const cls = { typeLabel: "Practical", day: "Thu", startTime: "12:00", endTime: "12:50", firstDate: "07 Sep 2026", lastDate: "09 Sep 2026" };
+  const out = core.icsEvent(cls, { title: "One week only", code: "TEST00010" }, new Date(2026, 11, 24), "u@x");
+  assert.match(out, /DTSTART:20260910T120000\r\n/);
+  assert.match(out, /DTEND:20260910T125000\r\n/);
+  assert.ok(!out.includes("RRULE"), "a single meeting has no weekly rule");
+});
+
+test("ics: no first date or unknown weekday means no event, never an invented date", () => {
+  assert.equal(core.icsEvent({ day: "Thu", startTime: "11:00", endTime: "11:50", firstDate: "" }, { title: "x", code: "X" }, new Date()), "");
+  assert.equal(core.icsEvent({ day: "Funday", startTime: "11:00", endTime: "11:50", firstDate: "10 Sep 2026" }, { title: "x", code: "X" }, new Date()), "");
+  assert.equal(core.icsEvent(null, null, new Date()), "");
+});
