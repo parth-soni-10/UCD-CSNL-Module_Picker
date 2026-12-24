@@ -422,28 +422,33 @@ test("mobile speed: component CSS stays off the render-blocking path", async () 
   assert.ok(app.includes('performance.getEntriesByType("paint")'), "uses the paint timing entry");
 });
 
-test("mobile speed: the first-load Geist fonts are subset to the site's glyphs", async () => {
+test("mobile speed: only two typefaces load, and their files stay subset", async () => {
   const styles = await read("styles.css");
+  const ui = await read("ui.css");
+  const html = await read("index.html");
   for (const weight of [400, 500, 600]) {
     assert.match(styles, new RegExp(`font-family: "Geist";[\\s\\S]*?font-weight: ${weight};`), `Geist ${weight} stays declared`);
   }
-  for (const weight of [400, 500]) {
-    assert.match(styles, new RegExp(`font-family: "Geist Mono";[\\s\\S]*?font-weight: ${weight};`), `Geist Mono ${weight} stays declared`);
+  const declared = new Set();
+  for (const source of [styles, ui]) {
+    for (const match of source.matchAll(/@font-face\s*\{([\s\S]*?)\}/g)) {
+      const family = /font-family:\s*"([^"]+)";/.exec(match[1]);
+      const webfont = /src:\s*url\("fonts\//.test(match[1]);
+      if (family && webfont) declared.add(family[1]);
+    }
   }
+  assert.deepEqual([...declared].sort(), ["Geist", "Newsreader"], "only Geist and Newsreader load");
   for (const file of [
-    "Geist-Regular.woff2", "Geist-Medium.woff2", "Geist-SemiBold.woff2",
-    "GeistMono-Regular.woff2", "GeistMono-Medium.woff2",
+    "Geist-Regular.woff2", "Geist-Medium.woff2", "Geist-SemiBold.woff2", "Newsreader-SemiBold.woff2",
   ]) {
     const buf = await readFile(new URL(`fonts/${file}`, ROOT));
     assert.equal(buf.subarray(0, 4).toString("latin1"), "wOF2", `${file} is a woff2 font`);
-    assert.ok(buf.length < 20000, `${file} must stay subset (${buf.length} bytes)`);
+    assert.ok(buf.length < (file.startsWith("Newsreader") ? 22000 : 20000), `${file} must stay subset (${buf.length} bytes)`);
   }
-  const news = await readFile(new URL("fonts/Newsreader-SemiBold.woff2", ROOT));
-  assert.equal(news.subarray(0, 4).toString("latin1"), "wOF2");
-  assert.ok(news.length < 22000, `Newsreader must stay subset (${news.length} bytes)`);
-  const fontStyles = await read("styles.css");
-  assert.match(fontStyles, /font-family: "Geist";\s*src: url\("fonts\/Geist-Regular\.woff2"\) format\("woff2"\);\s*font-weight: 500;/, "medium Geist reuses the regular file");
-  assert.match(fontStyles, /font-family: "Geist Mono";\s*src: url\("fonts\/GeistMono-Regular\.woff2"\) format\("woff2"\);\s*font-weight: 500;/, "medium Geist Mono reuses the regular file");
+  assert.match(styles, /--font-mono:\s*"Geist",/, "codes and times use Geist, not a third face");
+  assert.match(ui, /--font-mono:\s*"Geist",/);
+  assert.ok(!html.includes("woff2") || !html.includes("GeistMono"), "the page does not preload Geist Mono");
+  assert.ok(!styles.includes("Geist Mono") && !ui.includes("Geist Mono"), "no Geist Mono declaration or URL remains");
 });
 
 test("mobile speed: component scripts load after the first frame", async () => {
@@ -516,4 +521,29 @@ test("audit3: desktop source link is at least 24px tall and the phone header res
   const block = css.slice(start);
   const pill = block.slice(block.indexOf(".status-pill {"), block.indexOf(".status-pill {") + 500);
   assert.match(pill, /min-height:\s*52px;/);
+});
+
+test("audit4: de-slop rules keep one type system, no eyebrows, capped cards and a clear primary action", async () => {
+  const html = await read("index.html");
+  const ui = await read("ui.css");
+  const pages = await read("pages.css");
+  const docs = await Promise.all(["about.html", "contact.html", "privacy.html", "404.html"].map((f) => read(f)));
+  // Rule 2: no eyebrow text above headings, no repeated programme subtitle.
+  assert.ok(!html.includes("masthead-kicker"), "home has no masthead kicker");
+  assert.ok(!html.includes("best-plan-programme"), "best plan has no repeated programme subline");
+  assert.ok(!html.includes("CSNL &middot; Computer Science (Negotiated Learning)"), "no redundant programme subline on home");
+  for (const page of docs) assert.ok(!page.includes("doc-eyebrow"), "docs pages have no eyebrow above the h1");
+  assert.ok(!pages.includes("doc-eyebrow") && !ui.includes("doc-eyebrow"), "no dead eyebrow CSS");
+  // Rule 3: the decorative masthead rule and Discord pill are gone.
+  assert.ok(!html.includes("masthead-rule"), "no decorative masthead rule");
+  assert.ok(!html.includes("discord-cta-pill") && !ui.includes("discord-cta-pill"), "no Free-to-join pill");
+  // Layout rules: capped cards, 4px title/lede pair, masonry guide, content-hugging button.
+  assert.match(ui, /\.topbar-inner\s*\{[^}]*max-width:\s*1200px;/);
+  assert.match(ui, /\.masthead\s*\{[^}]*max-width:\s*1200px;/);
+  assert.match(ui, /\.masthead-lede\s*\{[^}]*margin:\s*4px 0 0;/);
+  assert.match(ui, /\.doc-card h1\s*\{[^}]*margin:\s*0 0 4px;/);
+  assert.match(ui, /\.guide-grid\s*\{[^}]*columns:\s*3;/);
+  assert.match(ui, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*220px;/);
+  // Rule 5: the small add action is no longer a primary button, and its label is a word.
+  assert.match(html, /<button id="add-timetable-btn" class="btn btn-secondary"[^>]*>Add<\/button>/);
 });

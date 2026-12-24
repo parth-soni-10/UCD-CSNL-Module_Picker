@@ -115,7 +115,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   assert.doesNotMatch(js, /innerHTML\s*=\s*[`"'][^`"']*<[a-z]/i, "no HTML string injection");
 });
 
-test("the hero and best-plan card use the full desktop width", async () => {
+test("the hero and best-plan card are capped, and the primary action hugs its label", async () => {
   const html = await read("index.html");
   const css = await read("ui.css");
   const app = await read("app.js");
@@ -144,7 +144,11 @@ test("the hero and best-plan card use the full desktop width", async () => {
 
   assert.match(css, /\.masthead\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1\.35fr\)\s*minmax\(300px,\s*0\.75fr\)/);
   assert.match(css, /\.best-plan-grid\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0,\s*1\.25fr\)\s*minmax\(300px,\s*0\.75fr\)/);
-  assert.match(css, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*none;/);
+  // Desktop cards stop at the 1200px page width instead of stretching.
+  assert.match(css, /\.masthead\s*\{[^}]*max-width:\s*1200px;/);
+  assert.match(css, /\.layout\s*\{[^}]*max-width:\s*1200px;/);
+  // The primary action is sized to its label instead of filling the column.
+  assert.match(css, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*220px;/);
   // Narrow screens go back to one clean column.
   assert.match(css, /\.masthead\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.match(css, /\.best-plan-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);

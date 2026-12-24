@@ -125,8 +125,6 @@
     "/fonts/Geist-Medium.woff2",
     "/fonts/Geist-SemiBold.woff2",
     "/fonts/Geist-Bold.woff2",
-    "/fonts/GeistMono-Regular.woff2",
-    "/fonts/GeistMono-Medium.woff2",
     "/fonts/Newsreader-SemiBold.woff2",
   ];
 
