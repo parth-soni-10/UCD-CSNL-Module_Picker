@@ -4422,58 +4422,19 @@ els.shareBtn.addEventListener("click", copyShareLink);
 // Outlook without transcribing the grid. Timetable weeks map to real dates
 // via each class's own firstDate/lastDate from UCD, so multi-week classes
 // become weekly recurring events that end on time.
-function icsEscape(s) {
-  return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
-}
-function icsStamp(d) {
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`;
-}
 function downloadIcs() {
   const events = [];
+  const now = new Date();
   for (const s of currentSelection()) {
     const info = moduleInfo(s.code);
     const data = live.get(s.code);
     if (!data || !data.classes) continue;
     const cls = data.classes.find((x) => offeringKey(x) === s.offeringKey);
     if (!cls) continue;
-    // UCD gives "29 Sep 2026"-style first/last dates; fall back to skipping
-    // rows without them rather than inventing a wrong recurrence.
-    const startD = String(cls.firstDate || "").match(/^(\d{2}) (\w{3}) (\d{4})$/);
-    if (!startD) continue;
-    const MONTH_IDX = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
-    const y = +startD[3];
-    const m = MONTH_IDX[startD[2]];
-    const d = +startD[1];
-    // UCD's timetable week 1 is the week containing the class's first date.
-    // The stored day may be later that week than firstDate, so advance by the
-    // day-of-week gap rather than assuming firstDate IS the class day.
-    const dayIdx = DAY_INDEX[cls.day] || 1; // 1 = Mon … 5 = Fri
-    const first = new Date(y, m, d);
-    const shift = (dayIdx - ((first.getDay() + 6) % 7) + 7) % 7; // Mon-based
-    const firstClass = new Date(y, m, d + shift);
-    const lastD = String(cls.lastDate || "").match(/^(\d{2}) (\w{3}) (\d{4})$/);
-    const last = lastD ? new Date(+lastD[3], MONTH_IDX[lastD[2]], +lastD[1] + shift) : null;
-    const [sh, sm] = String(cls.startTime).split(":").map(Number);
-    const [eh, em] = String(cls.endTime).split(":").map(Number);
-    const dtStart = new Date(firstClass.getFullYear(), firstClass.getMonth(), firstClass.getDate(), sh, sm);
-    const dtEnd = new Date(firstClass.getFullYear(), firstClass.getMonth(), firstClass.getDate(), eh, em);
-    const lines = [
-      "BEGIN:VEVENT",
-      `UID:${icsStamp(new Date())}-${Math.random().toString(36).slice(2, 10)}@csnl-picker`,
-      `DTSTAMP:${icsStamp(new Date())}`,
-      `DTSTART:${icsStamp(dtStart)}`,
-      `DTEND:${icsStamp(dtEnd)}`,
-      `SUMMARY:${icsEscape(`${info.title || s.code} ${cls.typeLabel}`)}`,
-      `DESCRIPTION:${icsEscape(`${s.code} · ${cls.typeLabel} ${cls.day} ${cls.startTime}-${cls.endTime}${cls.location ? " · " + cls.location : ""}`)}`,
-      `LOCATION:${icsEscape(cls.location || "")}`,
-    ];
-    if (last && last > firstClass) {
-      const until = new Date(last.getFullYear(), last.getMonth(), last.getDate(), eh, em);
-      lines.push(`RRULE:FREQ=WEEKLY;BYDAY=${cls.day.toUpperCase().slice(0, 2)};UNTIL=${icsStamp(until)}Z`);
-    }
-    lines.push("END:VEVENT");
-    events.push(lines.join("\r\n"));
+    // UCD's first/last dates and weekday are turned into real dates by
+    // CSNLCore.icsEvent, which is unit-tested against real UCD dates.
+    const vevent = CSNLCore.icsEvent(cls, { title: info.title || s.code, code: s.code }, now);
+    if (vevent) events.push(vevent);
   }
   if (!events.length) {
     showToast("Nothing to export - select some classes first.", null, 4000);
