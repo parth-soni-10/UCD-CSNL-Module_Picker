@@ -512,6 +512,42 @@ test("the dropped Geist Mono font stays out of source and the staged build", asy
   }
 });
 
+test("the UI review screenshots stay out of the deploy upload", async () => {
+  // The before/after screenshots in ui-check-shots/ are review evidence in the
+  // repository. Because the assets directory is the repository root, a missing
+  // .assetsignore rule publishes all 60 PNGs at /ui-check-shots/.
+  const ignore = await read(".assetsignore");
+  const rules = ignore
+    .split("\n")
+    .map((line) => line.replace(/#.*$/, "").trim())
+    .filter(Boolean);
+  assert.ok(rules.includes("ui-check-shots/"), "ui-check-shots/ must be listed in .assetsignore");
+
+  const out = await mkdtemp(join(tmpdir(), "csnl-pages-"));
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../tools/deploy-pages.mjs", import.meta.url)),
+        "--assets", fileURLToPath(ROOT),
+        "--out", out,
+      ],
+      { stdio: "pipe" }
+    );
+    const entries = await readdir(out, { recursive: true });
+    const first = (entry) => String(entry).split(/[\\/]/)[0];
+    assert.ok(!entries.some((entry) => first(entry) === "ui-check-shots"), "the staged upload must not contain ui-check-shots/");
+    for (const file of [
+      "index.html", "about.html", "contact.html", "privacy.html", "404.html",
+      "llms.txt", "sitemap.xml", "pages.css", "og-image.png", "styles.css", "ui.css",
+    ]) {
+      assert.ok(entries.includes(file), `${file} must still be staged`);
+    }
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});
+
 test("mobile speed: component scripts load after the first frame", async () => {
   const html = await read("index.html");
   const app = await read("app.js");
