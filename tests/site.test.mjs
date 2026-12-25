@@ -9,9 +9,13 @@
  * that can drift, or when a route or page is added in one place only.
  */
 import assert from "node:assert/strict";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import site from "../site.js";
 import { PAGES as SITEMAP_PAGES, SITE as SITEMAP_SITE } from "../tools/build-sitemap.mjs";
@@ -449,6 +453,63 @@ test("mobile speed: only two typefaces load, and their files stay subset", async
   assert.match(ui, /--font-mono:\s*"Geist",/);
   assert.ok(!html.includes("woff2") || !html.includes("GeistMono"), "the page does not preload Geist Mono");
   assert.ok(!styles.includes("Geist Mono") && !ui.includes("Geist Mono"), "no Geist Mono declaration or URL remains");
+});
+
+test("the dropped Geist Mono font stays out of source and the staged build", async () => {
+  // The third face was dropped in the 10-point UI pass. No page loads it and the
+  // file is gone from fonts/, yet an old edge cache can still answer 200 for it.
+  // This guard fails if the font file or any reference to it comes back in the
+  // source, in the service worker shell, or in the deploy staging output.
+  const dropped = /Geist[\s_-]*Mono/i;
+  const textFile = /\.(?:html|css|js|mjs|json|webmanifest|txt|xml|yml|toml|md)$|^(?:_headers|_redirects|_routes\.json|\.assetsignore|\.gitignore)$/;
+  const skipDirs = new Set([".git", "node_modules", ".pages-dist", ".freebuff", ".wrangler", "tests", "ui-check-shots"]);
+
+  const fonts = await readdir(new URL("../fonts/", import.meta.url));
+  for (const file of fonts) assert.ok(!dropped.test(file), `fonts/${file} is a dropped Geist Mono file`);
+  for (const asset of site.SHELL_ASSETS) assert.ok(!dropped.test(asset), `the shell still caches ${asset}`);
+
+  async function scan(dir, prefix = "") {
+    for (const item of await readdir(dir, { withFileTypes: true })) {
+      if (item.isDirectory()) {
+        if (skipDirs.has(item.name)) continue;
+        await scan(join(dir, item.name), prefix ? `${prefix}/${item.name}` : item.name);
+        continue;
+      }
+      const rel = prefix ? `${prefix}/${item.name}` : item.name;
+      if (!textFile.test(item.name)) continue;
+      assert.ok(!dropped.test(item.name), `${rel}: dropped Geist Mono file name`);
+      const source = await readFile(join(dir, item.name), "utf8");
+      assert.ok(!dropped.test(source), `${rel} still references the dropped Geist Mono font`);
+    }
+  }
+  await scan(fileURLToPath(ROOT));
+
+  // Stage a real upload the same way tools/deploy-pages.mjs does and check the
+  // result: neither the font nor a reference to it may reach the host.
+  const out = await mkdtemp(join(tmpdir(), "csnl-pages-"));
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../tools/deploy-pages.mjs", import.meta.url)),
+        "--assets", fileURLToPath(ROOT),
+        "--out", out,
+      ],
+      { stdio: "pipe" }
+    );
+    const stagedFonts = await readdir(join(out, "fonts"));
+    for (const file of stagedFonts) assert.ok(!dropped.test(file), `staged fonts/${file} is a dropped Geist Mono file`);
+    await assert.doesNotMatch(await readFile(join(out, "styles.css"), "utf8"), dropped);
+    await assert.doesNotMatch(await readFile(join(out, "ui.css"), "utf8"), dropped);
+    await assert.doesNotMatch(await readFile(join(out, "site.js"), "utf8"), dropped);
+    await assert.doesNotMatch(await readFile(join(out, "index.html"), "utf8"), dropped);
+    for (const page of ["about.html", "contact.html", "privacy.html", "404.html"]) {
+      await assert.doesNotMatch(await readFile(join(out, page), "utf8"), dropped, `${page} preloads a dropped font`);
+    }
+    await assert.doesNotMatch(await readFile(join(out, "sw.js"), "utf8"), dropped);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
 });
 
 test("mobile speed: component scripts load after the first frame", async () => {
