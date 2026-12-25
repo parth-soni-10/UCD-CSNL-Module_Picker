@@ -30,3 +30,7 @@ functions/
 .pages-dist/
 # The agent-surface tests, not part of the published site.
 tests/
+# Before/after review screenshots from the UI checks. They stay in the repo as
+# evidence for reviewers, but the assets directory is the repository root, so
+# without this rule all of them would also be published at /ui-check-shots/.
+ui-check-shots/
