@@ -866,13 +866,13 @@ async function main() {
   // ---- 7. per-module exam-verdict audit (missed vs correctly excluded)
   // Re-scrapes every catalogue module page independently of the assessments
   // function, derives each verdict with hasFinalExam(), and cross-checks the
-  // result against (a) the map the function actually serves and (b) the
-  // recorded AUDIT_BASELINE counts. Any drift means hasFinalExam changed
-  // behaviour — fix the rule or, if deliberate, update the baseline.
+  // result against the map the function actually serves, module by module.
+  // The baseline counts come from that served map and the live catalogue, not
+  // from a recorded number, so an upstream module swap cannot leave it stale.
   console.log("\n[7] Exam-verdict audit (every catalogue module page, missed vs correctly excluded):");
   let auditFails = 0;
   try {
-    const { runAudit, AUDIT_BASELINE } = require("./audit-exam-verdicts.js");
+    const { runAudit } = require("./audit-exam-verdicts.js");
     const audit = await runAudit();
     if (audit.errors.length) {
       auditFails += audit.errors.length;
@@ -918,16 +918,37 @@ async function main() {
     } else {
       console.log("  WARN — assessments endpoint unavailable; served-map cross-check skipped");
     }
-    // (b) counts must match the recorded baseline
-    if (audit.included.length !== AUDIT_BASELINE.included || audit.excluded.length !== AUDIT_BASELINE.excluded) {
+    // (b) the baseline is the real data: the served assessment map's counts
+    // and the catalogue's module list. A drift here means hasFinalExam,
+    // the served map or the catalogue has a bug.
+    if (audit.included.length + audit.excluded.length !== audit.codes.length) {
       auditFails++;
       console.log(
-        `  FAIL — verdict counts drifted from the recorded baseline: ${audit.included.length} exam / ${audit.excluded.length} exam-free vs baseline ${AUDIT_BASELINE.included} / ${AUDIT_BASELINE.excluded}.\n         If the change is deliberate, update AUDIT_BASELINE in tools/audit-exam-verdicts.js; if not, hasFinalExam has a bug.`
+        `  FAIL — verdicts cover ${audit.included.length + audit.excluded.length} modules but the live catalogue has ${audit.codes.length}.`
       );
+    }
+    if (assessServed && assessServed.results) {
+      const servedEntries = Object.values(assessServed.results);
+      const servedOk = servedEntries.filter((r) => r && r.status === "ok");
+      const servedIncluded = servedOk.filter((r) => r.hasFinalExam).length;
+      const servedExcluded = servedOk.length - servedIncluded;
+      const servedNoData = servedEntries.length - servedOk.length;
+      if (servedNoData > 0) {
+        auditFails++;
+        console.log(`  FAIL — the served assessment map has ${servedNoData} module(s) without a clean page read.`);
+      }
+      if (audit.included.length !== servedIncluded || audit.excluded.length !== servedExcluded) {
+        auditFails++;
+        console.log(
+          `  FAIL — verdict counts disagree with the served assessment map: fresh ${audit.included.length} exam / ${audit.excluded.length} exam-free vs served ${servedIncluded} / ${servedExcluded}.`
+        );
+      } else if (servedNoData === 0 && audit.included.length + audit.excluded.length === audit.codes.length) {
+        console.log(
+          `  OK — verdict counts come from the real data: ${audit.included.length} with a final exam, ${audit.excluded.length} correctly exam-free, all ${audit.codes.length} live catalogue modules covered.`
+        );
+      }
     } else {
-      console.log(
-        `  OK — verdict counts match the baseline: ${audit.included.length} with a final exam, ${audit.excluded.length} correctly exam-free, 0 modules without assessment data.`
-      );
+      console.log("  WARN — served baseline map unavailable; count check skipped");
     }
   } catch (e) {
     auditFails++;

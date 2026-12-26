@@ -123,6 +123,105 @@ test("a stored catalogue that misses a page code is rebuilt even when pageUpdate
   }
 });
 
+test("a stored catalogue backfills assessment rows for a course that has none yet", async () => {
+  const savedFetch = globalThis.fetch;
+  const store = memoryStore();
+  catalogue.setStore(store);
+  assessments.setStore(store);
+  const html = await fixture("nlstreams.html");
+  const old = {
+    v: 8,
+    year: 9999,
+    pageUpdated: "10/12/2026",
+    verified: true,
+    themes: [{
+      theme: "Artificial Intelligence",
+      courses: [
+        { name: "Artificial/Human Intelligence (COMP41760)", credits: 5, kind: "core", semester: "Autumn" },
+        { name: "Generative AI & Language Models (COMP47980)", credits: 5, kind: "optional", semester: "Spring" },
+        { name: "Data Mining (COMP40370)", credits: 5, kind: "optional", semester: "Spring" },
+      ],
+    }],
+  };
+  await store.set("csnl-catalogue", "modules", old);
+  await store.set("csnl-assessments", "map", {
+    v: 3,
+    generatedAt: "2026-12-24T00:00:00.000Z",
+    results: {
+      COMP41760: {
+        status: "ok",
+        hasFinalExam: true,
+        components: [{ description: "Exam (In-person): Final exam", timing: "End of trimester", weight: 60 }],
+      },
+      COMP40370: {
+        status: "ok",
+        hasFinalExam: false,
+        components: [{ description: "Assignment: Report", timing: "Week 10", weight: 100 }],
+      },
+    },
+  });
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("nlstreams")) return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+    return new Response("unavailable", { status: 500 });
+  };
+  try {
+    const served = await catalogue.getCatalogue();
+    const courses = served.themes.flatMap((t) => t.courses);
+    const byCode = new Map(courses.map((c) => [c.name.match(/\(([^)]+)\)$/)[1], c]));
+    assert.equal(byCode.get("COMP41760").assessments.length, 1, "the stored map fills the missing rows");
+    assert.equal(byCode.get("COMP41760").assessments[0].weight, 60);
+    assert.equal(byCode.get("COMP40370").assessments.length, 1);
+    assert.equal(byCode.get("COMP47980").assessments, undefined, "a module with no stored rows stays without rows");
+    const saved = await store.get("csnl-catalogue", "modules");
+    assert.equal(saved.themes[0].courses[0].assessments.length, 1, "the backfilled rows are stored");
+  } finally {
+    globalThis.fetch = savedFetch;
+    catalogue.setStore(null);
+    assessments.setStore(null);
+  }
+});
+
+test("health counts each module once and takes its exam count from the real rows", async () => {
+  const store = memoryStore();
+  catalogue.setStore(store);
+  assessments.setStore(store);
+  await store.set("csnl-catalogue", "modules", {
+    v: 8,
+    year: 2026,
+    generatedAt: "2026-12-23T00:00:00.000Z",
+    verified: true,
+    themes: [
+      { theme: "Stream A", courses: [
+        { name: "Artificial/Human Intelligence (COMP41760)", credits: 5, assessments: [{ description: "Exam: Final exam", timing: "End of trimester", weight: 60 }] },
+      ] },
+      { theme: "Stream B", courses: [
+        { name: "Artificial/Human Intelligence (COMP41760)", credits: 5, assessments: [{ description: "Exam: Final exam", timing: "End of trimester", weight: 60 }] },
+        { name: "Data Mining (COMP40370)", credits: 5, assessments: [{ description: "Assignment: Report", timing: "Week 10", weight: 100 }] },
+      ] },
+    ],
+  });
+  try {
+    const res = await catalogue.handler({ queryStringParameters: { action: "health" } });
+    const body = JSON.parse(res.body);
+    assert.equal(body.modules, 2, "cross-listed modules are counted once");
+    assert.equal(body.assessments.modules, 2);
+    assert.equal(body.assessments.examModules, 1);
+  } finally {
+    catalogue.setStore(null);
+    assessments.setStore(null);
+  }
+});
+
+test("the exam-verdict audit takes its baseline from the live catalogue, not a recorded count", async () => {
+  const audit = await readFile(new URL("../tools/audit-exam-verdicts.js", import.meta.url), "utf8");
+  const harness = await readFile(new URL("../tools/test-timetables.js", import.meta.url), "utf8");
+  assert.doesNotMatch(audit, /AUDIT_BASELINE/);
+  assert.doesNotMatch(audit, /included:\s*\d+\s*,\s*excluded:\s*\d+/);
+  assert.ok(audit.includes("audit.included.length + audit.excluded.length !== audit.codes.length"));
+  assert.ok(harness.includes("servedIncluded") && harness.includes("servedExcluded"));
+  assert.ok(!harness.includes("AUDIT_BASELINE"));
+});
+
 test("parseSearchResults and parseTimetable read the CM802/CM801 fixtures", async () => {
   const searchHtml = await fixture("timetable-search.html");
   const parsed = timetable.parseSearchResults(searchHtml);

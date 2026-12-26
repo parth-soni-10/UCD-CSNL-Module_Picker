@@ -294,6 +294,32 @@ function attachAssessments(themes, assess) {
   return themes;
 }
 
+// Fills in the assessment rows for any course that has none yet, from the
+// stored assessment map (peek only - never triggers a scrape). This picks up
+// a module that joined the CSNL list after the catalogue's rows were attached,
+// so every course in the served catalogue carries its real assessment rows.
+// Returns true when at least one course was filled in.
+function attachMissingAssessments(themes, assess) {
+  if (!assess || !assess.results) return false;
+  let changed = false;
+  for (const t of themes || []) {
+    for (const c of t.courses || []) {
+      if (Array.isArray(c.assessments) && c.assessments.length) continue;
+      const code = parenCodeAsWritten(c.name).toUpperCase();
+      const r = assess.results[code];
+      if (r && r.status === "ok" && Array.isArray(r.components) && r.components.length) {
+        c.assessments = r.components.map((x) => ({
+          description: x.description || "",
+          timing: x.timing || "",
+          weight: typeof x.weight === "number" ? x.weight : null,
+        }));
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 // Merges the committed seed with UCD's generic catalogue, refreshing credits
 // and attaching descriptions.
 function buildFromGenericCatalogue(curated, ucd) {
@@ -382,22 +408,17 @@ async function getCatalogue(opts) {
       const pageCodes = new Set(streams.flatMap((s) => s.modules.map((m) => m.code.toUpperCase())));
       const sameCodes = storedCodes.size === pageCodes.size && [...pageCodes].every((code) => storedCodes.has(code));
       if (stored.pageUpdated === pageUpdated && sameCodes) {
-        // Page unchanged - but if this stored catalogue predates the
-        // assessment export (v8) it lacks c.assessments. Backfill from the
-        // stored assessment map (peek only) instead of serving rows forever
-        // without them.
-        const needsAssess = !stored.themes.some((t) => (t.courses || []).some((c) => c.assessments));
-        if (needsAssess) {
-          try {
-            const { peekStored } = require("./assessments.js");
-            const assess = await peekStored();
-            if (assess && assess.results && Object.keys(assess.results).length) {
-              attachAssessments(stored.themes, assess);
-              await writeStored(stored);
-            }
-          } catch (e) {
-            /* nice-to-have */
+        // Page unchanged - but the stored catalogue may predate the assessment
+        // export, or a module may have joined the list after its rows were
+        // attached. Fill in any course that has no rows yet from the stored
+        // assessment map (peek only) instead of serving it without them.
+        try {
+          const { peekStored } = require("./assessments.js");
+          if (attachMissingAssessments(stored.themes, await peekStored())) {
+            await writeStored(stored);
           }
+        } catch (e) {
+          /* nice-to-have */
         }
         return stored; // unchanged since we last looked
       }
@@ -481,7 +502,16 @@ exports.handler = async (event) => {
       const stored = await readStored();
       const cat = stored || {};
       const themes = cat.themes || [];
-      const courses = themes.flatMap((t) => t.courses || []);
+      // Streams cross-list some modules, so count each module code once: the
+      // health numbers must match the real module list (69 modules), not the
+      // 76 rows with repeats. A stored list that misses assessment rows is
+      // counted from its own rows, which is why the catalogue backfills them.
+      const byCode = new Map();
+      for (const c of themes.flatMap((t) => t.courses || [])) {
+        const code = parenCodeAsWritten(c.name).toUpperCase();
+        if (!byCode.has(code) || (!byCode.get(code).assessments && c.assessments)) byCode.set(code, c);
+      }
+      const courses = [...byCode.values()];
       const withAssess = courses.filter((c) => Array.isArray(c.assessments) && c.assessments.length);
       const { peekStored } = require("./assessments.js");
       const assessStore = await peekStored().catch(() => null);
