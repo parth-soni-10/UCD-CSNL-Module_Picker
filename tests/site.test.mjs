@@ -733,3 +733,17 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
   const theme = css.slice(css.indexOf(".sk-theme {"), css.indexOf(".sk-theme {") + 260);
   assert.ok(!/background:|border:/.test(theme), "the skeleton box is styled once, in ui.css");
 });
+
+// ---------------------------------------------------------------------------
+// Selection row controls stay clickable (SwipeRow pointer capture)
+// ---------------------------------------------------------------------------
+
+test("SwipeRow leaves presses on row controls alone so their click still fires", async () => {
+  const swipe = await read("swipe-row.js");
+  const down = swipe.slice(swipe.indexOf("function onDown(s, ev) {"), swipe.indexOf("function onMove(s, ev) {"));
+  assert.match(swipe, /var INTERACTIVE = 'button, a\[href\], input, select, textarea, label, \[role="button"\]';/);
+  assert.ok(down.includes("ev.target.closest(INTERACTIVE)"), "onDown checks the target for an interactive control");
+  assert.ok(down.indexOf("closest(INTERACTIVE)") < down.indexOf("setPointerCapture"), "the check runs before the row captures the pointer");
+  const guard = down.slice(down.indexOf("closest(INTERACTIVE)"));
+  assert.match(guard, /^[^;]*\)\s*return;/, "a press on a control returns before capture");
+});
