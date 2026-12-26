@@ -613,6 +613,38 @@ test("the timetable handler caps codes at 20 and serves a fixture timetable", as
   }
 });
 
+test("the timetable handler reports UCD failures in errors and never caches that response", async () => {
+  const savedFetch = globalThis.fetch;
+  const searchHtml = await fixture("timetable-search.html");
+  const pageHtml = await fixture("timetable-page.html");
+  timetable.cache.clear();
+  try {
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      if (u.includes("p_report=CM802") && u.includes("COMP47980")) {
+        return new Response("down", { status: 500 });
+      }
+      if (u.includes("p_report=CM802")) return new Response(searchHtml, { status: 200, headers: { "content-type": "text/html" } });
+      if (u.includes("p_report=CM801")) return new Response(pageHtml, { status: 200, headers: { "content-type": "text/html" } });
+      return new Response("unavailable", { status: 500 });
+    };
+    const res = await timetable.handler({ queryStringParameters: { codes: "COMP41760,COMP47980" }, headers: {}, env: {} });
+    assert.equal(res.statusCode, 200);
+    const body = JSON.parse(res.body);
+    assert.ok(body.results.COMP41760, "the working module is still served");
+    assert.equal(body.results.COMP47980, undefined, "a failed module is not in results");
+    assert.match(body.errors.COMP47980, /HTTP 500|search failed/);
+    assert.equal(res.headers["Cache-Control"], "no-store", "a partial response with errors must not be cached");
+
+    timetable.cache.clear();
+    const clean = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
+    assert.equal(clean.headers["Cache-Control"], "public, max-age=60", "a clean response keeps its short cache");
+  } finally {
+    globalThis.fetch = savedFetch;
+    timetable.cache.clear();
+  }
+});
+
 /* ------------------------------------------------------ public errors */
 
 test("public handlers return a fixed error message, not raw exception text", async () => {

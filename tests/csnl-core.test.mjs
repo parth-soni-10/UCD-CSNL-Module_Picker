@@ -1653,12 +1653,32 @@ test("mobile speed: boot coalesces full renders while the loader covers the page
   assert.ok(!/setProgress\(\);\s*refreshUI\(\);/.test(fetchSrc), "no unguarded per-batch refresh");
   assert.match(
     fetchSrc,
-    /await Promise\.all\(workers\);\s*progressEl\.classList\.add\("hidden"\);\s*refreshUI\(\);/,
-    "the final refresh after all timings must still render the page"
+    /await Promise\.all\(workers\);[\s\S]*?await retryFailedTimings\(toFetch\);\s*progressEl\.classList\.add\("hidden"\);\s*refreshUI\(\);/,
+    "the final refresh after all timings (and failed-code retries) must still render the page"
   );
   const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
   assert.ok(init.includes("if (cachedCount > 0) refreshUI();"), "cached visits still paint before the loader clears");
   assert.ok(!/purgeNonCsnl\(\);\s*refreshUI\(\);/.test(init), "fresh visits wait for the one final render");
+});
+
+test("timing count: a partial timetable response is failed and retried, never counted as no timetable", async () => {
+  const app = await read("app.js");
+  const fetchStart = app.indexOf("async function fetchAllTimings(");
+  const fetchEnd = app.indexOf("\n}\n", fetchStart);
+  const fetchSrc = app.slice(fetchStart, fetchEnd);
+  assert.ok(fetchSrc.includes("const errors = json.errors || {};"), "the proxy errors map is read");
+  assert.ok(
+    fetchSrc.includes('reason: errors[code] || "No response from UCD for this module."'),
+    "a code missing from results is reported as a failed load with its real reason"
+  );
+  assert.ok(fetchSrc.includes("failed: true"), "a missing or errored code is marked failed");
+  assert.ok(!fetchSrc.includes('live.set(code, { found: false, reason: "Unavailable" })'), "missing codes must not become no-timetable");
+  assert.ok(fetchSrc.includes("await retryFailedTimings(toFetch);"), "failed codes get one retry pass");
+  const retry = functionSource(app, "retryFailedTimings");
+  assert.ok(retry.includes('fetchBatch([code], true)'), "the retry is one fresh single-code request");
+  assert.ok(functionSource(app, "failedTimingCodes").includes("d && d.failed"), "only failed codes are retried");
+  const retrySingle = functionSource(app, "retryModule");
+  assert.ok(retrySingle.includes("(json.errors && json.errors[code]) || \"Unavailable\""), "a manual retry uses the proxy error too");
 });
 
 // ---------------------------------------------------------------------------
