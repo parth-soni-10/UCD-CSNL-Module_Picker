@@ -3249,12 +3249,12 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   .col-side .panel {
-    animation: panel-float-in 0.55s var(--ease-standard) backwards;
+    animation: panel-float-in 240ms var(--ease-standard) backwards;
   }
-  .col-side .panel:nth-child(2) { animation-delay: 0.08s; }
-  .col-side .panel:nth-child(3) { animation-delay: 0.16s; }
-  .col-modules .panel { animation: panel-float-in 0.55s var(--ease-standard) backwards; }
-  .col-timetable .panel { animation: panel-float-in 0.55s var(--ease-standard) 0.1s backwards; }
+  .col-side .panel:nth-child(2) { animation-delay: 0.04s; }
+  .col-side .panel:nth-child(3) { animation-delay: 0.08s; }
+  .col-modules .panel { animation: panel-float-in 240ms var(--ease-standard) backwards; }
+  .col-timetable .panel { animation: panel-float-in 240ms var(--ease-standard) 0.05s backwards; }
 }
 
 @keyframes panel-float-in {
@@ -3266,7 +3266,7 @@ body {
    mode is backwards, not both, so the hover lift can take over once it ends. */
 @media (prefers-reduced-motion: no-preference) {
   .course-card {
-    animation: card-drop-in 0.42s var(--ease-standard) backwards;
+    animation: card-drop-in 240ms var(--ease-standard) backwards;
     animation-delay: calc(var(--i, 0) * 28ms);
   }
 }

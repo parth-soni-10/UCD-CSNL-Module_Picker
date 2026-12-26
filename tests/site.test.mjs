@@ -735,6 +735,36 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
 });
 
 // ---------------------------------------------------------------------------
+// 25 UI-details audit: effects adopted in the site's own plain stack
+// ---------------------------------------------------------------------------
+
+test("UI details 24: an invalid form error shakes briefly, by transform only, and not with reduced motion", async () => {
+  const ui = await read("ui.css");
+  const app = await read("app.js");
+  const frames = ui.match(/@keyframes error-shake\s*\{([\s\S]*?)\n\}/);
+  assert.ok(frames, "the error-shake keyframes exist");
+  assert.ok(!/translateY|scale|width|height|margin|padding/.test(frames[1]), "the shake moves sideways only, so it cannot shift layout");
+  assert.match(ui, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.add-code-error\.shake\s*\{[^}]*animation:\s*error-shake 180ms/);
+  assert.ok(!/@media \(prefers-reduced-motion: reduce\)[\s\S]{0,200}error-shake/.test(ui), "reduced motion leaves the animation rule out");
+  assert.ok(app.includes("function shakeError(el)"), "app.js restarts the shake on each shown error");
+  assert.ok(app.includes("void el.offsetWidth; // reflow so the animation can run again"));
+  assert.ok(app.includes('if (msg) shakeError(els.addCodeError);'));
+  assert.equal((app.match(/shakeError\(els\.suggestError\)/g) || []).length, 3, "every shown suggestion error shakes");
+});
+
+test("UI details 21 and 22: tab slide and staggered entrance stay within 120-250 ms and stop for reduced motion", async () => {
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const pill = ui.slice(ui.indexOf(".ui-tabs.has-pill .ui-tabs-pill {"), ui.indexOf(".ui-tabs.has-pill .ui-tabs-pill {") + 220);
+  assert.match(pill, /transition:\s*transform 200ms/);
+  assert.match(pill, /width 200ms/);
+  assert.match(ui, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.ui-tabs\.has-pill \.ui-tabs-pill,[\s\S]*?transition:\s*none;/);
+  assert.match(ui, /@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\.course-card\s*\{[^}]*animation:\s*card-drop-in 240ms[^}]*animation-delay:\s*calc\(var\(--i, 0\) \* 22ms\);/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\.course-card\s*\{[^}]*animation:\s*card-drop-in 240ms[^}]*animation-delay:\s*calc\(var\(--i, 0\) \* 28ms\);/);
+  assert.match(css, /animation:\s*panel-float-in 240ms/);
+});
+
+// ---------------------------------------------------------------------------
 // Selection row controls stay clickable (SwipeRow pointer capture)
 // ---------------------------------------------------------------------------
 
