@@ -22,6 +22,10 @@
   var FULL = 0.45;        // share of the row width that counts as a full swipe
   var OPEN_AT = 0.4;      // share of the pane width that snaps it open
   var LEAVE_MS = 160;
+  // A press on one of these inside the row belongs to that control, not to a
+  // swipe. Capturing the pointer on pointerdown would retarget its pointerup
+  // and click to the row surface, so the control would never fire.
+  var INTERACTIVE = 'button, a[href], input, select, textarea, label, [role="button"]';
 
   var openRow = null;
   var rows = [];
@@ -111,6 +115,7 @@
 
   function onDown(s, ev) {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (ev.target && ev.target.closest && ev.target.closest(INTERACTIVE)) return;
     measure(s);
     s.base = s.open ? -s.paneW : 0;
     s.startX = ev.clientX;
