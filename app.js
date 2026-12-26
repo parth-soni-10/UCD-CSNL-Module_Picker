@@ -4659,10 +4659,21 @@ els.comparePanel.addEventListener("click", (e) => {
 window.addEventListener("beforeprint", () => renderTimetable());
 window.addEventListener("afterprint", () => renderTimetable());
 
+// A short shake on an error message that has just become visible. The text is
+// still the real feedback; the shake only restarts the CSS animation when the
+// same error is shown again. CSS skips it under prefers-reduced-motion.
+function shakeError(el) {
+  if (!el || el.hidden) return;
+  el.classList.remove("shake");
+  void el.offsetWidth; // reflow so the animation can run again
+  el.classList.add("shake");
+}
+
 // Inline error next to the add-by-code field (kept in sync with aria-describedby).
 function showAddCodeError(msg) {
   els.addCodeError.textContent = msg || "";
   els.addCodeError.hidden = !msg;
+  if (msg) shakeError(els.addCodeError);
 }
 
 // From a plan card: bring the plan's modules into view in the module list.
@@ -4772,6 +4783,7 @@ els.suggestForm.addEventListener("submit", async (e) => {
   if (!els.suggestText.value.trim()) {
     els.suggestError.textContent = "Write a suggestion before sending.";
     els.suggestError.hidden = false;
+    shakeError(els.suggestError);
     els.suggestText.focus();
     return;
   }
@@ -4779,6 +4791,7 @@ els.suggestForm.addEventListener("submit", async (e) => {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     els.suggestError.textContent = "That email address doesn't look right. Leave it blank if you'd rather not share it.";
     els.suggestError.hidden = false;
+    shakeError(els.suggestError);
     els.suggestEmail.focus();
     return;
   }
@@ -4803,6 +4816,7 @@ els.suggestForm.addEventListener("submit", async (e) => {
       ? err.reason
       : "Couldn't send your suggestion. Check your connection and try again.";
     els.suggestError.hidden = false;
+    shakeError(els.suggestError);
   } finally {
     els.suggestSubmit.disabled = false;
     els.suggestSubmit.textContent = "Send suggestion";

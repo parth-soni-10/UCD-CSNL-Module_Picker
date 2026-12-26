@@ -679,6 +679,23 @@ select.input:focus-visible {
   color: var(--danger);
 }
 
+/* A short sideways shake says "this input is wrong" next to the field, on top
+   of the text the error already carries. Transform only: no layout shift.
+   app.js adds .shake on each show so a repeated error shakes again; under
+   prefers-reduced-motion the message simply appears. */
+@keyframes error-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .add-code-error.shake {
+    animation: error-shake 180ms var(--ease-out);
+  }
+}
+
 /* select: native controls + the existing GlideSelect skin */
 .ui-select,
 select.input {
@@ -1440,8 +1457,8 @@ select.input {
 
 .ui-tabs.has-pill .ui-tabs-pill {
   opacity: 1;
-  transition: transform 320ms cubic-bezier(0.3, 1.22, 0.5, 1),
-    width 320ms cubic-bezier(0.3, 1.22, 0.5, 1);
+  transition: transform 200ms cubic-bezier(0.3, 1.22, 0.5, 1),
+    width 200ms cubic-bezier(0.3, 1.22, 0.5, 1);
 }
 
 .ui-tabs-hover {
@@ -2993,7 +3010,7 @@ select.input {
   }
 
   .course-card {
-    animation: card-drop-in 0.34s var(--ease-out) backwards;
+    animation: card-drop-in 240ms var(--ease-out) backwards;
     animation-delay: calc(var(--i, 0) * 22ms);
   }
 
