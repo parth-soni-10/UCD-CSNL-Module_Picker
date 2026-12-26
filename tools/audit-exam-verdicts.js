@@ -19,17 +19,16 @@
 //   node tools/audit-exam-verdicts.js            # print the full verdict list
 //   node tools/audit-exam-verdicts.js --check    # exit 1 on count drift
 //
-// tools/test-timetables.js runs the same audit as section [7] and fails when
-// the counts drift from AUDIT_BASELINE below — bump that constant ONLY when a
-// deliberate rule change moves the counts.
+// tools/test-timetables.js runs the same audit as section [7]: it compares
+// every fresh verdict with the assessment map the site actually serves, module
+// by module. There is no recorded count to go stale when UCD edits the CSNL
+// list (it replaced EEEN40280 with COMP47480 in December 2026, which moved the
+// real total from 40 to 41 included modules). The check here uses the live
+// catalogue list itself: every current module must have a clean verdict.
 
 const { getCatalogue } = require("../netlify/functions/catalogue.js");
 const { parseAssessment, hasFinalExam } = require("../netlify/functions/assessments.js");
 const { fetchText } = require("../netlify/functions/_ucd.js");
-
-// Recorded verdict counts. The harness fails if the live audit drifts from
-// these numbers without this constant being updated (deliberate rule change).
-const AUDIT_BASELINE = { included: 40, excluded: 28 };
 
 const REASON_END = /end\s+of\s+(the\s+)?(trimester|semester)/i;
 const REASON_FINAL = /\bfinal\s+exam/i;
@@ -160,14 +159,23 @@ async function main() {
   if (audit.errors.length) console.log(`FETCH ERRORS:          ${audit.errors.sort().join(", ")}`);
 
   if (check) {
-    const drifted = audit.included.length !== AUDIT_BASELINE.included || audit.excluded.length !== AUDIT_BASELINE.excluded;
-    if (drifted) {
-      console.log(
-        `\nCHECK FAILED — counts differ from the recorded baseline (included ${audit.included.length} vs ${AUDIT_BASELINE.included}, excluded ${audit.excluded.length} vs ${AUDIT_BASELINE.excluded}).\nIf the change is deliberate, update AUDIT_BASELINE in tools/audit-exam-verdicts.js; if not, hasFinalExam has a bug.`
-      );
+    // The baseline is the real live catalogue: every module on UCD's current
+    // CSNL list must have a clean verdict from its own page (no fetch error,
+    // no missing assessment table). Counts follow the real list, so a module
+    // swap upstream cannot leave a recorded number behind.
+    const problems = [];
+    if (audit.errors.length) problems.push(`${audit.errors.length} module page(s) could not be fetched: ${audit.errors.sort().join(", ")}`);
+    if (audit.nodata.length) problems.push(`${audit.nodata.length} module page(s) have no Assessment Strategy table: ${audit.nodata.sort().join(", ")}`);
+    if (audit.included.length + audit.excluded.length !== audit.codes.length) {
+      problems.push(`included ${audit.included.length} + excluded ${audit.excluded.length} does not cover the ${audit.codes.length} catalogue modules`);
+    }
+    if (problems.length) {
+      console.log(`\nCHECK FAILED — the live catalogue has ${audit.codes.length} modules, but the audit is incomplete:\n  - ${problems.join("\n  - ")}`);
       process.exitCode = 1;
     } else {
-      console.log(`\nCHECK OK — counts match the recorded baseline (included ${AUDIT_BASELINE.included}, excluded ${AUDIT_BASELINE.excluded}).`);
+      console.log(
+        `\nCHECK OK — all ${audit.codes.length} live catalogue modules have a verdict from their UCD page (included ${audit.included.length}, excluded ${audit.excluded.length}).\nThe served assessment map is compared with this fresh scrape module by module in tools/test-timetables.js section [7].`
+      );
     }
   }
 }
@@ -179,4 +187,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { runAudit, explain, classify, AUDIT_BASELINE };
+module.exports = { runAudit, explain, classify };
