@@ -510,11 +510,15 @@ async function handler(event) {
   }
   const payload = await buildPayload(codes, fresh);
   payload.results = { ...rejectedResults, ...payload.results };
+  // A response with per-module fetch errors must not sit in the edge cache:
+  // otherwise every visitor for the next minute gets the same partial count
+  // (one live load showed 47/69 modules while the other loads showed 56/69).
+  const hasErrors = Object.keys(payload.errors || {}).length > 0;
   return {
     statusCode: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": fresh ? "no-store" : "public, max-age=60",
+      "Cache-Control": fresh || hasErrors ? "no-store" : "public, max-age=60",
     },
     body: JSON.stringify(payload),
   };

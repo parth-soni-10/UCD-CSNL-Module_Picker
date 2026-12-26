@@ -22,6 +22,7 @@ const FUNCTION_URL = "/.netlify/functions/timetable";
 const CATALOGUE_URL = "/.netlify/functions/catalogue";
 const BATCH_SIZE = 20; // modules per function call (fewer, bigger requests)
 const PARALLEL_BATCHES = 4; // function calls run at once
+const RETRY_PARALLEL = 3; // single-code retries run at once after a partial failure
 // Auto-refresh cadence; matches the proxy's 30-min cache, so a background
 // refresh only pulls new data from UCD once the server cache has expired.
 const AUTO_REFRESH_MS = 30 * 60 * 1000;
@@ -716,13 +717,59 @@ async function retryModule(code) {
     const json = await fetchBatch([code], true);
     const d = json.results && json.results[code];
     if (d) live.set(code, { ...normalizeTimetable(d), fetchedAt: json.generatedAt });
-    else live.set(code, { found: false, reason: "Unavailable" });
+    else {
+      const reason = (json.errors && json.errors[code]) || "Unavailable";
+      live.set(code, { found: false, reason, failed: true });
+    }
   } catch (e) {
     live.set(code, { found: false, reason: `Fetch error: ${e.message}`, failed: true });
   }
   updateStatus();
   refreshUI();
   saveTimingsCache();
+}
+
+// Codes whose timetable request failed (network/HTTP error, or a UCD error
+// the proxy listed in `errors`). They are not "no timetable yet".
+function failedTimingCodes(codes) {
+  return codes.filter((code) => {
+    const d = live.get(code);
+    return !!(d && d.failed);
+  });
+}
+
+// Retry failed codes once, one code per request. The first pass sends 20 codes
+// at a time; if UCD fails a few of them (a timeout or a rate-limit burst) the
+// proxy returns them in `errors` or leaves them out of `results`. Marking
+// those as "no timetable yet" made the count wrong (one live load showed
+// 47/69 modules instead of 56/69). The single-code retry uses fresh=1, so it
+// asks UCD again and bypasses the edge cache, and the count settles on the
+// real value before the loader clears.
+async function retryFailedTimings(codes) {
+  const queue = failedTimingCodes(codes);
+  if (!queue.length) return 0;
+  let cursor = 0;
+  let recovered = 0;
+  const workers = Array.from({ length: Math.min(RETRY_PARALLEL, queue.length) }, async () => {
+    while (cursor < queue.length) {
+      const code = queue[cursor++];
+      try {
+        const json = await fetchBatch([code], true);
+        const d = json.results && json.results[code];
+        if (d) {
+          live.set(code, { ...normalizeTimetable(d), fetchedAt: json.generatedAt });
+          recovered++;
+        } else {
+          const reason = (json.errors && json.errors[code]) || "No response from UCD for this module.";
+          live.set(code, { found: false, reason, failed: true });
+        }
+      } catch (e) {
+        live.set(code, { found: false, reason: `Fetch error: ${e.message}`, failed: true });
+      }
+    }
+  });
+  await Promise.all(workers);
+  return recovered;
 }
 
 // fresh: bypass the server's 30-min cache and pull straight from UCD
@@ -770,13 +817,22 @@ async function fetchAllTimings(fresh, refreshAll) {
       const batch = batches[cursor++];
       try {
         const json = await fetchBatch(batch, fresh);
-        for (const [code, data] of Object.entries(json.results || {})) {
+        const results = json.results || {};
+        const errors = json.errors || {};
+        for (const [code, data] of Object.entries(results)) {
           live.set(code, { ...normalizeTimetable(data), fetchedAt: json.generatedAt });
         }
         if (json.generatedAt) lastTimingsAt = Date.parse(json.generatedAt);
-        // remember failures so a later refresh doesn't re-request forever
+        // A code the proxy reported as an error (or left out of the response)
+        // is a failed load, not "no timetable yet". It is retried below; if
+        // the retry also fails it stays in the "failed to load" count.
         for (const code of batch) {
-          if (!live.has(code)) live.set(code, { found: false, reason: "Unavailable" });
+          if (results[code]) continue;
+          live.set(code, {
+            found: false,
+            reason: errors[code] || "No response from UCD for this module.",
+            failed: true,
+          });
         }
       } catch (e) {
         for (const code of batch) {
@@ -799,6 +855,10 @@ async function fetchAllTimings(fresh, refreshAll) {
   });
 
   await Promise.all(workers);
+  // One retry pass for codes that failed in the first pass, so a transient
+  // UCD failure does not leave the status count short. The boot loader is
+  // still up on a fresh visit, so the reader only sees the settled numbers.
+  await retryFailedTimings(toFetch);
   progressEl.classList.add("hidden");
   refreshUI();
   updateStatus();
