@@ -4,8 +4,8 @@
 //   PORT=9000 node server.js
 //
 // Serves the static site and mounts the timetable function (and its siblings) at
-// the same /.netlify/functions/* paths production serves, so the frontend code
-// is identical locally and deployed.
+// the same API paths production serves, so the frontend code is identical
+// locally and deployed.
 
 "use strict";
 

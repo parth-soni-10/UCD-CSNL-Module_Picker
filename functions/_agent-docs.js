@@ -100,7 +100,7 @@ export const HOME_MARKDOWN = lines(
   "  no codes answers HTTP 400.",
   "- `GET /.netlify/functions/assessments` - the assessment map read from UCD module pages,",
   "  cached for 5 minutes.",
-  "- `POST /.netlify/functions/suggestions` - the suggestion form's endpoint, form-encoded fields",
+  "- `POST /api/suggestions` - the suggestion form's endpoint, form-encoded fields",
   "  `name`, `email`, `suggestion`. It stores a suggestion for the maintainer; it is not a",
   "  general-purpose API.",
   "- `POST /.netlify/functions/catalogue?force=1`, `POST /.netlify/functions/assessments?force=1`",

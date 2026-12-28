@@ -4800,7 +4800,7 @@ els.suggestForm.addEventListener("submit", async (e) => {
   els.suggestSubmit.textContent = "Sending…";
   try {
     // URL-encoded, which is the shape the endpoint reads (it also accepts JSON).
-    const res = await fetch("/.netlify/functions/suggestions", {
+    const res = await fetch("/api/suggestions", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(new FormData(els.suggestForm)).toString(),

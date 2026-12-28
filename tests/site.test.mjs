@@ -44,7 +44,7 @@ test("one route list drives the router, the dev server and the function files", 
   assert.deepEqual(Object.keys(ROUTES).sort(), [...paths].sort());
   const routerSource = await read("functions/_router.js");
   for (const route of site.ROUTES) {
-    assert.match(route.path, /^\/\.netlify\/functions\/[a-z0-9-]+$/);
+    assert.match(route.path, /^(?:\/\.netlify\/functions\/|\/api\/)[a-z0-9-]+$/);
     assert.match(route.module, /^netlify\/functions\/[a-z0-9-]+\.js$/);
     assert.equal(typeof ROUTES[route.path].handler, "function", `${route.path} has a handler in the router`);
     const mod = require(`../${route.module}`);
@@ -74,6 +74,29 @@ test("one route list drives the router, the dev server and the function files", 
   assert.ok(
     !/\/\.netlify\/functions\/[a-z-]+/.test(server),
     "server.js must not list an endpoint path of its own"
+  );
+});
+
+test("the suggestion form posts to a live route, not a dead path", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const sw = await read("sw.js");
+  const form = html.match(/<form\b[^>]*\bid="suggest-form"[\s\S]*?>/);
+  assert.ok(form, "the home page has the suggestion form");
+  const action = form[0].match(/\baction="([^"]+)"/);
+  assert.ok(action, "the suggestion form has an action");
+  const path = action[1];
+  assert.equal(path, "/api/suggestions", "the suggestion form posts to the live suggestion route");
+  assert.ok(!/netlify/i.test(form[0]), "the suggestion form carries no old host wording");
+  const route = site.ROUTES.find((r) => r.path === path);
+  assert.ok(route, `${path} must be in site.ROUTES`);
+  assert.equal(typeof ROUTES[path].handler, "function", `${path} must have a router handler`);
+  assert.equal(route.module, "netlify/functions/suggestions.js");
+  assert.ok(app.includes(`fetch("${path}"`), "app.js must submit to the same path as the form action");
+  assert.ok(!app.includes("/.netlify/functions/suggestions"), "app.js must not call the old suggestion path");
+  assert.ok(
+    sw.includes('startsWith("/api/")'),
+    "the service worker must leave the suggestion route network-only"
   );
 });
 

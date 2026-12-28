@@ -4,7 +4,7 @@
 #   npx wrangler pages deploy          → publish .pages-dist to the project
 #
 # There is no Worker config and no Worker. The function half of the site - the
-# five `/.netlify/functions/*` endpoints - is a Pages Function:
+# five API routes in site.js - is a Pages Function:
 # `functions/[[path]].js` catches every request and hands it to
 # `functions/_router.js`, which routes it to the module under netlify/functions/
 # that answers it. Pages compiles those files as part of the deploy, so nothing
