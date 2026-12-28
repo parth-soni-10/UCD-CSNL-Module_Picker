@@ -775,6 +775,25 @@ test("UI details 24: an invalid form error shakes briefly, by transform only, an
   assert.equal((app.match(/shakeError\(els\.suggestError\)/g) || []).length, 3, "every shown suggestion error shakes");
 });
 
+test("UI details 8, 15, 17, 18: disabled style, visible row menu, icon titles and the loading skeleton hold", async () => {
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const app = await read("app.js");
+  assert.match(ui, /\.btn:disabled,\s*\n\.btn\[disabled\]\s*\{[^}]*opacity:\s*0\.55;[^}]*cursor:\s*not-allowed;/);
+  assert.match(ui, /\.summary-item \.im-trigger\.s-menu\s*\{[^}]*--muted:\s*var\(--text-2\);[^}]*--ink:\s*var\(--text\);[^}]*--bg-deep:\s*var\(--surface-2\);[^}]*color:\s*var\(--text-2\);/);
+  assert.ok(app.includes('menuBtn.setAttribute("title", `Actions for ${moduleTitle(code)}`);'), "the row menu icon button has a title");
+  assert.ok(app.includes('title="Remove ${esc(code)} from passed modules"'), "the passed-module remove icon button has a title");
+  assert.ok(app.includes('title="${esc(themeObj.name)}"'), "a truncated stream name keeps its full name as a title");
+  assert.ok(app.includes("let catalogueLoaded = false;"), "the catalogue has a loaded flag");
+  assert.ok(app.includes("catalogueLoaded = true;"), "applyCatalogue marks the catalogue loaded");
+  const render = app.slice(app.indexOf("function render() {"), app.indexOf("function render() {") + 1200);
+  assert.ok(render.includes("if (!catalogueLoaded) return;"), "render leaves the skeleton in place before the catalogue loads");
+  assert.ok(render.indexOf("if (!catalogueLoaded) return;") < render.indexOf('list.innerHTML = "";'), "the guard runs before the skeleton is cleared");
+  const sk = css.slice(css.indexOf(".sk-theme {"), css.indexOf("@media (max-width: 720px)"));
+  assert.match(sk, /height:\s*50px;/);
+  assert.match(css, /@media \(max-width: 720px\)\s*\{\s*\.sk-theme\s*\{[^}]*height:\s*57px;/);
+});
+
 test("UI details 21 and 22: tab slide and staggered entrance stay within 120-250 ms and stop for reduced motion", async () => {
   const ui = await read("ui.css");
   const css = await read("styles.css");

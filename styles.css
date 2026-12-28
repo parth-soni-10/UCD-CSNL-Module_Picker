@@ -1086,10 +1086,9 @@ body {
 }
 
 /* Loading skeleton for the module list. Each row is a collapsed stream header:
-   the same 45px box (13px padding over a 14px line, 1px border), the same 12px
-   gap, so the list occupies its loaded height before the catalogue arrives and
-   nothing below it moves. Under 560px the longest stream name wraps in the real
-   row, which makes it 47px, so the skeleton does the same. */
+   the same 50px box on desktop and 57px under 720px, with the same 12px gap,
+   so the list reserves its loaded height before the catalogue arrives. Rows
+   whose stream name wraps can still be taller after load. */
 .course-skeleton {
   display: block;
 }
@@ -1098,7 +1097,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 45px;
+  height: 50px;
   padding: 13px 16px;
   margin-bottom: var(--space-3);
 }
@@ -1113,9 +1112,9 @@ body {
   width: 30px;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 720px) {
   .sk-theme {
-    height: 47px;
+    height: 57px;
   }
 }
 
