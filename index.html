@@ -599,13 +599,12 @@
           <div class="panel-head">
             <h2>Suggestions</h2>
           </div>
-          <!-- The form posts to this repo's own endpoint (app.js sends it as an
-               AJAX request, so nothing navigates). It used to carry the
-               platform's form attributes - a form-name field and a honeypot
-               declaration - because the old host scanned the markup and
-               intercepted the POST at "/". Nothing does that here, and the
-               bot-field is now read by the endpoint itself
-               (netlify/functions/suggestions.js).
+          <!-- The form posts to this site's own endpoint, /api/suggestions
+               (app.js sends it as an AJAX request, so nothing navigates). It
+               used to carry the old host's form attributes - a form-name field
+               and a honeypot declaration - because that host scanned the
+               markup and intercepted the POST at "/". Nothing does that here,
+               and the bot-field is read by the endpoint itself.
 
                `action` names that endpoint rather than being left off, which
                is what a form with no action does not have: it posts to the
@@ -621,7 +620,7 @@
             class="suggest-form"
             name="suggestions"
             method="POST"
-            action="/.netlify/functions/suggestions"
+            action="/api/suggestions"
             novalidate
           >
             <p class="hidden" aria-hidden="true">

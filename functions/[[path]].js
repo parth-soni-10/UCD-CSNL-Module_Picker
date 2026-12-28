@@ -3,8 +3,8 @@
  *
  * Pages is this site's only host. `functions/[[path]].js` is the catch-all
  * route, so every request arrives here, and the router it imports -
- * `_router.js` - does the work: it answers the five `/.netlify/functions/*`
- * paths (catalogue, assessments, timetable, refresh-catalogue, suggestions),
+ * `_router.js` - does the work: it answers the five API paths from site.js
+ * (catalogue, assessments, timetable, refresh-catalogue and /api/suggestions),
  * wires the KV-backed store into each module, and hands everything else to
  * `env.ASSETS`.
  *

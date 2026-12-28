@@ -21,9 +21,8 @@
  *
  *   forms       The suggestions form was handled by the platform, which
  *               scanned the markup for it and intercepted its POST at "/".
- *               Nothing does that here, so the form posts to
- *               /.netlify/functions/suggestions, which stores it (see
- *               netlify/functions/suggestions.js).
+ *               Nothing does that here, so the form posts to /api/suggestions,
+ *               which stores it (see netlify/functions/suggestions.js).
  *
  *   schedule    The refresh used to be declared in the host's config as
  *               [functions."refresh-catalogue"] schedule, then as three Workers
@@ -33,8 +32,9 @@
  *               this deployment's own route: twice a month, on the 1st and the
  *               15th, with the three passes inside that one run.
  *
- *   routing     The paths the frontend already calls, /.netlify/functions/*,
- *               are served from here. There is no _routes.json, so Pages runs
+ *   routing     The API paths from site.js - /api/suggestions and the four
+ *               /.netlify/functions/* endpoints - are served from here.
+ *               There is no _routes.json, so Pages runs
  *               this catch-all for every request - including plain asset
  *               requests - and everything that is not an API call is handed to
  *               env.ASSETS, which is what keeps the app's delivery unchanged.

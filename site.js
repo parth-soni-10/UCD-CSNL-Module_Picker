@@ -25,6 +25,8 @@
   // One list of the API routes. `module` is the handler file, relative to the
   // repository root. `public` marks the routes named in the agent documents;
   // the scheduled refresh route is called by its workflow, not by visitors.
+  // The suggestion form posts to /api/suggestions; the four data endpoints
+  // keep the legacy /.netlify/functions/ prefix that their callers use.
   var ROUTES = [
     { path: API_PREFIX + "catalogue", module: "netlify/functions/catalogue.js", public: true },
     { path: API_PREFIX + "assessments", module: "netlify/functions/assessments.js", public: true },
@@ -34,7 +36,7 @@
       module: "netlify/functions/refresh-catalogue.js",
       public: false,
     },
-    { path: API_PREFIX + "suggestions", module: "netlify/functions/suggestions.js", public: true },
+    { path: "/api/suggestions", module: "netlify/functions/suggestions.js", public: true },
   ];
 
   // One list of the published HTML pages. `path` is the canonical address

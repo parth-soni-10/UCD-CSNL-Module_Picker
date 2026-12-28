@@ -57,7 +57,7 @@ JSON endpoints (same deployment, no key, no cookies):
   `found: true` with a `reason` and no classes; a code outside the CSNL list answers
   `found: false`; a request with no codes answers HTTP 400.
 - `GET /.netlify/functions/assessments` → assessment map from UCD module pages.
-- `POST /.netlify/functions/suggestions` → the site's suggestion form (`name`, `email`,
+- `POST /api/suggestions` → the site's suggestion form (`name`, `email`,
   `suggestion`). Not a general-purpose API.
 - `POST /.netlify/functions/catalogue?force=1`, `POST /.netlify/functions/assessments?force=1` and
   `POST /.netlify/functions/refresh-catalogue` force a refresh. These three are for the maintainer

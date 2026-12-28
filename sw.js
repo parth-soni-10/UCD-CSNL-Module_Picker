@@ -5,9 +5,9 @@
 //     A returning visitor always gets the deployed HTML, never last deploy's.
 //   • Assets (CSS/JS/fonts/icons/manifest): cache first - instant - with a
 //     background refresh that bypasses the browser's own copy.
-//   • Function endpoints (/.netlify/functions/*): network-only. Timetable and
-//     assessment data must be live; when offline the app degrades to its
-//     localStorage caches.
+//   • API endpoints (/api/* and /.netlify/functions/*): network-only. Timetable,
+//     assessment and suggestion traffic must be live; when offline the app
+//     degrades to its localStorage caches.
 //   • Never cache POSTs or non-GET requests.
 //
 // Versioning. The page names the shell: index.html loads `app.js?v=N`, and that
@@ -133,7 +133,7 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/.netlify/functions/")) return; // always live
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/.netlify/functions/")) return; // always live
 
   event.respondWith(req.mode === "navigate" ? navigate(req, url) : asset(req, url));
 });
