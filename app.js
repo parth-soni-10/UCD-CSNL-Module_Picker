@@ -60,6 +60,7 @@ const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // ---------------------------------------------------------------------------
 
 const catalogue = []; // [{ theme, courses: [{ title, code, credits, kind, semester, comments }] }]
+let catalogueLoaded = false;
 const live = new Map(); // code -> timetable payload from the function
 let selection = {}; // timetableName -> [{ code, offeringKey }]
 let activeTimetable = "Default Timetable";
@@ -1465,6 +1466,9 @@ function render() {
   const examFreeTerm = CSNLCore.isExamFreeSearch(rawTerm);
   const term = examFreeTerm ? "" : rawTerm;
   const list = els.courseList;
+  // Keep the loading skeleton in place until the catalogue has arrived, so a
+  // first load never shows "No modules found." or drops the reserved height.
+  if (!catalogueLoaded) return;
   // remember which themes are expanded so re-renders (selection changes,
   // timing fetch progress) don't collapse them
   const expanded = new Set();
@@ -1540,7 +1544,7 @@ function render() {
     // Count the caps before the click too, so the button says up front how
     // many core modules fit and why it stops.
     section.innerHTML = `
-      <button class="theme-toggle${isExpanded ? "" : " collapsed"}" aria-expanded="${isExpanded}">
+      <button class="theme-toggle${isExpanded ? "" : " collapsed"}" aria-expanded="${isExpanded}" title="${esc(themeObj.name)}">
         <span class="theme-label">${esc(themeObj.name)}</span>
         <span class="theme-count">${themeObj.courses.length}</span>
         <span class="chev" aria-hidden="true">
@@ -2104,6 +2108,7 @@ function renderSummary() {
     menuBtn.className = "im-trigger s-menu";
     menuBtn.textContent = ":";
     menuBtn.setAttribute("aria-label", `Actions for ${moduleTitle(code)}`);
+    menuBtn.setAttribute("title", `Actions for ${moduleTitle(code)}`);
     item.appendChild(menuBtn);
     if (window.InlineMenu) {
       InlineMenu.attach(menuBtn, {
@@ -3840,7 +3845,7 @@ function renderPassedChips() {
       if (!known) unknown.push(code);
       return (
         `<span class="bp-chip">${esc(code)}${known ? "" : ' <em class="bp-chip-tag">not in current catalogue</em>'} ` +
-        `<button type="button" class="bp-chip-x" data-code="${esc(code)}" aria-label="Remove ${esc(code)} from passed modules">&times;</button></span>`
+        `<button type="button" class="bp-chip-x" data-code="${esc(code)}" aria-label="Remove ${esc(code)} from passed modules" title="Remove ${esc(code)} from passed modules">&times;</button></span>`
       );
     })
     .join("");
@@ -4913,6 +4918,7 @@ async function fetchCatalogueData() {
 function applyCatalogue(data) {
   catalogue.length = 0;
   for (const t of CSNLCore.parseCatalogue(data)) catalogue.push(t);
+  catalogueLoaded = true;
   csnlSet = null;
   updateCsnlBadge();
 }

@@ -871,6 +871,17 @@ select.input {
   transform: scale(0.97);
 }
 
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary:disabled:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
 .btn-primary {
   background: var(--primary);
   color: var(--primary-foreground);
@@ -1687,6 +1698,15 @@ select.input {
   font-size: 12px;
   color: var(--text-2);
   margin-top: 2px;
+}
+
+.summary-item .im-trigger.s-menu {
+  /* inline-menu reads its own --muted/--ink/--bg-deep names; map them to the
+     site tokens so the ":" trigger is readable and its hover follows the theme. */
+  --muted: var(--text-2);
+  --ink: var(--text);
+  --bg-deep: var(--surface-2);
+  color: var(--text-2);
 }
 
 .summary-item .s-x {
