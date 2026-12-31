@@ -279,6 +279,9 @@
       if (!matches.length) {
         var empty = doc.createElement("li");
         empty.className = "ui-combobox-empty";
+        empty.setAttribute("role", "option");
+        empty.setAttribute("aria-disabled", "true");
+        empty.setAttribute("aria-selected", "false");
         empty.textContent = "No CSNL module matches that search.";
         list.appendChild(empty);
         list.hidden = false;

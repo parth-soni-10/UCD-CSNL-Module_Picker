@@ -952,8 +952,8 @@ select.input {
 
 .refresh-btn-glyph svg,
 .print-btn-glyph svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 /* ----------------------------------------------------------- timing chips */
@@ -1055,6 +1055,10 @@ select.input {
   color: var(--text-2);
 }
 
+.theme-label {
+  overflow-wrap: anywhere;
+}
+
 .theme-body {
   gap: var(--space-3);
   padding: 2px var(--space-4) 18px;
@@ -1126,6 +1130,20 @@ select.input {
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.card-top > div:first-child {
+  min-width: 0;
+}
+
+.module-link {
+  overflow-wrap: anywhere;
+}
+
+.also-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .module-link:hover {
