@@ -189,7 +189,6 @@
   "styles.css|margin|10px 0 var(--space-1)": "spacing",
   "styles.css|margin|10px 0 var(--space-3)": "spacing",
   "styles.css|margin|10px 2px var(--space-1)": "spacing",
-  "styles.css|margin|14px auto 0": "spacing",
   "styles.css|margin|2px 0": "spacing",
   "styles.css|margin|2px 0 0": "spacing",
   "styles.css|margin|2px 0 10px": "spacing",

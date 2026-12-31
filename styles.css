@@ -591,9 +591,18 @@ body {
 
 /* ---------------------------------------------------------- progress bar */
 .fetch-progress {
-  max-width: 1280px;
-  margin: 14px auto 0;
-  padding: 0 var(--space-5);
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  z-index: 80;
+  width: calc(100vw - var(--space-7));
+  max-width: 420px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
 }
 
 .fetch-progress-bar {

@@ -722,10 +722,127 @@ test("the timetable handler reports UCD failures in errors and never caches that
 
     timetable.cache.clear();
     const clean = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
-    assert.equal(clean.headers["Cache-Control"], "public, max-age=60", "a clean response keeps its short cache");
+    assert.equal(clean.headers["Cache-Control"], "public, max-age=60, s-maxage=1800", "a clean response keeps its browser cache and lets the edge keep it for 30 minutes");
   } finally {
     globalThis.fetch = savedFetch;
     timetable.cache.clear();
+  }
+});
+
+test("the timetable handler reuses a clean batch from the KV-backed store and bypasses it for fresh or failing reads", async () => {
+  const savedFetch = globalThis.fetch;
+  const searchHtml = await fixture("timetable-search.html");
+  const pageHtml = await fixture("timetable-page.html");
+  timetable.cache.clear();
+  const stored = new Map();
+  const store = {
+    async get(name, key) {
+      return stored.has(`${name}/${key}`) ? stored.get(`${name}/${key}`) : null;
+    },
+    async set(name, key, value, options) {
+      stored.set(`${name}/${key}`, value);
+      assert.equal(options.ttlSeconds, 1800);
+    },
+  };
+  timetable.setStore(store);
+  try {
+    let calls = 0;
+    globalThis.fetch = async (url) => {
+      calls++;
+      const u = String(url);
+      if (u.includes("p_report=CM802")) return new Response(searchHtml, { status: 200, headers: { "content-type": "text/html" } });
+      if (u.includes("p_report=CM801")) return new Response(pageHtml, { status: 200, headers: { "content-type": "text/html" } });
+      return new Response("unavailable", { status: 500 });
+    };
+    const first = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
+    assert.equal(first.statusCode, 200);
+    assert.equal(calls, 2, "first request reads UCD");
+    assert.equal(stored.size, 1, "one clean batch is stored");
+
+    timetable.cache.clear(); // prove the second response comes from the store, not the Map
+    const second = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
+    assert.equal(second.statusCode, 200);
+    assert.equal(calls, 2, "second request is a store hit");
+    assert.equal(JSON.parse(second.body).results.COMP41760.found, true);
+    assert.deepEqual(second.headers, first.headers);
+
+    timetable.cache.clear();
+    const fresh = await timetable.handler({ queryStringParameters: { codes: "COMP41760", fresh: "1" }, headers: {}, env: {} });
+    assert.equal(calls, 4, "fresh=1 bypasses the store and reads UCD again");
+    assert.equal(fresh.headers["Cache-Control"], "no-store");
+
+    // A response with errors is never written to the store.
+    stored.clear();
+    timetable.cache.clear();
+    globalThis.fetch = async () => new Response("down", { status: 500 });
+    const broken = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
+    assert.equal(broken.headers["Cache-Control"], "no-store");
+    assert.equal(stored.size, 0);
+  } finally {
+    timetable.setStore(null);
+    timetable.cache.clear();
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("the router edge cache serves a clean public API response twice and skips no-store replies", async () => {
+  const router = (await import("../functions/_router.js")).default;
+  const { ROUTES } = await import("../functions/_router.js");
+  const path = Object.keys(ROUTES).find((p) => p.endsWith("/timetable"));
+  assert.ok(path, "the timetable route is registered");
+  const original = ROUTES[path].handler;
+  const savedCaches = globalThis.caches;
+  const stored = new Map();
+  const fakeCache = {
+    async match(request) {
+      const hit = stored.get(request.url);
+      return hit ? hit.clone() : undefined;
+    },
+    async put(request, response) {
+      stored.set(request.url, response.clone());
+    },
+  };
+  globalThis.caches = { default: fakeCache };
+  const calls = [];
+  ROUTES[path].handler = async (event) => {
+    calls.push(event);
+    const fresh = event.queryStringParameters.fresh === "1";
+    return {
+      statusCode: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": fresh ? "no-store" : "public, max-age=60, s-maxage=1800",
+      },
+      body: JSON.stringify({ ok: true, codes: event.queryStringParameters.codes }),
+    };
+  };
+  const env = {
+    STORE_KV: { async get() { return null; }, async put() {} },
+    ASSETS: { async fetch() { return new Response(""); } },
+  };
+  try {
+    const pending = [];
+    const ctx = { waitUntil(p) { pending.push(p); } };
+    const make = (query) => new Request(`https://ucdcsnlmodulepicker.test${path}?${query}`);
+    const first = await router.fetch(make("codes=A,B"), env, ctx);
+    await Promise.all(pending);
+    assert.equal(first.status, 200);
+    assert.equal(calls.length, 1);
+
+    const second = await router.fetch(make("codes=A,B"), env, ctx);
+    assert.equal(second.status, 200);
+    assert.equal(calls.length, 1, "second request is answered from the edge cache");
+    assert.deepEqual(await second.json(), { ok: true, codes: "A,B" });
+
+    const fresh = await router.fetch(make("codes=A,B&fresh=1"), env, ctx);
+    assert.equal(fresh.headers.get("Cache-Control"), "no-store");
+    assert.equal(calls.length, 2, "fresh=1 bypasses the cache and is not stored");
+    await Promise.all(pending);
+    assert.equal(stored.size, 1, "only the clean shared-cache URL is stored");
+  } finally {
+    ROUTES[path].handler = original;
+    if (savedCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = savedCaches;
   }
 });
 

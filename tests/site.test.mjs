@@ -594,7 +594,10 @@ test("mobile speed: the loader paints before the catalogue request", async () =>
   const paintAt = init.indexOf("await waitForFirstPaint();");
   const fetchAt = init.indexOf("await fetchCatalogueData();");
   assert.ok(paintAt > 0 && fetchAt > paintAt, "the loader frame waits before the catalogue fetch");
-  assert.ok(init.includes("await fetchAllTimings(false);\n      setBootTimings(totalModules, totalModules);\n      await waitForFirstPaint();\n      finishBoot();"));
+  assert.ok(
+    init.includes('refreshUI();\n    await waitForFirstPaint();\n    finishBoot();\n    setLoadingStatus("Loading live timings from UCD.");\n    fetchAllTimings(false).catch'),
+    "the catalogue paints before the timetable batches stream in"
+  );
 });
 
 test("mobile speed: analytics loads after the loader clears", async () => {

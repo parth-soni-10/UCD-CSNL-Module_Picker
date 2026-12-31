@@ -96,6 +96,44 @@ async function csnlCodes() {
 
 const cache = new Map(); // code -> { fetchedAt, data }
 
+// Cross-isolate batch cache. The in-memory Map above only helps requests that
+// land on the same warm isolate; the KV-backed store (wired by
+// functions/_router.js) keeps one clean response per sorted batch for 30 min
+// across every isolate and colo. Keyed by the sorted valid codes so the four
+// frontend batches share the same entries for every visitor.
+const STORE_NAME = "csnl-timetable";
+const BATCH_KEY_PREFIX = "batch:";
+let storeBackend = null;
+function setStore(backend) {
+  storeBackend = backend || null;
+}
+
+async function readBatchCache(key) {
+  if (!storeBackend || typeof storeBackend.get !== "function") return null;
+  try {
+    const hit = await storeBackend.get(STORE_NAME, BATCH_KEY_PREFIX + key);
+    if (!hit || !hit.payload || !Number.isFinite(hit.savedAt)) return null;
+    if (Date.now() - hit.savedAt >= CACHE_TTL_MS) return null;
+    return hit.payload;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function writeBatchCache(key, payload) {
+  if (!storeBackend || typeof storeBackend.set !== "function") return;
+  try {
+    await storeBackend.set(
+      STORE_NAME,
+      BATCH_KEY_PREFIX + key,
+      { savedAt: Date.now(), payload },
+      { ttlSeconds: Math.floor(CACHE_TTL_MS / 1000) }
+    );
+  } catch (e) {
+    /* cache is best-effort */
+  }
+}
+
 // --- HTTP helpers ---------------------------------------------------------
 
 async function ucdGet(path, timeoutMs = UCD_TIMEOUT_MS) {
@@ -498,7 +536,7 @@ async function handler(event) {
       statusCode: 200,
       headers: {
         "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "public, max-age=60",
+        "Cache-Control": "public, max-age=60, s-maxage=1800",
       },
       body: JSON.stringify({
         generatedAt: new Date().toISOString(),
@@ -508,7 +546,17 @@ async function handler(event) {
       }),
     };
   }
-  const payload = await buildPayload(codes, fresh);
+  const cacheKey = [...codes].sort().join(",");
+  let payload = null;
+  if (!fresh) {
+    const hit = await readBatchCache(cacheKey);
+    if (hit) payload = { ...hit, results: { ...(hit.results || {}) } };
+  }
+  if (!payload) {
+    payload = await buildPayload(codes, fresh);
+    const clean = Object.keys(payload.errors || {}).length === 0;
+    if (!fresh && clean) await writeBatchCache(cacheKey, payload);
+  }
   payload.results = { ...rejectedResults, ...payload.results };
   // A response with per-module fetch errors must not sit in the edge cache:
   // otherwise every visitor for the next minute gets the same partial count
@@ -518,7 +566,9 @@ async function handler(event) {
     statusCode: 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": fresh || hasErrors ? "no-store" : "public, max-age=60",
+      // s-maxage lets the router's Cache API edge cache keep the exact batch
+      // for 30 min without making browsers hold it longer than a minute.
+      "Cache-Control": fresh || hasErrors ? "no-store" : "public, max-age=60, s-maxage=1800",
     },
     body: JSON.stringify(payload),
   };
@@ -527,6 +577,7 @@ async function handler(event) {
 module.exports = {
   handler,
   // Exposed for tests.
+  setStore,
   parseSearchResults,
   parseTimetable,
   ucdGet,

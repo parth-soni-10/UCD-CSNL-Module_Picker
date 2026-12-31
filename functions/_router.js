@@ -103,8 +103,12 @@ function storeFor(kv, ctx) {
     async get(store, key) {
       return await kv.get(`${store}/${key}`, "json");
     },
-    async set(store, key, value) {
-      await kv.put(`${store}/${key}`, JSON.stringify(value));
+    async set(store, key, value, options) {
+      const putOptions =
+        options && Number.isFinite(options.ttlSeconds) && options.ttlSeconds > 0
+          ? { expirationTtl: options.ttlSeconds }
+          : undefined;
+      await kv.put(`${store}/${key}`, JSON.stringify(value), putOptions);
     },
   };
 }
@@ -118,6 +122,17 @@ function wireStorage(env, ctx) {
   assessmentsModule.setStore(backend);
   suggestionsModule.setStore(backend);
   refreshModule.setStore(backend);
+  timetableModule.setStore(backend);
+}
+
+/** The Cloudflare edge cache, when this runtime has one. Local Node harnesses
+    do not define `caches`, and cache failures must never fail an API call. */
+function edgeCache() {
+  try {
+    return typeof caches !== "undefined" && caches.default ? caches.default : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 /** Fetch a negotiated HTML document, falling back to its `.html` file: Pages
@@ -248,12 +263,31 @@ export default {
       event.body = await request.text();
     }
 
+    const cache = request.method === "GET" ? edgeCache() : null;
+    if (cache) {
+      try {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+      } catch (e) {
+        /* cache is best-effort */
+      }
+    }
+
     try {
       const result = await mod.handler(event);
-      return new Response(result.body, {
+      const response = new Response(result.body, {
         status: result.statusCode || 200,
         headers: result.headers || {},
       });
+      if (cache && response.status === 200) {
+        const cacheControl = response.headers.get("Cache-Control") || "";
+        const shared = /(?:^|,)\s*s-maxage=(\d+)/.exec(cacheControl);
+        if (shared && Number(shared[1]) > 0) {
+          const stored = cache.put(request, response.clone()).catch(() => {});
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(stored);
+        }
+      }
+      return response;
     } catch (error) {
       console.error(`${url.pathname} failed:`, (error && error.stack) || error);
       return new Response(JSON.stringify({ error: "Internal server error" }), {

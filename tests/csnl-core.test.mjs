@@ -1195,7 +1195,7 @@ test("the compare checkbox has a readable screen-reader label and keeps its visi
 // Batch G: polish and truthfulness (findings 20, 22, 38, 39, 41, 42, 43)
 // ---------------------------------------------------------------------------
 
-test("G38: the loader stays until the module list and timings have painted", async () => {
+test("G38: the loader clears once the module list paints and timings load behind it", async () => {
   const app = await read("app.js");
   const html = await read("index.html");
   const wait = functionSource(app, "waitForFirstPaint");
@@ -1205,8 +1205,17 @@ test("G38: the loader stays until the module list and timings have painted", asy
   assert.ok(!finish.includes("bootFill"), "finishBoot must not change the progress fill");
   assert.ok(!finish.includes("bootPercent"), "finishBoot must not change the count pill");
   const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
-  assert.match(init, /await fetchAllTimings\(false\);\s*setBootTimings\(totalModules, totalModules\);\s*await waitForFirstPaint\(\);\s*finishBoot\(\);/);
-  assert.match(init, /setBootCached\(cachedCount, totalModules\);\s*els\.bootSub\.textContent = `Loaded \$\{cachedCount\} saved timetables\. Checking UCD for changes…`;\s*await waitForFirstPaint\(\);\s*finishBoot\(\);/);
+  assert.match(
+    init,
+    /refreshUI\(\);\s*await waitForFirstPaint\(\);\s*finishBoot\(\);\s*setLoadingStatus\("Loading live timings from UCD\."\);\s*fetchAllTimings\(false\)\.catch/,
+    "a fresh visit paints the catalogue first and streams timings in behind it"
+  );
+  const afterCatalogue = init.slice(init.indexOf("await fetchCatalogueData();"));
+  assert.ok(
+    afterCatalogue.indexOf("await waitForFirstPaint();") > 0,
+    "the catalogue paint still waits for a frame before the loader clears"
+  );
+  assert.match(init, /setBootCached\(cachedCount, totalModules\);\s*els\.bootSub\.textContent = `Loaded \$\{cachedCount\} saved timetables\. Checking UCD for changes/);
   const boot = html.slice(html.indexOf('id="boot-screen"'), html.indexOf('id="boot-retry"'));
   assert.ok(!boot.includes("100%"), "the boot markup must not start at a fake 100%");
   assert.ok(!app.includes('bootFill.style.width = "100%"'));
@@ -1640,25 +1649,27 @@ test("audit2: unused doc-rule CSS is removed", async () => {
   assert.ok(ui.includes(".ui-select"));
 });
 
-test("mobile speed: boot coalesces full renders while the loader covers the page", async () => {
+test("mobile speed: timing batches coalesce into one visible refresh", async () => {
   const app = await read("app.js");
   const fetchStart = app.indexOf("async function fetchAllTimings(");
   const fetchEnd = app.indexOf("\n}\n", fetchStart);
   const fetchSrc = app.slice(fetchStart, fetchEnd);
-  // Partial batches update the loader count, not a hidden full page render.
   assert.ok(
-    fetchSrc.includes('if (els.bootScreen.classList.contains("done")) refreshUI();'),
-    "per-batch refresh must be skipped while the boot loader is up"
+    fetchSrc.includes('if (els.bootScreen.classList.contains("done")) scheduleVisibleRefresh();'),
+    "a visible page schedules a throttled refresh per batch"
   );
+  const schedule = functionSource(app, "scheduleVisibleRefresh");
+  assert.ok(schedule.includes("setTimeout("), "batch refreshes coalesce behind a timer");
+  assert.ok(schedule.includes("refreshUI();"), "the timer paints the timings");
   assert.ok(!/setProgress\(\);\s*refreshUI\(\);/.test(fetchSrc), "no unguarded per-batch refresh");
   assert.match(
     fetchSrc,
-    /await Promise\.all\(workers\);[\s\S]*?await retryFailedTimings\(toFetch\);\s*progressEl\.classList\.add\("hidden"\);\s*refreshUI\(\);/,
+    /await Promise\.all\(workers\);[\s\S]*?await retryFailedTimings\(toFetch\);[\s\S]*?progressEl\.classList\.add\("hidden"\);\s*refreshUI\(\);/,
     "the final refresh after all timings (and failed-code retries) must still render the page"
   );
   const init = app.slice(app.indexOf("(async function init()"), app.indexOf("// Keep timings current from here on"));
   assert.ok(init.includes("if (cachedCount > 0) refreshUI();"), "cached visits still paint before the loader clears");
-  assert.ok(!/purgeNonCsnl\(\);\s*refreshUI\(\);/.test(init), "fresh visits wait for the one final render");
+  assert.ok(!/purgeNonCsnl\(\);\s*refreshUI\(\);/.test(init), "the fresh branch paints after the catalogue arrives");
 });
 
 test("timing count: a partial timetable response is failed and retried, never counted as no timetable", async () => {
