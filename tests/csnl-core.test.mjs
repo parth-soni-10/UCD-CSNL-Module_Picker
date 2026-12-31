@@ -1035,7 +1035,7 @@ test("best-plan and credit wording is plain and has no stale yet", async () => {
 // Batch F: layout and phone use
 // ---------------------------------------------------------------------------
 
-test("phone order puts the planner and selection before the catalogue, and the Discord banner later", async () => {
+test("phone order puts the planner and selection before the catalogue", async () => {
   const html = await read("index.html");
   const ui = await read("ui.css");
   assert.ok(html.indexOf('href="styles.css"') < html.indexOf('href="ui.css"'), "ui.css loads after styles.css");
@@ -1045,7 +1045,7 @@ test("phone order puts the planner and selection before the catalogue, and the D
   const block = ui.slice(start, ui.indexOf("/* Finding 33:", start));
   assert.match(block, /\.layout\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
   for (const [selector, order] of [
-    [".masthead", "1"], ["#best-plan", "3"], [".layout-top", "5"], [".discord-cta", "6"], ["#how-it-works", "7"],
+    [".masthead", "1"], ["#best-plan", "3"], [".layout-top", "5"], ["#how-it-works", "6"],
     [".col-side", "1"], [".col-modules", "2"], [".col-timetable", "4"],
   ]) {
     const re = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{[^}]*order:\\s*${order};`);
