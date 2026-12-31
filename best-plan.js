@@ -47,26 +47,14 @@
   var TIME_BUDGET_MS = 300;
   var MAX_CLASHES = 3;
   var DATA_VERSION = 3;
-  var EXAM_TYPES = { EXAM: true, EXM: true };
-
   function upCode(code) {
     return String(code || "").trim().toUpperCase();
   }
 
-  function minutes(time) {
-    var parts = String(time || "").split(":");
-    var h = parseInt(parts[0], 10);
-    var m = parseInt(parts[1], 10);
-    if (!isFinite(h) || !isFinite(m)) return NaN;
-    return h * 60 + m;
-  }
-
-  // The trimester rule is the one in csnl-core.js, shared with the page.
+  // The time, trimester and exam-sitting rules are the ones in csnl-core.js.
+  var minutes = core.timeToMinutes;
   var classTerms = core.classTerms;
-
-  function isExamSitting(cls) {
-    return EXAM_TYPES[String((cls && cls.type) || "").toUpperCase()] === true;
-  }
+  var isExamSitting = core.isExamSitting;
 
   // Same rule the weekly timetable uses:
   //   - a sitting never clashes with a teaching class (a final is held outside
@@ -162,7 +150,7 @@
     var total = 0;
     for (var i = 0; i < option.length; i++) {
       var cls = option[i];
-      if (EXAM_TYPES[String(cls.type || "").toUpperCase()]) continue;
+      if (isExamSitting(cls)) continue;
       var s = minutes(cls.startTime);
       var e = minutes(cls.endTime);
       if (!isFinite(s) || !isFinite(e) || e <= s) continue;
