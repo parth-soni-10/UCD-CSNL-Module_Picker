@@ -71,7 +71,11 @@ async function fetchText(url, { timeoutMs = DEFAULT_TIMEOUT_MS, accept = "" } = 
       headers: accept ? { "User-Agent": UA, Accept: accept } : { "User-Agent": UA },
       redirect: "follow",
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     const buf = await res.arrayBuffer();
     const bytes = new Uint8Array(buf);
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) {

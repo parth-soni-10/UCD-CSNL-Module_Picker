@@ -23,6 +23,12 @@ const BASE = "http://localhost:8787";
 // The parser and the year rule come from the page's own core, so this harness
 // reads the module list exactly as the picker does.
 const CSNLCore = require("../csnl-core.js");
+const {
+  retryDelayMs,
+  isRetryableMessage,
+  classifyErrors,
+  upstreamSummary,
+} = require("./harness-upstream.js");
 
 // --- app.js logic, replicated exactly --------------------------------------
 
@@ -211,6 +217,51 @@ async function getJson(url) {
   return res.json();
 }
 
+const TIMETABLE_RETRIES = 2; // the first pass plus 2 retries for transient UCD errors
+
+async function fetchTimetableBatch(codes, q) {
+  const results = {};
+  const errors = {};
+  for (let i = 0; i < codes.length; i += 20) {
+    const batch = codes.slice(i, i + 20);
+    const json = await getJson(
+      `${BASE}/.netlify/functions/timetable?codes=${encodeURIComponent(batch.join(","))}${q}`
+    );
+    Object.assign(results, json.results || {});
+    Object.assign(errors, json.errors || {});
+  }
+  return { results, errors };
+}
+
+// The timetable endpoint reports a per-module error when UCD Hub fails. Retry
+// only retryable (5xx, 429, timeout, dropped connection) errors with backoff,
+// a small number of times, before giving up. A success removes the error.
+async function fetchTimetables(codes, q) {
+  const results = {};
+  const errors = {};
+  let pending = codes;
+  for (let attempt = 0; attempt <= TIMETABLE_RETRIES; attempt++) {
+    if (!pending.length) break;
+    if (attempt > 0) {
+      const classified = classifyErrors(errors);
+      const wait = retryDelayMs(attempt - 1);
+      console.log(
+        `  Retry ${attempt}/${TIMETABLE_RETRIES}: ${pending.length} timetable fetch error(s) (${Object.entries(classified.statusCounts)
+          .map(([label, count]) => `${label}: ${count}`)
+          .join(", ")}) after ${wait}ms`
+      );
+      await new Promise((r) => setTimeout(r, wait));
+    }
+    const batch = await fetchTimetableBatch(pending, q);
+    Object.assign(results, batch.results);
+    for (const [code, message] of Object.entries(batch.errors)) errors[code] = message;
+    for (const code of Object.keys(batch.results)) delete errors[code];
+    if (attempt === TIMETABLE_RETRIES) break;
+    pending = Object.keys(errors).filter((code) => isRetryableMessage(errors[code]));
+  }
+  return { results, errors };
+}
+
 // --- checks ----------------------------------------------------------------
 
 function qualityChecks(results, targetYear) {
@@ -276,17 +327,23 @@ async function main() {
     console.log(`Assessments: unavailable (${e.message}) — falling back to EXAM/EXM rows only`);
   }
 
-  const results = {};
-  const errors = {};
-  for (let i = 0; i < codes.length; i += 20) {
-    const batch = codes.slice(i, i + 20);
-    const json = await getJson(`${BASE}/.netlify/functions/timetable?codes=${encodeURIComponent(batch.join(","))}${q}`);
-    Object.assign(results, json.results || {});
-    Object.assign(errors, json.errors || {});
-  }
+  const fetched = await fetchTimetables(codes, q);
+  const results = fetched.results;
+  const errors = fetched.errors;
   const bad = Object.keys(errors);
+  let upstreamErrorCount = 0;
+  let fetchFails = 0;
   if (bad.length) {
-    console.log(`Fetch errors: ${bad.join(", ")}`);
+    const classified = classifyErrors(errors);
+    if (classified.upstream.length) {
+      upstreamErrorCount += classified.upstream.length;
+      console.log(`  UPSTREAM FAILURE — ${upstreamSummary(classified)}`);
+      console.log(`    affected: ${classified.upstream.map((x) => x.code).sort().join(", ")}`);
+    }
+    if (classified.other.length) {
+      fetchFails += classified.other.length;
+      console.log(`  FAIL — ${classified.other.length} timetable module(s) failed with a non-transient error: ${classified.other.map((x) => x.code).sort().join(", ")}`);
+    }
     const reasons = new Map();
     for (const code of bad) {
       const r = String(errors[code] || "unknown");
@@ -294,7 +351,7 @@ async function main() {
       reasons.get(r).push(code);
     }
     for (const [reason, list] of reasons) {
-      console.log(`  ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
+      console.log(`    ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
     }
   }
 
@@ -796,28 +853,43 @@ async function main() {
     }
     // (b) preference filters: each must constrain the pool it applies to
     const poolBase = planPool("1", false).map((p) => p.code);
-    prefs.noEarly = true;
-    const poolNoEarly = planPool("1", false).map((p) => p.code);
-    prefs.noEarly = false;
-    prefs.noFriday = true;
-    const poolNoFriday = planPool("1", false).map((p) => p.code);
-    prefs.noFriday = false;
-    prefs.maxPerDay = 2;
-    prefs.maxPerDay = 0;
-    const badNoEarly = poolNoEarly.filter((code) => {
-      const d = live.get(code);
-      return d.classes.some((cls) => timeToMinutes(cls.startTime) < 10 * 60);
-    });
-    const badNoFriday = poolNoFriday.filter((code) => {
-      const d = live.get(code);
-      return d.classes.every((cls) => cls.day === "Fri");
-    });
-    if (badNoEarly.length) { prefFails++; console.log(`  FAIL — no-9am pool contains all-early modules: ${badNoEarly.join(", ")}`); }
-    else if (poolNoEarly.length >= poolBase.length) { prefFails++; console.log("  FAIL — no-9am filter removed nothing (filter not applied?)"); }
-    else console.log(`  OK — no-9am filter: ${poolBase.length} -> ${poolNoEarly.length} modules, none with a pre-10:00 sitting.`);
-    if (badNoFriday.length) { prefFails++; console.log(`  FAIL — no-Friday pool contains Friday-only modules: ${badNoFriday.join(", ")}`); }
-    else if (poolNoFriday.length >= poolBase.length) { prefFails++; console.log("  FAIL — no-Friday filter removed nothing (filter not applied?)"); }
-    else console.log(`  OK — no-Friday filter: ${poolBase.length} -> ${poolNoFriday.length} modules, none Friday-only.`);
+    if (poolBase.length === 0) {
+      // With all timetable fetches failed, planPool returns nothing. An empty
+      // pool cannot prove or disprove either filter; report the real upstream
+      // failure instead of two false "filter removed nothing" findings.
+      if (bad.length > 0 || upstreamErrorCount > 0) {
+        console.log("  SKIP — preference filters not checked: the semester 1 timetable pool is empty because timetable data is unavailable (upstream failure)");
+      } else {
+        prefFails++;
+        console.log("  FAIL — preference filter check has an empty semester 1 timetable pool (no timetable rows)");
+      }
+      prefs.noEarly = false;
+      prefs.noFriday = false;
+      prefs.maxPerDay = 0;
+    } else {
+      prefs.noEarly = true;
+      const poolNoEarly = planPool("1", false).map((p) => p.code);
+      prefs.noEarly = false;
+      prefs.noFriday = true;
+      const poolNoFriday = planPool("1", false).map((p) => p.code);
+      prefs.noFriday = false;
+      prefs.maxPerDay = 2;
+      prefs.maxPerDay = 0;
+      const badNoEarly = poolNoEarly.filter((code) => {
+        const d = live.get(code);
+        return d.classes.some((cls) => timeToMinutes(cls.startTime) < 10 * 60);
+      });
+      const badNoFriday = poolNoFriday.filter((code) => {
+        const d = live.get(code);
+        return d.classes.every((cls) => cls.day === "Fri");
+      });
+      if (badNoEarly.length) { prefFails++; console.log(`  FAIL — no-9am pool contains all-early modules: ${badNoEarly.join(", ")}`); }
+      else if (poolNoEarly.length >= poolBase.length) { prefFails++; console.log("  FAIL — no-9am filter removed nothing (filter not applied?)"); }
+      else console.log(`  OK — no-9am filter: ${poolBase.length} -> ${poolNoEarly.length} modules, none with a pre-10:00 sitting.`);
+      if (badNoFriday.length) { prefFails++; console.log(`  FAIL — no-Friday pool contains Friday-only modules: ${badNoFriday.join(", ")}`); }
+      else if (poolNoFriday.length >= poolBase.length) { prefFails++; console.log("  FAIL — no-Friday filter removed nothing (filter not applied?)"); }
+      else console.log(`  OK — no-Friday filter: ${poolBase.length} -> ${poolNoFriday.length} modules, none Friday-only.`);
+    }
     if (prefs.maxPerDay !== 0) { prefFails++; console.log("  FAIL — maxPerDay pref not restored"); }
   }
   if (!prefFails) console.log("  OK — preference filters and exam-rule agreement verified.");
@@ -874,22 +946,33 @@ async function main() {
   try {
     const { runAudit } = require("./audit-exam-verdicts.js");
     const audit = await runAudit();
-    if (audit.errors.length) {
-      auditFails += audit.errors.length;
-      console.log(`  FAIL — ${audit.errors.length} module page(s) could not be fetched: ${audit.errors.sort().join(", ")}`);
-      if (audit.errorDetails) {
-        const reasons = new Map();
-        for (const code of audit.errors) {
-          const r = String(audit.errorDetails.get(code) || "unknown");
-          if (!reasons.has(r)) reasons.set(r, []);
-          reasons.get(r).push(code);
-        }
-        for (const [reason, list] of reasons) {
-          console.log(`    ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
-        }
+    const auditErrors = classifyErrors(
+      audit.errorDetails || new Map(audit.errors.map((code) => [code, "unknown"]))
+    );
+    if (auditErrors.upstream.length) {
+      upstreamErrorCount += auditErrors.upstream.length;
+      console.log(`  UPSTREAM FAILURE — ${upstreamSummary(auditErrors, "module page(s)")}`);
+      console.log(`    affected: ${auditErrors.upstream.map((x) => x.code).sort().join(", ")}`);
+    }
+    if (auditErrors.other.length) {
+      auditFails += auditErrors.other.length;
+      console.log(`  FAIL — ${auditErrors.other.length} module page(s) could not be fetched: ${auditErrors.other.map((x) => x.code).sort().join(", ")}`);
+      for (const item of auditErrors.other) console.log(`    ${item.code}: ${item.message}`);
+    }
+    if (audit.errors.length && audit.errorDetails) {
+      const reasons = new Map();
+      for (const code of audit.errors) {
+        const r = String(audit.errorDetails.get(code) || "unknown");
+        if (!reasons.has(r)) reasons.set(r, []);
+        reasons.get(r).push(code);
+      }
+      for (const [reason, list] of reasons) {
+        console.log(`    ${list.length}× ${reason} (e.g. ${list.slice(0, 3).join(", ")})`);
       }
     }
     if (audit.nodata.length) {
+      // runAudit only puts a code in nodata when the page was fetched cleanly
+      // but had no Assessment Strategy table. A real missing table still fails.
       auditFails += audit.nodata.length;
       console.log(`  FAIL — ${audit.nodata.length} module page(s) have no Assessment Strategy table: ${audit.nodata.sort().join(", ")}`);
     }
@@ -898,6 +981,7 @@ async function main() {
     try { assessServed = await getJson(`${BASE}/.netlify/functions/assessments`); } catch (e) { /* offline */ }
     if (assessServed && assessServed.results) {
       const fresh = audit.verdicts;
+      const freshErrors = new Set(audit.errors);
       const mism = [];
       const extra = [];
       for (const [code, v] of fresh) {
@@ -905,13 +989,19 @@ async function main() {
         if (!r || r.status !== "ok" || !!r.hasFinalExam !== v) mism.push(`${code}: served=${r && r.status === "ok" ? !!r.hasFinalExam : "no-data"} fresh=${v}`);
       }
       for (const code of Object.keys(assessServed.results)) {
-        if (!fresh.has(code)) extra.push(code);
+        // A module whose fresh page fetch failed is unknown, not evidence that
+        // the served map invented a module. It is already reported upstream.
+        if (!fresh.has(code) && !freshErrors.has(code)) extra.push(code);
       }
       if (mism.length || extra.length) {
         auditFails += mism.length + extra.length;
         for (const m of mism.slice(0, 10)) console.log(`  FAIL — served map disagrees with the fresh scrape: ${m}`);
         if (mism.length > 10) console.log(`  FAIL — …and ${mism.length - 10} more mismatches`);
         if (extra.length) console.log(`  FAIL — served map covers modules outside the audit: ${extra.join(", ")}`);
+      } else if (fresh.size === 0 && freshErrors.size > 0) {
+        console.log(`  SKIP — served-map comparison: the fresh scrape returned no verdicts (${freshErrors.size} upstream module-page failure(s))`);
+      } else if (freshErrors.size > 0) {
+        console.log(`  OK — served assessments map matches the fresh scrape for all ${fresh.size} fetched module(s) (v${assessServed.v}); ${freshErrors.size} module(s) skipped because their fresh page could not be read`);
       } else {
         console.log(`  OK — served assessments map matches the fresh scrape for all ${fresh.size} modules (v${assessServed.v}).`);
       }
@@ -921,31 +1011,42 @@ async function main() {
     // (b) the baseline is the real data: the served assessment map's counts
     // and the catalogue's module list. A drift here means hasFinalExam,
     // the served map or the catalogue has a bug.
-    if (audit.included.length + audit.excluded.length !== audit.codes.length) {
-      auditFails++;
+    const freshComplete = audit.errors.length === 0;
+    if (freshComplete) {
+      if (audit.included.length + audit.excluded.length !== audit.codes.length) {
+        auditFails++;
+        console.log(
+          `  FAIL — verdicts cover ${audit.included.length + audit.excluded.length} modules but the live catalogue has ${audit.codes.length}.`
+        );
+      }
+    } else {
       console.log(
-        `  FAIL — verdicts cover ${audit.included.length + audit.excluded.length} modules but the live catalogue has ${audit.codes.length}.`
+        `  SKIP — verdict coverage not checked: ${audit.errors.length} module page(s) could not be fetched (upstream failure); the catalogue has ${audit.codes.length} modules.`
       );
     }
     if (assessServed && assessServed.results) {
-      const servedEntries = Object.values(assessServed.results);
-      const servedOk = servedEntries.filter((r) => r && r.status === "ok");
-      const servedIncluded = servedOk.filter((r) => r.hasFinalExam).length;
-      const servedExcluded = servedOk.length - servedIncluded;
-      const servedNoData = servedEntries.length - servedOk.length;
-      if (servedNoData > 0) {
-        auditFails++;
-        console.log(`  FAIL — the served assessment map has ${servedNoData} module(s) without a clean page read.`);
-      }
-      if (audit.included.length !== servedIncluded || audit.excluded.length !== servedExcluded) {
-        auditFails++;
-        console.log(
-          `  FAIL — verdict counts disagree with the served assessment map: fresh ${audit.included.length} exam / ${audit.excluded.length} exam-free vs served ${servedIncluded} / ${servedExcluded}.`
-        );
-      } else if (servedNoData === 0 && audit.included.length + audit.excluded.length === audit.codes.length) {
-        console.log(
-          `  OK — verdict counts come from the real data: ${audit.included.length} with a final exam, ${audit.excluded.length} correctly exam-free, all ${audit.codes.length} live catalogue modules covered.`
-        );
+      if (!freshComplete) {
+        console.log("  SKIP — served assessment counts not compared: the fresh scrape is incomplete (upstream failure).");
+      } else {
+        const servedEntries = Object.values(assessServed.results);
+        const servedOk = servedEntries.filter((r) => r && r.status === "ok");
+        const servedIncluded = servedOk.filter((r) => r.hasFinalExam).length;
+        const servedExcluded = servedOk.length - servedIncluded;
+        const servedNoData = servedEntries.length - servedOk.length;
+        if (servedNoData > 0) {
+          auditFails++;
+          console.log(`  FAIL — the served assessment map has ${servedNoData} module(s) without a clean page read.`);
+        }
+        if (audit.included.length !== servedIncluded || audit.excluded.length !== servedExcluded) {
+          auditFails++;
+          console.log(
+            `  FAIL — verdict counts disagree with the served assessment map: fresh ${audit.included.length} exam / ${audit.excluded.length} exam-free vs served ${servedIncluded} / ${servedExcluded}.`
+          );
+        } else if (servedNoData === 0 && audit.included.length + audit.excluded.length === audit.codes.length) {
+          console.log(
+            `  OK — verdict counts come from the real data: ${audit.included.length} with a final exam, ${audit.excluded.length} correctly exam-free, all ${audit.codes.length} live catalogue modules covered.`
+          );
+        }
       }
     } else {
       console.log("  WARN — served baseline map unavailable; count check skipped");
@@ -965,18 +1066,30 @@ async function main() {
   console.log(`Exam-sitting clashes: ${sittingClashes}`);
   console.log(`Cross-semester false clashes: ${crossSem}`);
   console.log(`Data-quality problems: ${problems.length}`);
-  if (bad.length) console.log(`Fetch errors: ${bad.join(", ")}`);
-  const failed = Boolean(
-    problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails
+  if (bad.length) console.log(`Timetable fetch errors: ${bad.join(", ")}`);
+  if (upstreamErrorCount) console.log(`Upstream UCD source errors: ${upstreamErrorCount} (not an app defect)`);
+  const appFailed = Boolean(
+    problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails || fetchFails
   );
-  console.log(failed ? "RESULT: FAILURES FOUND" : "RESULT: ALL CHECKS PASSED");
+  const failed = appFailed || upstreamErrorCount > 0;
+  console.log(
+    failed
+      ? upstreamErrorCount > 0 && !appFailed
+        ? "RESULT: UPSTREAM FAILURE — UCD source failed; no app defect found"
+        : "RESULT: FAILURES FOUND"
+      : "RESULT: ALL CHECKS PASSED"
+  );
   // The nightly workflow runs this script as its job step, so the exit status is
   // the only thing that decides red or green. Printing FAILURES FOUND and still
   // exiting 0 made a failing harness look like a passing one.
   if (failed) process.exitCode = 1;
 }
 
-main().catch((e) => {
-  console.error("Harness failed:", e);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((e) => {
+    console.error("Harness failed:", e);
+    process.exit(1);
+  });
+}
+
+module.exports = { fetchTimetables };
