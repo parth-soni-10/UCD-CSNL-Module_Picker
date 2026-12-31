@@ -28,7 +28,7 @@
 .ac:focus-visible {
   outline: 2px solid var(--ac-accent, currentColor);
   outline-offset: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 .ac-plot {
@@ -88,7 +88,7 @@
 .ac-axis {
   fill: var(--ac-ink, currentColor);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   letter-spacing: .02em;
 }
@@ -101,7 +101,7 @@
   display: grid;
   gap: 1px;
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--ac-tip-bg, Canvas);
   color: var(--ac-tip-ink, inherit);
   border: 1px solid var(--ac-grid, color-mix(in srgb, currentColor 14%, transparent));
@@ -118,7 +118,7 @@
 }
 
 .ac-tip-label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   letter-spacing: .04em;
   text-transform: uppercase;
   opacity: .6;
@@ -148,7 +148,7 @@
 .ac-live {
   margin: 6px 0 0;
   min-height: 1.4em;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--ac-ink, currentColor);
 }
@@ -156,7 +156,7 @@
 .ac-empty {
   margin: 0;
   padding: 18px 0;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   /* Was --ac-ink at 55% opacity, which measured 2.25:1 on white. The empty
      state is a sentence a reader has to read, so it takes the muted grey at
      full strength (5.5:1). */
