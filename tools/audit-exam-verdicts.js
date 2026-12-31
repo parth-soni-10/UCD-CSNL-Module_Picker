@@ -29,6 +29,18 @@
 const { getCatalogue } = require("../netlify/functions/catalogue.js");
 const { parseAssessment, hasFinalExam } = require("../netlify/functions/assessments.js");
 const { fetchText } = require("../netlify/functions/_ucd.js");
+const {
+  retryDelayMs,
+  isRetryableStatus,
+  isRetryableMessage,
+  classifyErrors,
+  upstreamSummary,
+} = require("./harness-upstream.js");
+
+// The initial attempt plus 2 retries for a transient upstream failure (HTTP 500,
+// timeout, dropped connection). A missing table or HTTP 404 is never retried,
+// and is still reported as a real finding.
+const FETCH_ATTEMPTS = 3;
 
 const REASON_END = /end\s+of\s+(the\s+)?(trimester|semester)/i;
 const REASON_FINAL = /\bfinal\s+exam/i;
@@ -65,8 +77,11 @@ async function fetchPage(code) {
 //   { codes, included, excluded, nodata, errors, verdicts, comps }
 // where verdicts is a Map(code -> boolean) for every module with assessment
 // data and comps is a Map(code -> parsed rows). Quiet — prints nothing.
-async function runAudit() {
-  const cat = await getCatalogue();
+async function runAudit(options = {}) {
+  const loadCatalogue = options.loadCatalogue || getCatalogue;
+  const getPage = options.fetchPage || fetchPage;
+  const sleep = options.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const cat = await loadCatalogue();
   const seen = new Set();
   const codes = [];
   for (const t of cat.themes) {
@@ -90,20 +105,29 @@ async function runAudit() {
       let rows = null;
       let failed = false;
       let lastError = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
         try {
-          rows = parseAssessment(await fetchPage(code));
+          rows = parseAssessment(await getPage(code));
           break;
         } catch (e) {
           lastError = e;
-          if (attempt === 1) failed = true;
-          else await new Promise((r) => setTimeout(r, 800));
+          const message = e && e.message ? e.message : String(e);
+          const retryable = isRetryableStatus(e && e.status) || isRetryableMessage(message);
+          if (attempt === FETCH_ATTEMPTS - 1 || !retryable) {
+            failed = true;
+            break;
+          }
+          await sleep(retryDelayMs(attempt));
         }
       }
       if (!rows) {
         if (failed) {
+          // A fetch failure is not evidence that the page has no table. Keep
+          // it in errors only, so an upstream 500 cannot become a false
+          // "no Assessment Strategy table" finding for every module.
           errors.push(code);
           errorDetails.set(code, lastError && lastError.message ? lastError.message : String(lastError));
+          continue;
         }
         nodata.push(code);
         continue;
@@ -156,7 +180,15 @@ async function main() {
   console.log(`INCLUDED (final exam): ${audit.included.length} — ${audit.included.sort().join(", ")}`);
   console.log(`EXCLUDED (exam-free):  ${audit.excluded.length} — ${audit.excluded.sort().join(", ")}`);
   console.log(`NO DATA (no table):    ${audit.nodata.length}${audit.nodata.length ? " — " + audit.nodata.sort().join(", ") : ""}`);
-  if (audit.errors.length) console.log(`FETCH ERRORS:          ${audit.errors.sort().join(", ")}`);
+  if (audit.errors.length) {
+    const classified = classifyErrors(audit.errorDetails);
+    if (classified.upstream.length) {
+      console.log(`UPSTREAM FAILURE:      ${upstreamSummary(classified, "module page(s)")} — ${classified.upstream.map((x) => x.code).sort().join(", ")}`);
+    }
+    if (classified.other.length) {
+      console.log(`FETCH ERRORS:          ${classified.other.map((x) => x.code).sort().join(", ")}`);
+    }
+  }
 
   if (check) {
     // The baseline is the real live catalogue: every module on UCD's current
@@ -164,7 +196,11 @@ async function main() {
     // no missing assessment table). Counts follow the real list, so a module
     // swap upstream cannot leave a recorded number behind.
     const problems = [];
-    if (audit.errors.length) problems.push(`${audit.errors.length} module page(s) could not be fetched: ${audit.errors.sort().join(", ")}`);
+    if (audit.errors.length) {
+      const classified = classifyErrors(audit.errorDetails);
+      if (classified.upstream.length) problems.push(upstreamSummary(classified, "module page(s)"));
+      if (classified.other.length) problems.push(`${classified.other.length} module page(s) could not be fetched: ${classified.other.map((x) => x.code).sort().join(", ")}`);
+    }
     if (audit.nodata.length) problems.push(`${audit.nodata.length} module page(s) have no Assessment Strategy table: ${audit.nodata.sort().join(", ")}`);
     if (audit.included.length + audit.excluded.length !== audit.codes.length) {
       problems.push(`included ${audit.included.length} + excluded ${audit.excluded.length} does not cover the ${audit.codes.length} catalogue modules`);

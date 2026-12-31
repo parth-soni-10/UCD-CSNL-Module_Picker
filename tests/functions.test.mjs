@@ -222,6 +222,90 @@ test("the exam-verdict audit takes its baseline from the live catalogue, not a r
   assert.ok(!harness.includes("AUDIT_BASELINE"));
 });
 
+test("harness retry helper separates transient UCD errors from app findings", () => {
+  const upstream = require("../tools/harness-upstream.js");
+  assert.equal(upstream.isRetryableStatus(500), true);
+  assert.equal(upstream.isRetryableStatus(503), true);
+  assert.equal(upstream.isRetryableStatus(429), true);
+  assert.equal(upstream.isRetryableStatus(408), true);
+  assert.equal(upstream.isRetryableStatus(404), false);
+  assert.equal(upstream.isRetryableMessage("UCD search failed (HTTP 500)"), true);
+  assert.equal(upstream.isRetryableMessage("HTTP 404"), false);
+  assert.equal(upstream.isRetryableMessage("UCD did not answer within 15s"), true);
+  assert.equal(upstream.retryDelayMs(0), 1000);
+  assert.equal(upstream.retryDelayMs(1), 2000);
+  assert.equal(upstream.retryDelayMs(2), 4000);
+  const classified = upstream.classifyErrors({
+    A: "UCD search failed (HTTP 500)",
+    B: "HTTP 404",
+  });
+  assert.equal(classified.upstream.length, 1);
+  assert.equal(classified.other.length, 1);
+  assert.deepEqual(classified.statusCounts, { "HTTP 500": 1 });
+  assert.match(
+    upstream.upstreamSummary(classified, "module(s)"),
+    /upstream UCD returned HTTP 500 for 1 module\(s\).*source failure, not an app defect/i
+  );
+});
+
+test("runAudit retries a 500, keeps it out of nodata, and still flags a real missing table", async () => {
+  const { runAudit } = require("../tools/audit-exam-verdicts.js");
+  const htmlWithTable = await fixture("assessment.html");
+  const calls = { AAA10010: 0, BBB20020: 0, CCC30030: 0, DDD40040: 0 };
+  const catalogue = {
+    themes: [
+      {
+        courses: [
+          { name: "Module A (AAA10010)" },
+          { name: "Module B (BBB20020)" },
+          { name: "Module C (CCC30030)" },
+          { name: "Module D (DDD40040)" },
+        ],
+      },
+    ],
+  };
+  const audit = await runAudit({
+    loadCatalogue: async () => catalogue,
+    fetchPage: async (code) => {
+      calls[code]++;
+      if (code === "AAA10010") {
+        const err = new Error("HTTP 500");
+        err.status = 500;
+        throw err;
+      }
+      if (code === "BBB20020") return "<html><body><h2>No assessment table here</h2></body></html>";
+      if (code === "DDD40040") {
+        const err = new Error("HTTP 404");
+        err.status = 404;
+        throw err;
+      }
+      return htmlWithTable;
+    },
+    sleep: async () => {},
+  });
+  assert.equal(calls.AAA10010, 3, "a 500 gets the initial request plus 2 retries");
+  assert.equal(calls.DDD40040, 1, "a 404 is not retried");
+  assert.equal(calls.BBB20020, 1, "a fetched page with no table is not retried");
+  assert.deepEqual(audit.errors.sort(), ["AAA10010", "DDD40040"]);
+  assert.equal(audit.errorDetails.get("AAA10010"), "HTTP 500");
+  assert.equal(audit.errorDetails.get("DDD40040"), "HTTP 404");
+  assert.deepEqual(audit.nodata, ["BBB20020"], "only a clean fetch with no table reaches nodata");
+  assert.ok(audit.verdicts.has("CCC30030"), "a clean page still has a verdict");
+  const classified = require("../tools/harness-upstream.js").classifyErrors(audit.errorDetails);
+  assert.deepEqual(classified.upstream.map((x) => x.code), ["AAA10010"]);
+  assert.deepEqual(classified.other.map((x) => x.code), ["DDD40040"]);
+});
+
+test("the timetable harness retries transient errors and does not blame the app for an empty upstream pool", async () => {
+  const harness = await readFile(new URL("../tools/test-timetables.js", import.meta.url), "utf8");
+  assert.match(harness, /TIMETABLE_RETRIES = 2/);
+  assert.match(harness, /fetchTimetables\(codes, q\)/);
+  assert.match(harness, /UPSTREAM FAILURE — \$\{upstreamSummary/);
+  assert.match(harness, /the semester 1 timetable pool is empty because timetable data is unavailable/);
+  assert.match(harness, /upstreamErrorCount > 0 && !appFailed/);
+  assert.match(harness, /RESULT: UPSTREAM FAILURE/);
+});
+
 test("parseSearchResults and parseTimetable read the CM802/CM801 fixtures", async () => {
   const searchHtml = await fixture("timetable-search.html");
   const parsed = timetable.parseSearchResults(searchHtml);
