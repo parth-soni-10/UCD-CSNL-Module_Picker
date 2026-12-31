@@ -776,6 +776,15 @@ async function retryFailedTimings(codes) {
 // fresh: bypass the server's 30-min cache and pull straight from UCD
 // refreshAll: re-fetch every module even if we already have it (used for the
 //             background refresh after restoring the browser cache)
+let visibleRefreshTimer = null;
+function scheduleVisibleRefresh() {
+  if (visibleRefreshTimer) return;
+  visibleRefreshTimer = setTimeout(() => {
+    visibleRefreshTimer = null;
+    refreshUI();
+  }, 120);
+}
+
 async function fetchAllTimings(fresh, refreshAll) {
   const codes = [];
   for (const code of curatedCodes()) if (!live.has(code)) codes.push(code);
@@ -846,10 +855,10 @@ async function fetchAllTimings(fresh, refreshAll) {
       } finally {
         done += batch.length;
         setProgress();
-        // While the boot loader covers the page, one full render after all
-        // batches is enough. Re-rendering the whole page after every partial
-        // batch would only burn the main thread behind the loader.
-        if (els.bootScreen.classList.contains("done")) refreshUI();
+        // The loader is gone once the catalogue paints, so timing batches
+        // update the visible page. Coalesce quick batches into one render so
+        // the full module list is not rebuilt four times in one frame.
+        if (els.bootScreen.classList.contains("done")) scheduleVisibleRefresh();
         saveTimingsCache(); // keep the browser cache current as results land
       }
     }
@@ -860,6 +869,10 @@ async function fetchAllTimings(fresh, refreshAll) {
   // UCD failure does not leave the status count short. The boot loader is
   // still up on a fresh visit, so the reader only sees the settled numbers.
   await retryFailedTimings(toFetch);
+  if (visibleRefreshTimer) {
+    clearTimeout(visibleRefreshTimer);
+    visibleRefreshTimer = null;
+  }
   progressEl.classList.add("hidden");
   refreshUI();
   updateStatus();
@@ -5062,9 +5075,8 @@ if (document.querySelector("script[data-defer-component][src]")) {
   // instantly on repeat visits, then reload from UCD in the background.
   const cachedCount = loadTimingsCache();
   purgeNonCsnl();
-  // With saved timetables the page can paint at once. On a fresh visit the
-  // loader stays up, so the single render inside fetchAllTimings paints the
-  // module list and the live timings together.
+  // With saved timetables the page paints at once. On a fresh visit the
+  // catalogue paints first and timings stream in behind it (init below).
   if (cachedCount > 0) refreshUI();
   // Pull the module-page exam map without blocking first paint; when it
   // arrives (or a cached copy exists) refreshUI() adds the Final Exam badges.
@@ -5081,16 +5093,16 @@ if (document.querySelector("script[data-defer-component][src]")) {
       setErrorStatus(`Reload failed: ${e.message}`);
     }
   } else {
-    setLoadingStatus("Loading live timings from UCD…");
-    try {
-      await fetchAllTimings(false);
-      setBootTimings(totalModules, totalModules);
-      await waitForFirstPaint();
-      finishBoot();
-    } catch (e) {
+    // Paint the module list as soon as the catalogue arrives and let timings
+    // stream in from UCD behind the visible page. The loader no longer waits
+    // for the slowest timetable scrape; the fixed progress panel reports it.
+    refreshUI();
+    await waitForFirstPaint();
+    finishBoot();
+    setLoadingStatus("Loading live timings from UCD.");
+    fetchAllTimings(false).catch((e) => {
       setErrorStatus(`Failed to fetch timings: ${e.message}`);
-      failBoot(`Could not load timings: ${e.message}`);
-    }
+    });
   }
 
   // Keep timings current from here on; also self-heals a failed initial load.
