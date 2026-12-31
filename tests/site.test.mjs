@@ -226,7 +226,7 @@ test("the design rules hold: flat Discord card, plain counts, static footnote do
   assert.doesNotMatch(css, /\.discord-cta-pill::before/);
 
   // S2: real filters are 6px, counts and badge are plain, status is dot + text.
-  assert.match(css, /\n\.ts-chip\s*\{[^}]*border-radius:\s*6px/);
+  assert.match(css, /\n\.ts-chip\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/);
   assert.match(await read("index.html"), /data-rs-radius="6"/);
   assert.doesNotMatch(rule(css, ".theme-count"), /border-radius|background/);
   assert.doesNotMatch(rule(css, ".csnl-badge"), /border-radius|background|border:/);
@@ -660,8 +660,8 @@ test("audit4: de-slop rules keep one type system, no eyebrows, capped cards and 
   // Layout rules: capped cards, 4px title/lede pair, masonry guide, content-hugging button.
   assert.match(ui, /\.topbar-inner\s*\{[^}]*max-width:\s*1200px;/);
   assert.match(ui, /\.masthead\s*\{[^}]*max-width:\s*1200px;/);
-  assert.match(ui, /\.masthead-lede\s*\{[^}]*margin:\s*4px 0 0;/);
-  assert.match(ui, /\.doc-card h1\s*\{[^}]*margin:\s*0 0 4px;/);
+  assert.match(ui, /\.masthead-lede\s*\{[^}]*margin:\s*var\(--space-1\) 0 0;/);
+  assert.match(ui, /\.doc-card h1\s*\{[^}]*margin:\s*0 0 var\(--space-1\);/);
   assert.match(ui, /\.guide-grid\s*\{[^}]*columns:\s*3;/);
   assert.match(ui, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*220px;/);
   // Rule 5: the small add action is no longer a primary button, and its label is a word.
