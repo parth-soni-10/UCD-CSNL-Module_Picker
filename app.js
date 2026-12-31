@@ -782,7 +782,7 @@ function scheduleVisibleRefresh() {
   visibleRefreshTimer = setTimeout(() => {
     visibleRefreshTimer = null;
     refreshUI();
-  }, 120);
+  }, 300);
 }
 
 async function fetchAllTimings(fresh, refreshAll) {
