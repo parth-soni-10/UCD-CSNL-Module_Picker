@@ -322,6 +322,43 @@ test("the homepage carries every metadata signal an agent checks", async () => {
   assert.match(html, /<title>CSNL Module Picker - UCD CS Timetable Builder<\/title>/);
 });
 
+test("every indexable page has one unique title, description, H1, self canonical and no noindex", async () => {
+  const pages = [
+    ["index.html", `${SITE}/`],
+    ["about.html", `${SITE}/about`],
+    ["contact.html", `${SITE}/contact`],
+    ["privacy.html", `${SITE}/privacy`],
+  ];
+  const titles = new Set();
+  const descriptions = new Set();
+  const sitemap = await read("sitemap.xml");
+  const robots = await read("robots.txt");
+  assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/m, "robots.txt must allow the site");
+  for (const [file, canonical] of pages) {
+    const html = await read(file);
+    const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]?.replace(/\s+/g, " ").trim() || "";
+    const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
+    const descTag = metas.find((tag) => /name="description"/i.test(tag)) || "";
+    const desc = (descTag.match(/content="([^"]*)"/i) || [])[1]?.replace(/\s+/g, " ").trim() || "";
+    const robotsMeta = metas.find((tag) => /name="robots"/i.test(tag)) || "";
+    const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)]
+      .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    assert.ok(title.length >= 15, `${file} needs a real title`);
+    assert.ok(desc.length >= 50 && desc.length <= 160, `${file} description length ${desc.length} should fit a search snippet`);
+    assert.ok(!titles.has(title), `${file} title is duplicated`);
+    assert.ok(!descriptions.has(desc), `${file} description is duplicated`);
+    titles.add(title);
+    descriptions.add(desc);
+    assert.equal(h1s.length, 1, `${file} must have exactly one non-empty H1`);
+    assert.ok(html.includes(`<link rel="canonical" href="${canonical}" />`), `${file} must self-canonicalise`);
+    assert.ok(sitemap.includes(`<loc>${canonical}</loc>`), `${file} canonical must be in sitemap.xml`);
+    assert.ok(!/noindex/i.test(robotsMeta), `${file} must be indexable`);
+  }
+  const notFound = await read("404.html");
+  assert.match(notFound, /<meta name="robots" content="noindex/i, "404 must stay out of the index");
+});
+
 test("the homepage has real server-rendered text about the picker and its modules", async () => {
   const html = await read("index.html");
   const catalogue = JSON.parse(await read("modules.json"));
