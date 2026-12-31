@@ -209,7 +209,7 @@ test("the offline shell caches every local file the shell page loads", async () 
   }
 });
 
-test("the design rules hold: flat Discord card, plain counts, static footnote dot, 12px floor", async () => {
+test("the design rules hold: plain counts, static footnote dot, 12px floor", async () => {
   const cssFiles = (await readdir(ROOT)).filter((name) => name.endsWith(".css"));
   const rule = (css, selector) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -217,13 +217,6 @@ test("the design rules hold: flat Discord card, plain counts, static footnote do
     return match ? match[1] : "";
   };
   const css = await read("styles.css");
-
-  // S1: flat card with a 1px rule, no gradient, glow or shadow.
-  const cta = rule(css, ".discord-cta");
-  assert.ok(cta, ".discord-cta must have a base rule");
-  assert.match(cta, /border:\s*1px solid/);
-  assert.doesNotMatch(cta, /gradient|box-shadow|text-shadow/);
-  assert.doesNotMatch(css, /\.discord-cta-pill::before/);
 
   // S2: real filters are 6px, counts and badge are plain, status is dot + text.
   assert.match(css, /\n\.ts-chip\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/);
@@ -654,9 +647,8 @@ test("audit4: de-slop rules keep one type system, no eyebrows, capped cards and 
   assert.ok(!html.includes("CSNL &middot; Computer Science (Negotiated Learning)"), "no redundant programme subline on home");
   for (const page of docs) assert.ok(!page.includes("doc-eyebrow"), "docs pages have no eyebrow above the h1");
   assert.ok(!pages.includes("doc-eyebrow") && !ui.includes("doc-eyebrow"), "no dead eyebrow CSS");
-  // Rule 3: the decorative masthead rule and Discord pill are gone.
+  // Rule 3: the decorative masthead rule is gone.
   assert.ok(!html.includes("masthead-rule"), "no decorative masthead rule");
-  assert.ok(!html.includes("discord-cta-pill") && !ui.includes("discord-cta-pill"), "no Free-to-join pill");
   // Layout rules: capped cards, 4px title/lede pair, masonry guide, content-hugging button.
   assert.match(ui, /\.topbar-inner\s*\{[^}]*max-width:\s*1200px;/);
   assert.match(ui, /\.masthead\s*\{[^}]*max-width:\s*1200px;/);

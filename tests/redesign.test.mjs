@@ -120,7 +120,7 @@ test("the hero and best-plan card are capped, and the primary action hugs its la
   const css = await read("ui.css");
   const app = await read("app.js");
 
-  const masthead = html.slice(html.indexOf('<section class="masthead"'), html.indexOf('<!-- Discord community banner -->'));
+  const masthead = html.slice(html.indexOf('<section class="masthead"'), html.indexOf('<section id="no-times-notice"'));
   assert.ok(masthead.includes('class="masthead-copy"'), "hero copy is its own column");
   assert.ok(masthead.includes('class="masthead-snapshot"'), "hero has a right-side snapshot");
   for (const id of ["snapshot-total", "snapshot-live", "snapshot-none", "snapshot-semester", "snapshot-updated"]) {
