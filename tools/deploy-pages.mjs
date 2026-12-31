@@ -28,6 +28,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
+import { packDirectory } from "./pack-assets.mjs";
 import { fileURLToPath } from "node:url";
 
 const flags = { assets: null, out: null };
@@ -131,6 +132,9 @@ async function walk(dir, prefix = "") {
   }
 }
 await walk(assets);
+
+// Minify, bundle and version the staged CSS/JS.
+packDirectory(out);
 
 if (!existsSync(join(out, "404.html"))) {
   await writeFile(
