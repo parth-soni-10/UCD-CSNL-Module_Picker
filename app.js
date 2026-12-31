@@ -2035,7 +2035,7 @@ function renderSummary() {
         <div class="s-detail">${esc(detail || (data && (!data.classes || !data.classes.length) ? "No class times yet" : "No class chosen yet"))}</div>
       </div>
       <button class="s-x" data-code="${esc(code)}" title="Remove from selection" aria-label="Remove ${esc(moduleTitle(code))} from selection" data-swipe-action data-swipe-label="Remove" data-swipe-tone="danger">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     `;
     // The ":" on the row: the swipe keeps its Remove source above (the component
@@ -3626,7 +3626,7 @@ function attachModuleCombobox(input, list, opts) {
   };
   const paint = () => {
     if (!matches.length) {
-      list.innerHTML = '<li class="ui-combobox-empty" role="presentation">No CSNL module matches. You can still type a valid code.</li>';
+      list.innerHTML = '<li class="ui-combobox-empty" role="option" aria-disabled="true" aria-selected="false">No CSNL module matches. You can still type a valid code.</li>';
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
       input.removeAttribute("aria-activedescendant");

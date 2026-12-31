@@ -615,6 +615,24 @@ test("mobile speed: analytics loads after the loader clears", async () => {
 // Audit pass: copy, target size, no-JS state and mobile header stability
 // ---------------------------------------------------------------------------
 
+test("UI quality pass: empty combobox is an option, icons share stroke 2 and long names wrap", async () => {
+  const app = await read("app.js");
+  assert.ok(
+    app.includes('class="ui-combobox-empty" role="option" aria-disabled="true" aria-selected="false"'),
+    "an empty listbox message must still be a valid option child"
+  );
+  const uiJs = await read("ui.js");
+  assert.ok(uiJs.includes('empty.setAttribute("role", "option")'), "ui.js empty search suggestion is an option");
+  assert.ok(uiJs.includes('empty.setAttribute("aria-disabled", "true")'), "ui.js empty suggestion is disabled");
+  assert.ok(!app.includes('stroke-width="2.5"'), "app icons all use stroke 2");
+  const glide = await read("glide-select.js");
+  assert.ok(!glide.includes("stroke-width', '2.5'"), "glide icons use stroke 2");
+  const ui = await read("ui.css");
+  assert.match(ui, /\.print-btn-glyph svg\s*\{\s*width:\s*16px;/, "print glyph matches the 16px action icon size");
+  assert.match(ui, /\.course-card h3\s*\{[^}]*overflow-wrap:\s*anywhere;/, "module titles wrap long words");
+  assert.match(ui, /\.theme-label\s*\{[^}]*overflow-wrap:\s*anywhere;/, "theme labels wrap long words on narrow screens");
+});
+
 test("audit3: the h1 reads as one sentence with a space before the second line", async () => {
   const html = await read("index.html");
   const h1 = html.match(/<h1 id="masthead-title"[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
