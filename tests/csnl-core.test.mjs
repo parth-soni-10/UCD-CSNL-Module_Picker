@@ -155,6 +155,47 @@ test("the academic year advances on 1 August", () => {
   assert.equal(core.academicYear(new Date(2026, 11, 31)), 2026); // 31 December
 });
 
+test("shared timetable rules come from csnl-core and merge rows without drift", async () => {
+  const data = {
+    classes: [
+      { day: "Mon", startTime: "10:00", endTime: "11:00", type: "LEC", offering: "1", weeks: [1, 2], term: "1", firstDate: "07 Sep 2026", lastDate: "14 Sep 2026" },
+      { day: "Mon", startTime: "10:00", endTime: "11:00", type: "LEC", offering: "1", weeks: [20], term: "2", firstDate: "11 Jan 2027", lastDate: "18 Jan 2027" },
+    ],
+  };
+  const merged = core.normalizeTimetable(data);
+  assert.equal(merged.classes.length, 1, "same offering key merges");
+  assert.deepEqual(merged.classes[0].weeks, [1, 2, 20]);
+  assert.equal(merged.classes[0].term, "1, 2");
+  assert.equal(merged.classes[0].firstDate, "07 Sep 2026");
+  assert.equal(merged.classes[0].lastDate, "18 Jan 2027");
+  assert.equal(core.offeringKey(merged.classes[0]), "Mon|10:00|LEC|1");
+  assert.equal(core.timeToMinutes("10:30"), 630);
+  assert.equal(core.isExamSitting({ type: "exm" }), true);
+  assert.equal(core.isExamSitting({ type: "LEC" }), false);
+  assert.equal(core.moduleHasExam(data), false);
+  assert.equal(core.moduleHasExam({ classes: [{ type: "EXAM" }] }), true);
+  assert.equal(
+    core.isAlternativeGroup(
+      { day: "Fri", startTime: "11:00", endTime: "11:50", type: "PRA" },
+      { day: "Fri", startTime: "11:00", endTime: "11:50", type: "PRA", offering: "2" }
+    ),
+    true
+  );
+
+  const app = await read("app.js");
+  const harness = await read("tools/test-timetables.js");
+  const engine = await read("best-plan.js");
+  for (const name of ["offeringKey", "normalizeTimetable", "timeToMinutes", "classTerms", "isExamSitting", "moduleHasExam", "isAlternativeGroup", "moduleLevel"]) {
+    assert.ok(app.includes(`CSNLCore.${name}`), `app.js derives ${name} from csnl-core`);
+    assert.ok(harness.includes(name), `the harness uses ${name}`);
+    assert.ok(!new RegExp(`function ${name}\\(`).test(app), `app.js has no duplicate ${name}`);
+    assert.ok(!new RegExp(`function ${name}\\(`).test(harness), `the harness has no duplicate ${name}`);
+  }
+  assert.ok(engine.includes("core.timeToMinutes"));
+  assert.ok(engine.includes("core.isExamSitting"));
+  assert.ok(!/function isExamSitting\(/.test(engine));
+});
+
 test("the year label rolls the century over, and the page, the harness and the engine agree", async () => {
   assert.equal(core.yearLabel(2026), "2026/27");
   assert.equal(core.yearLabel(1999), "1999/00");

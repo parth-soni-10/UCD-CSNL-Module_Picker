@@ -30,74 +30,29 @@ const {
   upstreamSummary,
 } = require("./harness-upstream.js");
 
-// --- app.js logic, replicated exactly --------------------------------------
+// --- app.js logic -----------------------------------------------------------
+//
+// The pure timetable rules (offering key, normalization, time/term parsing,
+// exam rows and alternative groups) come from csnl-core.js. The clash/plan
+// evaluators below stay local to the harness because they encode the harness's
+// own pair and solver checks.
+
+const {
+  offeringKey,
+  normalizeTimetable,
+  timeToMinutes,
+  classTerms,
+  isExamSitting,
+  moduleHasExam,
+  isAlternativeGroup,
+  moduleLevel,
+} = CSNLCore;
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-// Plan-builder preference filters (mirrors app.js planPrefs) — exercised by
+// Plan-builder preference filters (mirrors app.js planPrefs) - exercised by
 // section [6c]. Empty selection = "max per day" counts module classes only.
 const prefs = { noEarly: false, noFriday: false, maxPerDay: 0 };
 const currentSelection = () => [];
-
-function offeringKey(cls) {
-  return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
-}
-
-const MONTHS = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
-function normDate(s) {
-  const m = String(s).match(/^(\d{2}) (\w{3}) (\d{4})$/);
-  if (!m) return String(s);
-  return m[3] + "-" + (MONTHS[m[2]] || "00") + "-" + m[1];
-}
-
-function normalizeTimetable(data) {
-  if (!data || !Array.isArray(data.classes) || data.classes.length < 2) return data;
-  const byKey = new Map();
-  for (const cls of data.classes) {
-    const key = offeringKey(cls);
-    const g = byKey.get(key);
-    if (!g) {
-      byKey.set(key, { ...cls, weeks: [...cls.weeks] });
-      continue;
-    }
-    g.weeks = [...new Set(g.weeks.concat(cls.weeks))].sort((a, b) => a - b);
-    g.term = unionTerms(g, cls);
-    if (normDate(cls.firstDate) < normDate(g.firstDate)) g.firstDate = cls.firstDate;
-    if (normDate(cls.lastDate) > normDate(g.lastDate)) g.lastDate = cls.lastDate;
-  }
-  return { ...data, classes: [...byKey.values()] };
-}
-
-// Merge two classes' semester info ("1" + "2" -> "1, 2").
-function unionTerms(a, b) {
-  const set = new Set(classTerms(a).concat(classTerms(b)));
-  if (!set.size) return null;
-  return [...set].sort().join(", ");
-}
-
-function timeToMinutes(t) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-// The trimester(s) a class runs in ("1", "2", "1, 2"), set by the proxy from
-// the class's week numbers (UCD: Autumn weeks 1-12, Spring weeks 20-33).
-// Falls back to deriving the term from the weeks themselves (the proxy's own
-// rule: <=12 Autumn, >=13 Spring), which keeps the semester-aware clash rule
-// working even against cached payloads that predate the term field.
-function classTerms(cls) {
-  if (!cls) return [];
-  if (cls.term) {
-    return cls.term.split(",").map((s) => s.trim()).filter(Boolean);
-  }
-  if (cls.weeks && cls.weeks.length) {
-    const hasAutumn = cls.weeks.some((w) => w <= 12);
-    const hasSpring = cls.weeks.some((w) => w >= 13);
-    if (hasAutumn && hasSpring) return ["1", "2"];
-    if (hasAutumn) return ["1"];
-    if (hasSpring) return ["2"];
-  }
-  return [];
-}
 
 function classesClash(a, b) {
   if (!a || !b || a.day !== b.day) return false;
@@ -124,10 +79,6 @@ function classesClash(a, b) {
 // the way classesClash compares teaching weeks can never match, so a pair whose
 // finals collide passed every check here. Sittings are compared as sittings
 // instead: same day, overlapping times, same trimester.
-function isExamSitting(cls) {
-  return EXAM_CLASS_TYPES.has(String((cls && cls.type) || "").toUpperCase());
-}
-
 function examSittingClash(a, b) {
   if (!isExamSitting(a) || !isExamSitting(b)) return false;
   if (a.day !== b.day) return false;
@@ -144,31 +95,6 @@ function examSittingClash(a, b) {
 // offering group are mutually-exclusive alternative groups (one session, e.g.
 // two parallel practical groups in different rooms), not a conflict — the app
 // never red-flags them, so internal-clash checks must apply the same rule.
-function isAlternativeGroup(a, b) {
-  return (
-    a &&
-    b &&
-    a.type === b.type &&
-    a.day === b.day &&
-    a.startTime === b.startTime &&
-    a.endTime === b.endTime
-  );
-}
-
-function moduleLevel(code) {
-  const d = (String(code).match(/\d+/) || [""])[0];
-  return d ? parseInt(d[0], 10) : 9;
-}
-
-// UCD publishes final exams as timetable rows typed EXAM or EXM (mirrors
-// EXAM_CLASS_TYPES in app.js). The authoritative signal is the module page's
-// assessment table, scraped by the assessments function; the EXAM/EXM rows
-// are OR-ed in by isExamModule below.
-const EXAM_CLASS_TYPES = new Set(["EXAM", "EXM"]);
-function moduleHasExam(data) {
-  if (!data || !Array.isArray(data.classes)) return false;
-  return data.classes.some((c) => EXAM_CLASS_TYPES.has(String(c.type || "").toUpperCase()));
-}
 // code -> true when the module page lists an end-of-trimester exam (loaded
 // from the assessments function in main(); mirrors examMap in app.js).
 const assessmentExamMap = new Map();
@@ -841,7 +767,7 @@ async function main() {
         // timetable-row-only modules are legitimately map-true while the page
         // rows say false — verify each one really has an EXAM/EXM row
         const d = live.get(code);
-        return d && d.classes && d.classes.some((x) => EXAM_CLASS_TYPES.has(String(x.type || "").toUpperCase()));
+        return moduleHasExam(d);
       });
       const real = mism.filter((code) => !explainable.includes(code));
       if (real.length) {

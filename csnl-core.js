@@ -204,6 +204,80 @@
     return [];
   }
 
+  // Time of day as minutes since midnight. One copy for the page, the plan
+  // engine and the timetable harness.
+  function timeToMinutes(t) {
+    var parts = String(t == null ? "" : t).split(":");
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  }
+
+  // UCD timetable rows keyed by day, start time, type and offering group.
+  function offeringKey(cls) {
+    return cls.day + "|" + cls.startTime + "|" + cls.type + "|" + cls.offering;
+  }
+
+  // "29 Sep 2026" -> "2026-09-29" for chronological comparison.
+  var MONTH_NUM = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
+  function normDate(s) {
+    var m = String(s).match(/^(\d{2}) (\w{3}) (\d{4})$/);
+    if (!m) return String(s);
+    return m[3] + "-" + (MONTH_NUM[m[2]] || "00") + "-" + m[1];
+  }
+
+  // Merge two classes' semester info ("1" + "2" -> "1, 2").
+  function unionTerms(a, b) {
+    var seen = {};
+    classTerms(a).concat(classTerms(b)).forEach(function (t) {
+      seen[t] = true;
+    });
+    var set = Object.keys(seen).sort();
+    if (!set.length) return null;
+    return set.join(", ");
+  }
+
+  // A module can have several classes sharing one offeringKey but differing by
+  // term code (e.g. a full-year lecture in both Autumn and Spring). The UI keys
+  // selections by offeringKey, so merge their weeks and date bounds.
+  function normalizeTimetable(data) {
+    if (!data || !Array.isArray(data.classes) || data.classes.length < 2) return data;
+    var byKey = new Map();
+    for (var i = 0; i < data.classes.length; i++) {
+      var cls = data.classes[i];
+      var key = offeringKey(cls);
+      var g = byKey.get(key);
+      if (!g) {
+        byKey.set(key, Object.assign({}, cls, { weeks: (cls.weeks || []).slice() }));
+        continue;
+      }
+      g.weeks = Array.from(new Set(g.weeks.concat(cls.weeks || []))).sort(function (a, b) {
+        return a - b;
+      });
+      g.term = unionTerms(g, cls);
+      if (normDate(cls.firstDate) < normDate(g.firstDate)) g.firstDate = cls.firstDate;
+      if (normDate(cls.lastDate) > normDate(g.lastDate)) g.lastDate = cls.lastDate;
+    }
+    return Object.assign({}, data, { classes: Array.from(byKey.values()) });
+  }
+
+  // UCD publishes final sittings as timetable rows typed EXAM or EXM.
+  function isExamSitting(cls) {
+    var t = String((cls && cls.type) || "").toUpperCase();
+    return t === "EXAM" || t === "EXM";
+  }
+
+  function moduleHasExam(data) {
+    if (!data || !Array.isArray(data.classes)) return false;
+    return data.classes.some(function (c) {
+      return isExamSitting(c);
+    });
+  }
+
+  // Two rows of the same course sharing day, time and type but differing only
+  // by offering group are mutually-exclusive alternatives, not a conflict.
+  function isAlternativeGroup(a, b) {
+    return !!(a && b && a.type === b.type && a.day === b.day && a.startTime === b.startTime && a.endTime === b.endTime);
+  }
+
   // The trimester(s) a module runs in: what the catalogue says, else what its
   // classes say.
   function moduleTerms(mod) {
@@ -740,6 +814,12 @@
     migrateSelectionEntry: migrateSelectionEntry,
     migrateSelection: migrateSelection,
     classTerms: classTerms,
+    timeToMinutes: timeToMinutes,
+    offeringKey: offeringKey,
+    normalizeTimetable: normalizeTimetable,
+    isExamSitting: isExamSitting,
+    moduleHasExam: moduleHasExam,
+    isAlternativeGroup: isAlternativeGroup,
     moduleTerms: moduleTerms,
     moduleUnavailableReason: moduleUnavailableReason,
     classSessionGroups: classSessionGroups,

@@ -286,9 +286,8 @@ function withViewTransition(update) {
   }
 }
 
-function offeringKey(cls) {
-  return `${cls.day}|${cls.startTime}|${cls.type}|${cls.offering}`;
-}
+// Shared with csnl-core.js and the timetable harness.
+const offeringKey = CSNLCore.offeringKey;
 
 // One selection entry for every class in the chosen offering of each required
 // session (lecture, practical, ...). Applying a plan uses this so a module with
@@ -459,44 +458,9 @@ function loadTimingsCache() {
   }
 }
 
-// "29 Sep 2026" -> "2026-09-29" for chronological comparison
-const MONTHS = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
-function normDate(s) {
-  const m = String(s).match(/^(\d{2}) (\w{3}) (\d{4})$/);
-  if (!m) return String(s);
-  return m[3] + "-" + (MONTHS[m[2]] || "00") + "-" + m[1];
-}
-
-// A module can have several classes sharing one offeringKey but differing by
-// term code (e.g. a full-year module whose lecture runs in both Autumn and
-// Spring). The UI keys selections by offeringKey, so those rows must be
-// merged into a single offering whose weeks cover all terms - otherwise the
-// renderer picks only the first row (wrong weeks, false clashes).
-function normalizeTimetable(data) {
-  if (!data || !Array.isArray(data.classes) || data.classes.length < 2) return data;
-  const byKey = new Map();
-  for (const cls of data.classes) {
-    const key = offeringKey(cls);
-    const g = byKey.get(key);
-    if (!g) {
-      byKey.set(key, { ...cls, weeks: [...cls.weeks] });
-      continue;
-    }
-    g.weeks = [...new Set(g.weeks.concat(cls.weeks))].sort((a, b) => a - b);
-    g.term = unionTerms(g, cls);
-    if (normDate(cls.firstDate) < normDate(g.firstDate)) g.firstDate = cls.firstDate;
-    if (normDate(cls.lastDate) > normDate(g.lastDate)) g.lastDate = cls.lastDate;
-  }
-  return { ...data, classes: [...byKey.values()] };
-}
-
-// Merge two classes' semester info (e.g. a lecture that runs in Autumn and
-// in Spring under the same offering key becomes "1, 2").
-function unionTerms(a, b) {
-  const set = new Set(classTerms(a).concat(classTerms(b)));
-  if (!set.size) return null;
-  return [...set].sort().join(", ");
-}
+// Shared with csnl-core.js and the timetable harness: merge class rows that
+// share one offeringKey so weeks and date bounds cover all terms.
+const normalizeTimetable = CSNLCore.normalizeTimetable;
 
 function saveTimingsCache() {
   try {
@@ -580,10 +544,7 @@ function initTheme() {
 
 }
 
-function timeToMinutes(t) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
+const timeToMinutes = CSNLCore.timeToMinutes;
 
 function esc(s) {
   return String(s)
@@ -593,26 +554,8 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
-// The trimester(s) a class runs in ("1", "2", "1, 2"), set by the proxy from
-// the class's week numbers (UCD: Autumn weeks 1-12, Spring weeks 20-33).
-// Empty when the term can't be determined. Classes cached by an older app
-// version predate the proxy's term field; they always carry weeks, so derive
-// the same terms the proxy would (<=12 Autumn, >=13 Spring). Without this,
-// stale caches silently undo the semester-aware clash rule.
-function classTerms(cls) {
-  if (!cls) return [];
-  if (cls.term) {
-    return cls.term.split(",").map((s) => s.trim()).filter(Boolean);
-  }
-  if (cls.weeks && cls.weeks.length) {
-    const hasAutumn = cls.weeks.some((w) => w <= 12);
-    const hasSpring = cls.weeks.some((w) => w >= 13);
-    if (hasAutumn && hasSpring) return ["1", "2"];
-    if (hasAutumn) return ["1"];
-    if (hasSpring) return ["2"];
-  }
-  return [];
-}
+// The trimester(s) a class runs in: the shared rule in csnl-core.js.
+const classTerms = CSNLCore.classTerms;
 
 // Do two class rows actually run at the same time? Same day + overlapping
 // times + overlapping weeks. If either side lacks week data, fall back to
@@ -622,12 +565,8 @@ function classTerms(cls) {
 // for some modules. Others (e.g. GEOG40820) schedule the final exam outside the
 // weekly timetable entirely, so this signal alone under-counts; the module
 // page's Assessment Strategy table is the authoritative one (see isExamModule).
-// It is declared here, above classesClash, because the clash rule needs it.
-const EXAM_CLASS_TYPES = new Set(["EXAM", "EXM"]);
-
-function isExamSitting(cls) {
-  return EXAM_CLASS_TYPES.has(String((cls && cls.type) || "").toUpperCase());
-}
+// Shared with csnl-core.js, best-plan.js and the timetable harness.
+const isExamSitting = CSNLCore.isExamSitting;
 
 function classesClash(a, b) {
   if (!a || !b || a.day !== b.day) return false;
@@ -660,24 +599,10 @@ function classesClash(a, b) {
   return true;
 }
 
-// Two rows of the SAME course are "alternative groups" of one session when
-// they share the same day, time slot and type and only differ by offering
-// group (e.g. a practical with two parallel groups, COMP40725 PRA Fri 13:00
-// in two rooms). Students pick one group at registration, so these are
-// mutually-exclusive alternatives, not two sessions to attend together - the
-// weekly grid must never red-flag them as a conflict, or a course looks like
-// it clashes with itself. A genuine same-course conflict differs in day, time
-// or type, so it is never mistaken for an alternative.
-function isAlternativeGroup(a, b) {
-  return (
-    a &&
-    b &&
-    a.type === b.type &&
-    a.day === b.day &&
-    a.startTime === b.startTime &&
-    a.endTime === b.endTime
-  );
-}
+// Two rows of the same course sharing day, time and type but differing only by
+// offering group are mutually-exclusive alternatives, not a conflict. The
+// shared predicate lives in csnl-core.js.
+const isAlternativeGroup = CSNLCore.isAlternativeGroup;
 
 // ---------------------------------------------------------------------------
 // fetching live timings
@@ -2717,9 +2642,7 @@ const POLICY_MAX_NON_COMP = CSNLCore.LIMITS.maxNonComp; // credits from non-COMP
 
 // The first digit of a code's number is UCD's module level (COMP30960 -> 3).
 // One rule lives in csnl-core.js so cards, filters, Compare and the engine agree.
-function moduleLevel(code) {
-  return CSNLCore.moduleLevel(code);
-}
+const moduleLevel = CSNLCore.moduleLevel;
 
 // Which currently-selected modules push the selection over each CSNL rule.
 // Returns { level3: Set<code>, nonComp: Set<code> } - empty unless the rule
@@ -2914,12 +2837,8 @@ function renderSwitcher() {
 // Weak signal: UCD publishes final sittings as timetable rows typed EXAM or
 // EXM - but only for some modules. Others (e.g. GEOG40820) schedule the final
 // exam outside the weekly timetable entirely, so this alone under-counts.
-// EXAM_CLASS_TYPES itself is declared next to classesClash, which reads it.
-
-function moduleHasExam(data) {
-  if (!data || !Array.isArray(data.classes)) return false;
-  return data.classes.some((c) => EXAM_CLASS_TYPES.has(String(c.type || "").toUpperCase()));
-}
+// The shared check lives in csnl-core.js.
+const moduleHasExam = CSNLCore.moduleHasExam;
 
 // Authoritative signal: each module's own UCD page (ucd.ie/modules/<CODE>)
 // carries an Assessment Strategy table; a row typed "Exam …" is a final exam
