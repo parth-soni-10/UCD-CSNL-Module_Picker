@@ -625,7 +625,7 @@ test("the worker gets one revalidation instruction and no max-age", async () => 
   for (const script of ["/app.js", "/site.js", "/best-plan.js"]) {
     assert.equal(
       headersFor(rules, script)["Cache-Control"],
-      "public, max-age=604800, must-revalidate",
+      "public, max-age=31536000, immutable",
       `${script} must keep the long asset cache`
     );
   }
