@@ -464,25 +464,25 @@ test("suggestions does not log the visitor's email or message when no store is w
 test("suggestions limits one IP to 8 submissions per 10 minutes", async () => {
   suggestions.setStore(memoryStore());
   suggestions._resetRateLimit();
-  const post = (ip) =>
+  const post = (ip, n) =>
     suggestions.handler({
       httpMethod: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": ip },
-      body: new URLSearchParams({ suggestion: "A valid suggestion" }).toString(),
+      body: new URLSearchParams({ suggestion: `A valid suggestion ${n}` }).toString(),
     });
 
   for (let i = 0; i < 8; i++) {
-    assert.equal((await post("203.0.113.5")).statusCode, 200, `submission ${i + 1}`);
+    assert.equal((await post("203.0.113.5", i)).statusCode, 200, `submission ${i + 1}`);
   }
   // Simulate the next request landing on another Worker isolate: the in-memory
   // list is empty, but the stored bucket must still refuse the 9th submission.
   suggestions._resetRateLimit();
-  const blocked = await post("203.0.113.5");
+  const blocked = await post("203.0.113.5", 8);
   assert.equal(blocked.statusCode, 429);
   assert.match(JSON.parse(blocked.body).error, /Too many suggestions/);
 
   // Another address still works.
-  assert.equal((await post("203.0.113.6")).statusCode, 200);
+  assert.equal((await post("203.0.113.6", 9)).statusCode, 200);
   suggestions.setStore(null);
   suggestions._resetRateLimit();
 });
