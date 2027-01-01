@@ -560,6 +560,32 @@ test("the sitemap lists every published page", async () => {
   }
 });
 
+test("the security header set and installable manifest match the live pages", async () => {
+  const rules = await read("_headers");
+  for (const [name, value] of [
+    ["Content-Security-Policy", /default-src 'self'; script-src 'self' https:\/\/static\.cloudflareinsights\.com; style-src 'self';/],
+    ["X-Content-Type-Options", /nosniff/],
+    ["Strict-Transport-Security", /max-age=31536000; includeSubDomains/],
+    ["X-Frame-Options", /SAMEORIGIN/],
+    ["Referrer-Policy", /strict-origin-when-cross-origin/],
+    ["Permissions-Policy", /camera=\(\), microphone=\(\), geolocation=\(\), payment=\(\)/],
+  ]) {
+    const line = rules.split("\n").find((l) => l.trim().startsWith(`${name}:`)) || "";
+    assert.match(line, value, `_headers must carry ${name}`);
+  }
+  const manifest = JSON.parse(await read("manifest.webmanifest"));
+  assert.equal(manifest.start_url, "/");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.theme_color, "#101512");
+  assert.equal(manifest.background_color, "#101512");
+  for (const icon of ["icon.svg", "icon-192.png", "icon-512.png"]) {
+    assert.ok(manifest.icons.some((i) => i.src === icon), `manifest lists ${icon}`);
+    const bytes = await readFile(new URL(icon, ROOT));
+    assert.ok(bytes.length > 100, `${icon} exists`);
+  }
+});
+
 test("robots.txt and the machine-readable files agree on the sitemap", async () => {
   const robots = await read("robots.txt");
   assert.match(robots, /Sitemap: https:\/\/ucdcsnlmodulepicker\.pages\.dev\/sitemap\.xml/);
