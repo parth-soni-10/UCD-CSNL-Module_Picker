@@ -262,7 +262,7 @@ test("the page carries the button and still explains itself with no script", asy
   assert.match(panel, /at most 20 credits at Level 3 or below/);
   assert.match(panel, /<noscript>/);
   assert.doesNotMatch(panel, /\sstyle="/, "no inline styles: the CSP allows none");
-  assert.match(html, /<script src="best-plan\.js" defer><\/script>/);
+  assert.match(html, /<script src="best-plan\.js(?:\?v=[0-9a-f]{10})?" defer><\/script>/);
 });
 
 test("two finals in one slot are a clash, exactly like two classes", () => {

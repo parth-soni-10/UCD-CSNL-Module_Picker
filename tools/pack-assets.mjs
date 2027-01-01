@@ -79,11 +79,11 @@ export function rewriteHtml(html, { coreFile, componentsCssFile, componentsJsFil
   let out = html;
   // Index: twelve component stylesheet links -> one deferred bundle.
   const componentLinks = new RegExp(
-    COMPONENT_CSS.map((f) => `\\s*<link\\s+rel="stylesheet"\\s+href="/?${f.replace(".", "\\.")}"\\s+media="print"\\s*/>`).join("") + "\\s*",
+    COMPONENT_CSS.map((f) => `\\s*<link\\s+rel="stylesheet"\\s+href="/?${f.replace(".", "\\.")}(?:\\?[^"]*)?"\\s+media="print"\\s*/>`).join("") + "\\s*",
     "i"
   );
   const componentScripts = new RegExp(
-    COMPONENT_JS.map((f) => `\\s*<script\\s+type="text/plain"\\s+src="/?${f.replace(".", "\\.")}"\\s+data-defer-component></script>`).join("") + "\\s*",
+    COMPONENT_JS.map((f) => `\\s*<script\\s+type="text/plain"\\s+src="/?${f.replace(".", "\\.")}(?:\\?[^"]*)?"\\s+data-defer-component></script>`).join("") + "\\s*",
     "i"
   );
   if (componentLinks.test(out) && componentScripts.test(out)) {
@@ -91,12 +91,12 @@ export function rewriteHtml(html, { coreFile, componentsCssFile, componentsJsFil
     out = out.replace(componentScripts, `\n    <script type="text/plain" src="${componentsJsFile}" data-defer-component></script>\n`);
     // Critical pair -> one core stylesheet.
     out = out
-      .replace(/\s*<link\s+rel="stylesheet"\s+href="styles\.css"\s*\/>\s*<link\s+rel="stylesheet"\s+href="ui\.css"\s*\/>/, `\n    <link rel="stylesheet" href="${coreFile}" />`);
+      .replace(/\s*<link\s+rel="stylesheet"\s+href="styles\.css(?:\?[^"]*)?"\s*\/>\s*<link\s+rel="stylesheet"\s+href="ui\.css(?:\?[^"]*)?"\s*\/>/, `\n    <link rel="stylesheet" href="${coreFile}" />`);
     // Stamp app.js with the build stamp (the service worker reads it).
     out = out.replace(/(<script\s+src=")app\.js(?:\?v=[^"]*)?(")/, `$1app.js?v=${stamp}$2`);
   } else {
     // Document pages: styles.css + pages.css + ui.css -> core + pages.
-    const links = /(\s*<link\s+rel="stylesheet"\s+href=")(\/?)styles\.css("\s*\/>)\s*(<link\s+rel="stylesheet"\s+href=")(\/?)pages\.css("\s*\/>)\s*(<link\s+rel="stylesheet"\s+href=")(\/?)ui\.css("\s*\/>)/;
+    const links = /(\s*<link\s+rel="stylesheet"\s+href=")(\/?)styles\.css(?:\?[^"]*)?("\s*\/>)\s*(<link\s+rel="stylesheet"\s+href=")(\/?)pages\.css(?:\?[^"]*)?("\s*\/>)\s*(<link\s+rel="stylesheet"\s+href=")(\/?)ui\.css(?:\?[^"]*)?("\s*\/>)/;
     if (links.test(out)) {
       const abs = /href="\/styles\.css"/.test(out) ? "/" : "";
       out = out.replace(
@@ -184,7 +184,7 @@ export function packDirectory(dir) {
   if (shellMatch) {
     const original = /var SHELL_ASSETS\s*=\s*\[([\s\S]*?)\];/.exec(siteSource)[1];
     const base = [...original.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
-    const keep = base.filter((path) => !/\.(?:css|js)$/.test(path));
+    const keep = base.filter((path) => !/\.(?:css|js)$/.test(path.split("?")[0]));
     const shell = [
       `/${coreFile}`,
       `/${componentsCssFile}`,

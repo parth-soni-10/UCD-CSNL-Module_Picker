@@ -1075,30 +1075,57 @@ test("best-plan and credit wording is plain and has no stale yet", async () => {
 // Batch F: layout and phone use
 // ---------------------------------------------------------------------------
 
-test("phone order puts the planner before the catalogue and keeps focus in visual order", async () => {
+test("focus order follows visual order at every breakpoint through the source DOM", async () => {
   const html = await read("index.html");
   const ui = await read("ui.css");
-  assert.ok(html.indexOf('href="styles.css"') < html.indexOf('href="ui.css"'), "ui.css loads after styles.css");
-  // DOM order stays the desktop order; the phone order is CSS only, and the
-  // two layout-top columns are not reordered against the DOM.
+  const stylesAt = html.search(/href="styles\.css(?:\?[^"]*)?"/);
+  const uiAt = html.search(/href="ui\.css(?:\?[^"]*)?"/);
+  assert.ok(stylesAt > -1 && uiAt > stylesAt, "ui.css loads after styles.css");
+  // No CSS order puts content in a different order from the DOM.
+  assert.doesNotMatch(ui, /^\s*order\s*:/m, "no CSS order reorders focusable content");
   const start = ui.indexOf("/* Finding 32:");
-  assert.ok(start > -1, "ui.css has the phone order block");
+  assert.ok(start > -1, "ui.css has the phone layout block");
   const block = ui.slice(start, ui.indexOf("/* Finding 33:", start));
   assert.match(block, /\.layout\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
-  for (const [selector, order] of [
-    [".masthead", "1"], ["#best-plan", "3"], [".layout-top", "5"], ["#how-it-works", "6"],
-  ]) {
-    const re = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{[^}]*order:\\s*${order};`);
-    assert.match(block, re, `${selector} sits at phone order ${order}`);
-  }
-  assert.ok(!/\.col-(?:side|modules)\s*\{[^}]*order:/.test(block), "no CSS order swaps the side panel against the modules");
-  // Phone order is inside a screen-only <=960 block, so desktop keeps its grid.
   const mediaAt = ui.lastIndexOf("@media screen and (max-width: 960px)", start);
-  assert.ok(mediaAt > -1 && mediaAt < start, "the order block is inside the phone media query");
+  assert.ok(mediaAt > -1 && mediaAt < start, "the block is inside the phone media query");
+
+  // Desktop grid areas still draw timetable top-left, side right, modules below
+  // and the compare table across; the DOM now follows that visual sequence.
+  assert.match(ui, /\.col-timetable\s*\{\s*grid-area:\s*week;/);
+  assert.match(ui, /\.col-modules\s*\{\s*grid-area:\s*modules;/);
+  assert.match(ui, /\.col-side\s*\{[^}]*grid-area:\s*side;/);
+  assert.match(ui, /#compare-table\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;/);
+
   const topStart = html.indexOf('<div class="layout-top">');
-  assert.ok(html.indexOf('<section id="modules" class="col-modules">') > topStart);
-  assert.ok(html.indexOf('<aside class="col-side">') > topStart);
-  assert.ok(html.indexOf('<section id="modules" class="col-modules">') < html.indexOf('<aside class="col-side">'), "DOM order is modules then side, matching the phone visual order");
+  assert.ok(topStart > 0, "the layout-top grid exists");
+  const topClose = html.indexOf("      </div>\n\n      <!-- Best plan:", topStart);
+  assert.ok(topClose > topStart, "layout-top closes before Best plan");
+  const top = html.slice(topStart, topClose);
+  const columns = [
+    '<section id="weekly-timetable" class="col-timetable">',
+    '<aside class="col-side">',
+    '<section id="modules" class="col-modules">',
+    '<section id="compare-table"',
+  ];
+  let last = -1;
+  for (const marker of columns) {
+    const at = top.indexOf(marker);
+    assert.ok(at > last, `${marker} comes next in the DOM and visual order`);
+    last = at;
+  }
+  const pageOrder = [
+    '<div class="layout-top">',
+    '<section id="best-plan"',
+    '<section id="how-it-works"',
+  ];
+  last = -1;
+  for (const marker of pageOrder) {
+    const at = html.indexOf(marker);
+    assert.ok(at > last, `${marker} comes next in the page DOM and visual order`);
+    last = at;
+  }
+  assert.ok(html.indexOf('id="compare-bar"') < topStart, "the compare bar sits before the grid in DOM order");
 });
 
 test("the phone credits bar is sticky, measured, and clears the last card and footer", async () => {

@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "build": "node tools/build-sitemap.mjs"
+    "build": "node tools/stamp-assets.mjs && node tools/build-sitemap.mjs"
   },
   "engines": {
     "node": ">=18"

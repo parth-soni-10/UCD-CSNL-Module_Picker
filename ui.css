@@ -3325,20 +3325,13 @@ select.input {
 }
 
 @media screen and (max-width: 960px) {
-  /* Finding 32: on a phone the planner comes before the catalogue. Inside
-     .layout-top the DOM order (modules, side tools, compare table, timetable)
-     is the visual and focus order too, so no CSS `order` reorders the columns
-     against the Tab sequence. */
+  /* Finding 32: mobile keeps the desktop visual sequence and the DOM order
+     matches it at every breakpoint. No CSS `order` reorders the page or the
+     .layout-top columns against the Tab sequence. */
   .layout {
     display: flex;
     flex-direction: column;
   }
-  .masthead { order: 1; }
-  #no-times-notice { order: 2; }
-  #best-plan { order: 3; }
-  #compare-bar { order: 4; }
-  .layout-top { order: 5; }
-  #how-it-works { order: 6; }
 
   /* Finding 33: the credits bar stays in view while scrolling the module
      list. It lives inside the catalogue panel, so it stops with the list
@@ -3786,7 +3779,6 @@ body {
 
 /* utility strip under the top bar */
 .studio-utility-bar {
-  order: 0;
   width: 100%;
   margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-4);
@@ -3851,13 +3843,13 @@ body {
   flex-direction: column;
 }
 
-.studio-utility-bar { order: 0; }
-.masthead { order: 1; width: 100%; }
-#no-times-notice { order: 2; }
-#compare-bar { order: 3; }
-.layout-top { order: 4; width: 100%; }
-#best-plan { order: 5; width: 100%; }
-#how-it-works { order: 6; width: 100%; }
+.studio-utility-bar { width: 100%; }
+.masthead { width: 100%; }
+#no-times-notice { width: 100%; }
+#compare-bar { width: 100%; }
+.layout-top { width: 100%; }
+#best-plan { width: 100%; }
+#how-it-works { width: 100%; }
 
 /* hero + three stat cards */
 .masthead {
@@ -4601,7 +4593,7 @@ body {
   .brand-name { font-size: var(--text-base); white-space: normal; }
   .studio-top-search { display: none; }
   .studio-build-btn { margin-left: auto; min-height: 44px; padding: var(--space-2) var(--space-4); }
-  .studio-utility-bar { order: 0; width: 100%; margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); }
+  .studio-utility-bar { width: 100%; margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); }
   .studio-utility-inner { gap: var(--space-2); }
   .studio-utility-bar .status-pill { flex-basis: 100%; font-size: var(--text-xs); }
   .studio-utility-bar .btn, .btn, .icon-btn, .tt-view-btn, .tt-day-pick .input { min-height: 44px; }
@@ -4614,10 +4606,8 @@ body {
   .studio-hero-pill { grid-column: auto; grid-row: auto; align-self: flex-start; justify-self: start; }
   .studio-hero-summary { grid-column: auto; }
   .layout-top { display: flex; flex-direction: column; gap: var(--space-4); }
-  .col-timetable { order: 1; width: 100%; }
-  .col-side { order: 2; width: 100%; position: static; }
-  .col-modules { order: 3; width: 100%; }
-  #compare-table { order: 4; width: 100%; }
+  .col-timetable, .col-side, .col-modules, #compare-table { width: 100%; }
+  .col-side { position: static; }
   .col-timetable .panel-head { padding: var(--space-4) var(--space-4) var(--space-3); flex-wrap: wrap; }
   .tt-head-tools { width: 100%; justify-content: flex-start; }
   .timetable-wrap, .timetable-list { margin: 0 var(--space-4) var(--space-4); }

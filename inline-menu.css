@@ -7,13 +7,13 @@
  */
 
 .im-menu {
-  --im-bg: var(--card, #ffffff);
-  --im-ink: var(--ink, #161712);
-  --im-muted: var(--muted, #6e6e67);
-  --im-line: var(--line, #e3e3dc);
-  --im-hover: var(--bg-deep, #ecece7);
-  --im-danger: var(--negative, #c0392b);
-  --im-ring: var(--accent, #157a4a);
+  --im-bg: var(--card);
+  --im-ink: var(--ink, var(--legacy-161712));
+  --im-muted: var(--muted, var(--legacy-6e6e67));
+  --im-line: var(--line, var(--border));
+  --im-hover: var(--bg-deep, var(--legacy-ecece7));
+  --im-danger: var(--danger);
+  --im-ring: var(--ring);
   position: fixed;
   left: var(--im-x, 0);
   top: var(--im-y, 0);
