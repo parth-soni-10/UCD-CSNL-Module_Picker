@@ -65,6 +65,7 @@ const live = new Map(); // code -> timetable payload from the function
 let selection = {}; // timetableName -> [{ code, offeringKey }]
 let activeTimetable = "Default Timetable";
 let timingFilter = "all"; // "all" | "live" | "none" | "failed" | "examfree" - module-list filter
+let initialSideTab = ""; // side-panel tab read from ?tab=plans|saved|suggestions
 let listFilters = CSNLCore.defaultListFilters(); // semester, kind, credits, level, non-COMP filter row
 let viewTerm = "all"; // "all" | "1" | "2" - which semester the weekly grid shows
 let examInfo = {}; // code -> { hasExam, label } - why a module is (not) exam-free
@@ -1182,7 +1183,7 @@ function renderCompareBar() {
   els.compareBar.innerHTML =
     `<span>${comparePick.size} module${comparePick.size > 1 ? "s" : ""} picked to compare</span>` +
     (ready ? "" : `<span class="compare-hint">Pick at least 2 modules to compare.</span>`) +
-    `<button class="btn btn-primary btn-compare-go" type="button"${ready ? "" : " disabled"}>Compare modules</button>` +
+    `<button class="btn btn-secondary btn-compare-go" type="button"${ready ? "" : " disabled"}>Compare modules</button>` +
     `<button class="btn btn-ghost btn-compare-clear" type="button">Clear comparison</button>`;
   syncStickyHeights();
 }
@@ -1662,7 +1663,7 @@ function prereqCardView(c, pre, selectedSet, passedSet) {
 function renderCourseCard(c, over, alsoIn) {
   const data = live.get(c.code);
   const card = document.createElement("div");
-  card.className = "course-card ui-card";
+  card.className = "course-card";
   card.id = `card-${c.code}`;
   card.dataset.code = c.code;
   card.tabIndex = -1; // lets the [ and ] shortcuts move keyboard focus here
@@ -2583,6 +2584,35 @@ function decodeSelection(raw) {
   return out;
 }
 
+// Side-panel tab and URL mapping. "Selection" is the default view, so it is
+// left out of the URL; the other three tabs round-trip as ?tab=plans|saved|suggestions.
+function sideTabParam() {
+  const selected = document.querySelector(".side-tabs .ui-tab[aria-selected='true']");
+  if (!selected) return "";
+  if (selected.id === "side-tab-plans") return "plans";
+  if (selected.id === "side-tab-compare") return "saved";
+  if (selected.id === "side-tab-suggest") return "suggestions";
+  return "";
+}
+
+function sideTabPanelId(value) {
+  if (value === "plans") return "side-panel-plans";
+  if (value === "saved" || value === "compare") return "side-panel-compare";
+  if (value === "suggestions" || value === "suggest") return "side-panel-suggest";
+  if (value === "selection") return "side-panel-selection";
+  return "";
+}
+
+function applyInitialSideTab() {
+  if (!initialSideTab) return;
+  const root = document.querySelector("[data-ui-tabs]");
+  const panelId = sideTabPanelId(initialSideTab);
+  if (root && typeof root.activateTab === "function" && panelId) {
+    initialSideTab = "";
+    root.activateTab(panelId);
+  }
+}
+
 // One builder for this page's link. The address bar (syncUrl) and the copied
 // share link both ask here, so the text on screen and the text you copy cannot
 // differ.
@@ -2593,6 +2623,8 @@ function pageUrl() {
     f: CSNLCore.filtersToParam(listFilters),
     t: activeTimetable !== "Default Timetable" ? activeTimetable : "",
     tm: viewTerm !== "all" ? viewTerm : "",
+    ts: timingFilter !== "all" ? timingFilter : "",
+    tab: sideTabParam(),
     s: sel.length ? encodeSelection(sel) : "",
     p: CSNLCore.passedToParam(passedModules),
   });
@@ -2603,7 +2635,7 @@ function syncUrl() {
   history.replaceState(null, "", pageUrl());
 }
 
-// Apply ?q= / ?f= / ?t= / ?s= / ?p= / ?tm= from a shared link before the first render.
+// Apply ?q= / ?f= / ?t= / ?s= / ?p= / ?tm= / ?ts= / ?tab= from a shared link before the first render.
 function readUrlParams() {
   const params = new URLSearchParams(location.search);
   const q = (params.get("q") || "").trim();
@@ -2627,6 +2659,12 @@ function readUrlParams() {
   }
   const tm = params.get("tm");
   if (tm === "1" || tm === "2" || tm === "all") viewTerm = tm;
+  const ts = (params.get("ts") || "").trim().toLowerCase();
+  if (ts === "live" || ts === "none" || ts === "failed" || ts === "examfree") timingFilter = ts;
+  const tab = (params.get("tab") || "").trim().toLowerCase();
+  if (tab === "plans" || tab === "saved" || tab === "compare" || tab === "suggestions" || tab === "suggest" || tab === "selection") {
+    initialSideTab = tab;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3888,7 +3926,7 @@ function bestPlanCard(plan, label, report) {
     ${
       plan.modules.length
         ? `<div class="row bp-card-actions">
-      <button class="btn btn-primary bp-use" type="button" data-plan="${esc(JSON.stringify(plan.modules.map((m) => m.code)))}">Use this plan</button>
+      <button class="btn btn-secondary bp-use" type="button" data-plan="${esc(JSON.stringify(plan.modules.map((m) => m.code)))}">Use this plan</button>
     </div>`
         : ""
     }
@@ -3963,7 +4001,7 @@ function renderBestPlan(report, ctx) {
     ${tie ? bestPlanCard(report.alternate, "Plan B", report) : ""}
     ${block}
     <p class="bp-notfit">${notFit.length ? "Could not fit: " + esc(notFit.join(" ")) : "Nothing was left out. Every module you ticked fitted."}</p>
-    <p class="bp-src muted">Using: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)} · ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked · ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is set in Clash-Free Plans. Change any of these and press the button again.</p>
+    <p class="bp-src muted">Using: ${esc(ctx.semester === "all" ? "both semesters" : `Semester ${ctx.semester}`)} · ${ctx.ticked} module${ctx.ticked === 1 ? "" : "s"} ticked · ${ctx.passedCredits} credit${ctx.passedCredits === 1 ? "" : "s"} passed. The semester is set in Clash-free plans. Change any of these and press the button again.</p>
   `;
   el.focus({ preventScroll: true });
   el.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
@@ -4096,6 +4134,7 @@ els.timingSummary.addEventListener("click", (e) => {
   withViewTransition(() => {
     render();
     renderTimingSummary();
+    syncUrl();
   });
 });
 
@@ -4524,17 +4563,17 @@ function renderCompare() {
       <div class="cmp-row" data-slot="${slot}">
         <span class="cmp-slot">${slot}</span>
         <span class="cmp-info" title="${v ? esc(v.codes.join(", ")) : "Empty slot"}">${
-          v ? `${esc(v.label || `Plan ${slot}`)} · ${n} modules · ${v.credits || 0} cr${diff ? ` · <em>${esc(diff)}</em>` : ""}` : "Empty - save the current selection here"
+          v ? `${esc(v.label || `Slot ${slot}`)} · ${n} modules · ${v.credits || 0} cr${diff ? ` · <em>${esc(diff)}</em>` : ""}` : "Empty - save the current selection here"
         }</span>
         <span class="cmp-actions">
           <button class="cmp-save btn btn-ghost" data-slot="${slot}" title="Overwrite slot ${slot} with the current selection">Save</button>
           <button class="cmp-load btn btn-ghost" data-slot="${slot}" ${n ? "" : "disabled"} title="Replace the current selection with slot ${slot}">Load</button>
-          <button class="cmp-clear btn btn-ghost" data-slot="${slot}" ${n ? "" : "disabled"} title="Empty slot ${slot}">×</button>
+          <button class="cmp-clear btn btn-ghost" data-slot="${slot}" ${n ? "" : "disabled"} title="Empty slot ${slot}" aria-label="Empty slot ${slot}">×</button>
         </span>
       </div>`;
   });
   els.comparePanel.innerHTML =
-    `<div class="cmp-head">Compare plans - park the current selection in a slot, build another, compare.</div>` +
+    `<div class="cmp-head">Save the current selection in a slot, load it later, or compare slots.</div>` +
     rows.join("");
   els.compareSel.textContent = `${activeCodes.length} module${activeCodes.length === 1 ? "" : "s"} in selection`;
 }
@@ -4574,7 +4613,7 @@ function loadComparison(slot) {
     refreshUI();
     syncUrl();
   });
-  showToast(`Loaded plan ${slot} - offering picks re-solved clash-free.`, () => restoreSelection(snapshot, "Previous selection"), 5000);
+  showToast(`Loaded slot ${slot} - offering picks re-solved clash-free.`, () => restoreSelection(snapshot, "Previous selection"), 5000);
 }
 
 function clearComparison(slot) {
@@ -4987,6 +5026,10 @@ if (document.querySelector("script[data-defer-component][src]")) {
 (async function init() {
   loadState();
   readUrlParams();
+  const tabsRoot = document.querySelector("[data-ui-tabs]");
+  if (tabsRoot) tabsRoot.addEventListener("csnl:tabchange", syncUrl);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", applyInitialSideTab);
+  else applyInitialSideTab();
   initTheme();
   loadCompare();
   setAppInert(true);
@@ -4994,6 +5037,7 @@ if (document.querySelector("script[data-defer-component][src]")) {
   // Let the static loader paint before the catalogue request and its render
   // work begin, so a slow catalogue call never delays the first frame.
   await waitForFirstPaint();
+  applyInitialSideTab();
   try {
     // Prefer the catalogue service (it auto-refreshes the module list each
     // 1 August); fall back to the committed modules.json if it's unavailable.

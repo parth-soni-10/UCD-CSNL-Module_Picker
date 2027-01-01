@@ -272,14 +272,14 @@
         <div class="best-plan-grid">
           <div class="best-plan-intro">
             <p class="plan-hint">
-              Tick modules below, then press the button. It builds the plan for you from your ticked modules, your semester and passed modules. It meets the CSNL rules first, then keeps timetable clashes and class hours low.
+              Tick modules below and press Find my best plan. It fills the rest from your ticked and passed modules, meeting the CSNL rules first and keeping clashes and class hours low.
             </p>
             <ul class="best-plan-rules" aria-label="Rules every plan meets">
               <li>60 taught credits in the year, plus the 30-credit thesis</li>
               <li>at most 20 credits at Level 3 or below</li>
               <li>at most 15 credits from non-COMP modules</li>
             </ul>
-            <p class="plan-hint plan-semester-help">A full-time semester is 30 credits, for example six 5-credit modules. If a semester adds up to less than 30 credits, it is not a full-time load. If it adds up to more than 30 credits, it is an overload. Check your programme rules before you register.</p>
+            <p class="plan-hint plan-semester-help">A full-time semester is 30 credits, e.g. six 5-credit modules. Under 30 is part-time and over 30 is an overload; check your programme rules before you register.</p>
             <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
           </div>
           <div class="best-plan-controls">
@@ -305,7 +305,7 @@
                   />
                   <ul id="best-plan-passed-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
                 </div>
-                <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add</button>
+                <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add module</button>
               </div>
               <p id="best-plan-passed-note" class="passed-note hidden" role="status" aria-live="polite"></p>
               <div id="best-plan-passed-list" class="best-plan-chips"></div>
@@ -398,10 +398,10 @@
               />
               <ul id="add-code-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching CSNL modules" hidden></ul>
             </div>
-            <button id="add-code-btn" class="btn btn-secondary" type="button" title="Open this module's card in the list. This does not add the module.">Go to</button>
+            <button id="add-code-btn" class="btn btn-secondary" type="button" title="Open this module's card in the list. This does not add the module.">Open module</button>
           </div>
           <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
-          <p id="add-code-hint" class="add-code-hint">Type a CSNL module code (letters and 5 digits, for example COMP30960) and press Go to. This opens that module's card in the list; it does not add the module. A valid code that is not on UCD's CSNL list shows an error and changes nothing.</p>
+          <p id="add-code-hint" class="add-code-hint">Enter a CSNL module code (letters and 5 digits, e.g. COMP30960) and press Open module. It opens the module's card; it does not add it to your selection. An off-list code shows an error.</p>
           <!-- The status chips are one single-choice filter, so they take Rubber
                Segment: the thumb crosses the gap between two statuses and lands
                on the new chip. The semester row above the timetable keeps Jelly
@@ -421,27 +421,32 @@
                kept in the URL as f=... and read back on load. -->
           <div id="list-filters" class="list-filters" role="group" aria-label="Filter modules">
             <span class="filter-group" role="group" aria-label="Semester">
+              <span class="filter-label" aria-hidden="true">Semester</span>
               <button type="button" class="filter-chip active" data-f="sem" data-v="all" aria-pressed="true" title="All semesters">All</button>
               <button type="button" class="filter-chip" data-f="sem" data-v="1" aria-pressed="false" title="Modules that run in Autumn (Semester 1)">Autumn</button>
               <button type="button" class="filter-chip" data-f="sem" data-v="2" aria-pressed="false" title="Modules that run in Spring (Semester 2)">Spring</button>
               <button type="button" class="filter-chip" data-f="sem" data-v="both" aria-pressed="false" title="Modules that run in both semesters">Both</button>
             </span>
             <span class="filter-group" role="group" aria-label="Core or optional">
+              <span class="filter-label" aria-hidden="true">Kind</span>
               <button type="button" class="filter-chip" data-f="kind" data-v="core" aria-pressed="false" title="Core modules only (click again to clear)">Core</button>
               <button type="button" class="filter-chip" data-f="kind" data-v="optional" aria-pressed="false" title="Optional modules only (click again to clear)">Optional</button>
             </span>
             <span class="filter-group" role="group" aria-label="Credits">
+              <span class="filter-label" aria-hidden="true">Credits</span>
               <button type="button" class="filter-chip" data-f="cr" data-v="5" aria-pressed="false" title="5-credit modules only (click again to clear)">5 cr</button>
               <button type="button" class="filter-chip" data-f="cr" data-v="10" aria-pressed="false" title="10-credit modules only (click again to clear)">10 cr</button>
             </span>
             <span class="filter-group" role="group" aria-label="Level">
+              <span class="filter-label" aria-hidden="true">Level</span>
               <button type="button" class="filter-chip" data-f="lvl" data-v="4" aria-pressed="false" title="Level 4 modules only (click again to clear)">Level 4</button>
               <button type="button" class="filter-chip" data-f="lvl" data-v="low" aria-pressed="false" title="Level 3 or lower modules only (click again to clear)">Level 3 or lower</button>
             </span>
             <span class="filter-group" role="group" aria-label="Module code">
+              <span class="filter-label" aria-hidden="true">Code</span>
               <button type="button" class="filter-chip" data-f="nc" data-v="1" aria-pressed="false" title="Modules that are not COMP coded (click again to clear)">non-COMP</button>
             </span>
-            <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear</button>
+            <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear filters</button>
           </div>
           <!-- Phone credits bar: sticky beside the catalogue so the running total
                stays in view while ticking cards. It is hidden on desktop. -->
@@ -450,19 +455,16 @@
             <strong id="credits-bar-total" class="credits-bar-total">0 credits</strong>
             <span id="credits-bar-marks" class="credits-bar-marks"></span>
           </div>
-          <!-- Skeleton: five collapsed stream rows, the size the loaded list
-               actually renders at (45px a row, 12px apart, 47px a row under
-               560px where the longest stream name wraps). It reserves the
-               list's height before the catalogue arrives, so the panels and
-               the timetable below it do not move when the real rows replace
-               it. app.js clears this on its first render. -->
+          <!-- Skeleton: the five collapsed stream rows, with the real stream
+               names so the wrapped rows and reserved height match the loaded
+               list at every width. app.js clears this on its first render. -->
           <div id="course-list" class="course-list">
-            <div class="course-skeleton ui-skeleton" aria-hidden="true">
-              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
-              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
-              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
-              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
-              <div class="sk-theme"><span class="sk-line"></span><span class="sk-pill"></span></div>
+            <div class="course-skeleton" aria-hidden="true">
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Artificial Intelligence</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Machine Learning and Data Science</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Networks and Distributed Computing</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Software Engineering</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Information and Communication Sciences, and Languages</span><span class="sk-pill"></span></div>
             </div>
           </div>
         </div>
@@ -475,7 +477,7 @@
             <button type="button" class="ui-tab" id="side-tab-selection" role="tab" aria-selected="true" aria-controls="side-panel-selection">Selection</button>
             <button type="button" class="ui-tab" id="side-tab-plans" role="tab" aria-selected="false" aria-controls="side-panel-plans">Plans</button>
             <button type="button" class="ui-tab" id="side-tab-compare" role="tab" aria-selected="false" aria-controls="side-panel-compare">Compare</button>
-            <button type="button" class="ui-tab" id="side-tab-suggest" role="tab" aria-selected="false" aria-controls="side-panel-suggest">Suggest</button>
+            <button type="button" class="ui-tab" id="side-tab-suggest" role="tab" aria-selected="false" aria-controls="side-panel-suggest">Suggestions</button>
           </div>
         <!-- Selection summary -->
         <div class="panel ui-card side-panel" id="side-panel-selection" role="tabpanel" aria-labelledby="side-tab-selection">
@@ -491,19 +493,23 @@
           <div id="summary-list" class="summary-list" aria-live="polite"></div>
           <div id="prereq-warning" class="policy-warning prereq-warning hidden" aria-live="polite"></div>
           <div class="timetable-tools">
-            <select id="timetable-switcher" class="input" aria-label="Current timetable" data-glide data-glide-menu-width="220"></select>
-            <div class="row">
-              <input id="new-timetable-name" name="timetable-name" class="input grow" placeholder="New timetable name…" autocomplete="off" spellcheck="false" aria-label="New timetable name" />
-              <button id="add-timetable-btn" class="btn btn-secondary" type="button" title="Add timetable" aria-label="Add timetable">Add</button>
+            <div class="tool-group" role="group" aria-labelledby="tool-timetable-label">
+              <p id="tool-timetable-label" class="tool-label">Saved timetables</p>
+              <select id="timetable-switcher" class="input" aria-label="Current timetable" data-glide data-glide-menu-width="220"></select>
+              <div class="row">
+                <input id="new-timetable-name" name="timetable-name" class="input grow" placeholder="New timetable name…" autocomplete="off" spellcheck="false" aria-label="New timetable name" />
+                <button id="add-timetable-btn" class="btn btn-secondary" type="button" title="Add timetable" aria-label="Add timetable">Add timetable</button>
+              </div>
+              <button id="delete-timetable-btn" class="btn btn-danger grow tu-btn" type="button" title="Delete timetable">Delete timetable</button>
             </div>
-            <div class="row">
-              <button id="clear-btn" class="btn btn-ghost grow">Clear Selection</button>
-              <button id="delete-timetable-btn" class="btn btn-danger grow tu-btn">Delete Timetable</button>
-            </div>
-            <div class="row">
-              <button id="export-sel-btn" class="btn btn-ghost grow" title="Download every timetable's selection as a JSON file">Export</button>
-              <button type="button" id="import-sel-btn" class="btn btn-ghost grow" title="Load a previously exported selection file">Import</button>
-              <input type="file" id="import-sel-input" accept="application/json,.json" hidden />
+            <div class="tool-group" role="group" aria-labelledby="tool-selection-label">
+              <p id="tool-selection-label" class="tool-label">Selection</p>
+              <button id="clear-btn" class="btn btn-ghost grow" type="button" title="Clear selection">Clear selection</button>
+              <div class="row">
+                <button id="export-sel-btn" class="btn btn-ghost grow" type="button" title="Download every timetable's selection as a JSON file">Export JSON</button>
+                <button type="button" id="import-sel-btn" class="btn btn-ghost grow" title="Load a previously exported selection file">Import JSON</button>
+                <input type="file" id="import-sel-input" accept="application/json,.json" hidden />
+              </div>
             </div>
           </div>
         </div>
@@ -511,9 +517,9 @@
         <!-- Clash-free plan builder -->
         <div class="panel ui-card side-panel" id="side-panel-plans" role="tabpanel" aria-labelledby="side-tab-plans">
           <div class="panel-head">
-            <h2>Clash-Free Plans</h2>
+            <h2>Clash-free plans</h2>
           </div>
-          <p class="plan-hint">Find module combinations that hit a custom credit target without timetable clashes. Pick 30 credits for one full-time semester, or 60 for both semesters. For the full 60-taught-credit plan, use Find my best plan above.</p>
+          <p class="plan-hint">Find clash-free combinations at a target credit total. Pick 30 credits for one full-time semester, or 60 for both semesters. For the full 60-taught-credit year, use Find my best plan above.</p>
           <div class="row plan-controls">
             <!-- The target is set by flicking the dial; the input inside is the
                  value and the keyboard path, so typing still works. -->
@@ -533,7 +539,7 @@
               />
             </div>
             <select id="plan-semester" class="input plan-sem" aria-label="Semester for plan" data-glide data-glide-size="sm">
-              <option value="current">Current sem.</option>
+              <option value="current">Current semester</option>
               <option value="1">Semester 1</option>
               <option value="2">Semester 2</option>
               <option value="all">Both</option>
@@ -545,24 +551,24 @@
             <button type="button" class="btn btn-ghost plan-preset" data-target="60" aria-pressed="false" title="Set the target to 60 credits (both semesters)">60 credits</button>
           </div>
           <div class="row">
-            <button id="plan-btn" class="btn btn-primary grow">Find Clash-Free Plans</button>
+            <button id="plan-btn" class="btn btn-secondary grow">Find clash-free plans</button>
           </div>
           <div class="row plan-prefs" role="group" aria-label="Plan preferences">
-            <label class="pref"><input type="checkbox" id="pref-no-early" data-squish-switch data-ss-size="sm" /> no 9am</label>
-            <label class="pref"><input type="checkbox" id="pref-no-friday" data-squish-switch data-ss-size="sm" /> no Friday</label>
-            <label class="pref" for="pref-max-per-day">max/day</label>
+            <label class="pref"><input type="checkbox" id="pref-no-early" data-squish-switch data-ss-size="sm" /> No 9am</label>
+            <label class="pref"><input type="checkbox" id="pref-no-friday" data-squish-switch data-ss-size="sm" /> No Friday</label>
+            <label class="pref" for="pref-max-per-day">Max/day</label>
             <input type="number" id="pref-max-per-day" min="0" max="4" step="1" value="0" title="0 = no limit" />
           </div>
           <div class="row">
-            <button id="plan-noexam-btn" class="btn btn-ghost grow" title="Only modules with no final exam">Build No-Exam Plan</button>
+            <button id="plan-noexam-btn" class="btn btn-ghost grow" title="Only modules with no final exam">Build exam-free plan</button>
           </div>
           <div id="plan-results" class="plan-results" aria-live="polite"></div>
         </div>
 
-        <!-- Compare plans -->
+        <!-- Compare saved selections -->
         <div class="panel ui-card side-panel" id="side-panel-compare" role="tabpanel" aria-labelledby="side-tab-compare">
           <div class="panel-head">
-            <h2>Compare Plans</h2>
+            <h2>Compare selections</h2>
             <span id="compare-sel" class="muted" data-countup data-countup-key="compare-sel">0 modules in selection</span>
           </div>
           <div id="compare-panel" class="compare-panel"></div>
@@ -600,7 +606,7 @@
             <p class="hidden" aria-hidden="true">
               <label>Leave this field empty: <input name="bot-field" /></label>
             </p>
-            <p class="plan-hint">Found a missing module, a bug, or a feature idea? Send it our way.</p>
+            <p class="plan-hint">Report a missing module, a wrong time, a bug or a feature idea.</p>
             <p class="plan-hint">Stored only to handle your suggestion. See <a href="/privacy">Privacy</a>.</p>
             <label class="suggest-label" for="suggest-name">Name <span class="muted">(optional)</span></label>
             <input
@@ -611,7 +617,7 @@
               autocomplete="name"
               placeholder="Your name…"
             />
-            <label class="suggest-label" for="suggest-email">Email <span class="muted">(optional, so we can tell you once it's done)</span></label>
+            <label class="suggest-label" for="suggest-email">Email <span class="muted">(optional, for a reply)</span></label>
             <input
               id="suggest-email"
               name="email"
@@ -631,7 +637,7 @@
               placeholder="What should we add or improve?…"
             ></textarea>
             <div id="suggest-error" class="add-code-error" role="alert" hidden></div>
-            <button id="suggest-submit" class="btn btn-primary" type="submit">Send Suggestion</button>
+            <button id="suggest-submit" class="btn btn-secondary" type="submit">Send suggestion</button>
             <p id="suggest-done" class="suggest-done hidden" role="status">Thanks. Your suggestion is on its way. If you left an email, you'll hear back once it's addressed.</p>
           </form>
         </div>
@@ -652,34 +658,36 @@
                 class="btn btn-ghost"
                 type="button"
                 title="Show keyboard shortcuts"
-              >Shortcuts</button>
-              <button
-                id="ics-btn"
-                class="btn btn-secondary"
-                type="button"
-                title="Download the selected classes as an .ics calendar file for Google Calendar / Outlook"
-              >Export .ics</button>
-              <button
-                id="share-btn"
-                class="btn btn-secondary"
-                type="button"
-                title="Copy a link that opens this exact selection"
-              >Share link</button>
-              <button
-                id="print-btn"
-                class="btn btn-secondary"
-                type="button"
-                title="Print or save this timetable as a PDF"
-              >
-              <span class="print-btn-glyph" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M6 9V2h12v7"></path>
-                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                  <rect x="6" y="14" width="12" height="8"></rect>
-                </svg>
-              </span>
-              Print / PDF
-            </button>
+              >Keyboard shortcuts</button>
+              <div class="tt-actions-group" role="group" aria-label="Export and share">
+                <button
+                  id="ics-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Download the selected classes as an .ics calendar file for Google Calendar / Outlook"
+                >Export .ics</button>
+                <button
+                  id="share-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Copy a link that opens this exact selection"
+                >Share link</button>
+                <button
+                  id="print-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Print or save this timetable as a PDF"
+                >
+                <span class="print-btn-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 9V2h12v7"></path>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                  </svg>
+                </span>
+                Print / PDF
+              </button>
+              </div>
             </div>
           </div>
           <div id="print-header" class="print-only"></div>
@@ -743,7 +751,7 @@
             <ol>
               <li>Find modules under Available Modules. Expand a stream, or search by module name or code. Each offering shows the class type, day, time, weeks and room that UCD publishes.</li>
               <li>Tick the classes you want. Selection totals their credits and checks the CSNL limits; Weekly Timetable draws them, and overlapping classes are flagged. Two finals at the same day and time in the same trimester count as a clash too.</li>
-              <li>Use <strong>Find my best plan</strong> to fill what you still need from the modules you ticked and the modules you have already passed. It meets the CSNL rules first (60 taught credits in the year plus the 30-credit thesis, at most 20 credits at Level 3 or below, at most 15 credits from non-COMP modules), then keeps the fewest timetable clashes and class hours. <strong>Clash-Free Plans</strong> searches at a target from 5 to 120 credits, with optional no-9am, no-Friday and classes-per-day limits, and <strong>Build No-Exam Plan</strong> limits the result to modules with no final exam.</li>
+              <li>Use <strong>Find my best plan</strong> to fill what you still need from the modules you ticked and the modules you have already passed. It meets the CSNL rules first (60 taught credits in the year plus the 30-credit thesis, at most 20 credits at Level 3 or below, at most 15 credits from non-COMP modules), then keeps the fewest timetable clashes and class hours. <strong>Clash-free plans</strong> searches at a target from 5 to 120 credits, with optional no-9am, no-Friday and classes-per-day limits, and <strong>Build exam-free plan</strong> limits the result to modules with no final exam.</li>
               <li>Keep or share the selection: save named timetables in this browser's localStorage, export or import them as JSON, download the selected classes as an .ics calendar file, copy a share link, or print the timetable as a PDF.</li>
             </ol>
           </div>
@@ -757,7 +765,7 @@
             </p>
           </div>
           <div class="guide-block guide-facts">
-            <h3>CSNL streams and real modules</h3>
+            <h3>CSNL streams and modules</h3>
             <p>
               UCD's CSNL list groups modules into five streams: Artificial Intelligence; Machine Learning and Data Science; Networks and Distributed Computing; Software Engineering; and Information and Communication Sciences, and Languages. Catalogue modules carry 5 or 10 credits and are marked core or optional; a module runs in Semester 1 (Autumn), Semester 2 (Spring), or both. Examples of core modules in the committed catalogue:
             </p>

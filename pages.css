@@ -7,7 +7,7 @@
 .topbar-inner.doc-inner {
   max-width: 860px;
   margin: 0 auto;
-  padding: 10px var(--space-5);
+  padding: var(--space-2) var(--space-5);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,7 +18,7 @@
 .doc-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   text-decoration: none;
   color: inherit;
   font-weight: 600;
@@ -28,7 +28,7 @@
 .doc-brand .brand-mark {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-md);
 }
 
@@ -48,8 +48,8 @@
   text-decoration: none;
   font-size: var(--text-md);
   font-weight: 500;
-  padding: 7px 11px;
-  border-radius: 9px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
   border: 1px solid transparent;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -68,14 +68,14 @@
 .doc-main {
   max-width: 860px;
   margin: 0 auto;
-  padding: 40px var(--space-5) 80px;
+  padding: var(--space-7) var(--space-5) calc(var(--space-7) * 2);
 }
 
 .doc-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  border-radius: var(--radius-panel);
+  box-shadow: none;
   padding: 30px clamp(20px, 4vw, 40px) 36px;
 }
 
@@ -102,7 +102,7 @@
 }
 
 .doc-card h2 {
-  margin: 40px 0 var(--space-3);
+  margin: var(--space-7) 0 var(--space-3);
   font-size: 17px;
   letter-spacing: -0.01em;
 }
@@ -112,7 +112,7 @@
 }
 
 .doc-card h3 {
-  margin: 22px 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
   font-size: 14.5px;
 }
 
@@ -129,7 +129,7 @@
 }
 
 .doc-card ul {
-  margin: 0 0 14px;
+  margin: 0 0 var(--space-3);
   padding-left: var(--space-5);
   max-width: 68ch;
 }
@@ -165,8 +165,8 @@
 .doc-card .doc-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-  margin: 18px 0 var(--space-1);
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-1);
   padding: 0;
   max-width: none;
   list-style: none;
@@ -176,7 +176,7 @@
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
-  padding: var(--space-3) 14px;
+  padding: var(--space-3) var(--space-4);
   margin: 0;
 }
 
@@ -184,8 +184,7 @@
   display: block;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--text-3);
   margin-bottom: var(--space-1);
 }
@@ -198,7 +197,7 @@
 
 .doc-card .doc-note {
   margin: var(--space-6) 0 0;
-  padding: 14px var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface-2);
