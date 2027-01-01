@@ -1938,13 +1938,16 @@ body {
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
-  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
+  transition: opacity 0.35s ease;
 }
 
 .boot-screen.done {
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
+}
+
+.boot-screen.done.gone {
+  visibility: hidden;
 }
 
 /* With scripting off the loader would never clear, so reveal the page. */
@@ -2775,11 +2778,6 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  /* The delayed visibility switch is only for the 350ms fade; with reduced
-     motion the loader still hides at once instead of waiting 350ms. */
-  .boot-screen {
-    transition-delay: 0s !important;
   }
   .status-text.scroll {
     -webkit-mask-image: none;
