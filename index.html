@@ -138,20 +138,20 @@
          fetched with a non-matching media so they never block the loader's
          first paint; app.js switches them on after the first frame, before the
          loader clears, so the page is fully styled when it is revealed. -->
-    <link rel="stylesheet" href="glide-select.css" media="print" />
-    <link rel="stylesheet" href="jelly-radio.css" media="print" />
-    <link rel="stylesheet" href="analytics-chart.css" media="print" />
-    <link rel="stylesheet" href="rubber-segment.css" media="print" />
-    <link rel="stylesheet" href="squish-switch.css" media="print" />
-    <link rel="stylesheet" href="swipe-row.css" media="print" />
-    <link rel="stylesheet" href="animated-counter.css" media="print" />
-    <link rel="stylesheet" href="comet-dial.css" media="print" />
-    <link rel="stylesheet" href="time-undo.css" media="print" />
-    <link rel="stylesheet" href="stepper.css" media="print" />
-    <link rel="stylesheet" href="inline-menu.css" media="print" />
-    <link rel="stylesheet" href="switch-mode.css" media="print" />
-    <link rel="stylesheet" href="styles.css" />
-    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="glide-select.css?v=8b209fc4a4" media="print" />
+    <link rel="stylesheet" href="jelly-radio.css?v=048a6647f1" media="print" />
+    <link rel="stylesheet" href="analytics-chart.css?v=f6482bc813" media="print" />
+    <link rel="stylesheet" href="rubber-segment.css?v=35aaa820c9" media="print" />
+    <link rel="stylesheet" href="squish-switch.css?v=2f7ff75dae" media="print" />
+    <link rel="stylesheet" href="swipe-row.css?v=62aae286bb" media="print" />
+    <link rel="stylesheet" href="animated-counter.css?v=48ba6cd6ac" media="print" />
+    <link rel="stylesheet" href="comet-dial.css?v=8bbc79cd2f" media="print" />
+    <link rel="stylesheet" href="time-undo.css?v=bb938d4af0" media="print" />
+    <link rel="stylesheet" href="stepper.css?v=19605c2be2" media="print" />
+    <link rel="stylesheet" href="inline-menu.css?v=6db27ccfcd" media="print" />
+    <link rel="stylesheet" href="switch-mode.css?v=cbe936680b" media="print" />
+    <link rel="stylesheet" href="styles.css?v=2817e8ed90" />
+    <link rel="stylesheet" href="ui.css?v=aeb3a39ee3" />
   <meta name="google-site-verification" content="HkazW2pbKNbaIJp901Sa-uoQz8MDAvnu9Sk01uhfFCo">
   <!-- Cloudflare Web Analytics: loaded by app.js once the loader clears. -->
   <script type="text/plain" data-defer-analytics src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8a9b7c164ec8444ab8e307624eebc57e"}'></script>
@@ -279,211 +279,110 @@
         <p id="no-times-notice-text"></p>
       </section>
 
-      <!-- Best plan: one click, built from what this page already knows. The
-           rules are written out here so that without script the panel still
-           says what the button does and which rules a plan must meet. -->
-      <section id="best-plan" class="panel ui-card best-plan" aria-labelledby="best-plan-title">
-        <div class="panel-head">
-          <h2 id="best-plan-title">Best plan</h2>
-        </div>
-        <div class="best-plan-grid">
-          <div class="best-plan-intro">
-            <p class="plan-hint">
-              Tick modules below and press Find my best plan. It fills the rest from your ticked and passed modules, meeting the CSNL rules first and keeping clashes and class hours low.
-            </p>
-            <ul class="best-plan-rules" aria-label="Rules every plan meets">
-              <li>60 taught credits in the year, plus the 30-credit thesis</li>
-              <li>at most 20 credits at Level 3 or below</li>
-              <li>at most 15 credits from non-COMP modules</li>
-            </ul>
-            <p class="plan-hint plan-semester-help">A full-time semester is 30 credits, e.g. six 5-credit modules. Under 30 is part-time and over 30 is an overload; check your programme rules before you register.</p>
-            <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
-          </div>
-          <div class="best-plan-controls">
-            <details class="best-plan-passed">
-              <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
-              <div class="row">
-                <div class="ui-combobox best-plan-passed-combo">
-                  <input
-                    id="best-plan-passed-input"
-                    name="best-plan-passed"
-                    class="input ui-input"
-                    type="text"
-                    role="combobox"
-                    aria-expanded="false"
-                    aria-autocomplete="list"
-                    aria-controls="best-plan-passed-suggest"
-                    aria-label="Add a module you have already passed"
-                    aria-describedby="best-plan-passed-note"
-                    placeholder="Type a code or title&hellip;"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                  />
-                  <ul id="best-plan-passed-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
-                </div>
-                <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add module</button>
-              </div>
-              <p id="best-plan-passed-note" class="passed-note hidden" role="status" aria-live="polite"></p>
-              <div id="best-plan-passed-list" class="best-plan-chips"></div>
-            </details>
-            <div class="row best-plan-actions">
-              <button id="best-plan-btn" class="btn btn-primary grow" type="button">Find my best plan</button>
-            </div>
-          </div>
-        </div>
-        <noscript>
-          <p class="plan-hint">The planner needs JavaScript. The rules it follows are listed above.</p>
-        </noscript>
-        <div
-          id="best-plan-results"
-          class="best-plan-results"
-          role="region"
-          aria-label="Your best plan"
-          tabindex="-1"
-        ></div>
-      </section>
-
       <!-- Compare modules staging bar (appears when 1+ modules ticked). It sits
            above the layout grid, not inside it, so it never takes a grid cell. -->
       <div id="compare-bar" class="compare-bar hidden" role="status"></div>
       <div class="layout-top">
-      <!-- Module catalogue -->
-      <section id="modules" class="col-modules">
+      <!-- Weekly timetable -->
+      <section id="weekly-timetable" class="col-timetable">
         <div class="panel ui-card">
           <div class="panel-head">
-            <h2>Available Modules</h2>
-            <div class="panel-head-meta">
-              <span id="module-count" class="muted" aria-live="polite" data-countup data-countup-key="module-count">0 modules</span>
-              <span
-                id="csnl-badge"
-                class="csnl-badge"
-                title="Only modules from UCD's CSNL streams page are offered."
-              >
-                CSNL only
-              </span>
-              <a
-                class="csnl-source"
-                href="https://www.ucd.ie/cs/study/postgraduate/nlstreams/"
-                target="_blank"
-                rel="noopener"
-                title="Open UCD's official CSNL module list (verify the offerings yourself)"
-              >
-                UCD CSNL page
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-              </a>
+            <h2 id="timetable-title">My week <span id="tt-semester-label" class="studio-tt-sem">&middot; All semesters</span></h2>
+            <div class="tt-head-tools">
+              <div id="tt-view-selector" class="tt-view-selector" role="group" aria-label="Timetable view">
+                <button type="button" class="tt-view-btn active" data-tt-view="week" aria-pressed="true">Week</button>
+                <button type="button" class="tt-view-btn" data-tt-view="day" aria-pressed="false">Day</button>
+                <button type="button" class="tt-view-btn" data-tt-view="list" aria-pressed="false">List</button>
+              </div>
+              <label class="tt-day-pick hidden" id="tt-day-pick-wrap" for="tt-day-select">Day
+                <select id="tt-day-select" class="input">
+                  <option value="Mon">Mon</option>
+                  <option value="Tue">Tue</option>
+                  <option value="Wed">Wed</option>
+                  <option value="Thu">Thu</option>
+                  <option value="Fri">Fri</option>
+                </select>
+              </label>
+              <div class="tt-actions">
+              <button
+                id="shortcuts-btn"
+                class="btn btn-ghost"
+                type="button"
+                title="Show keyboard shortcuts"
+              >Keyboard shortcuts</button>
+              <div class="tt-actions-group" role="group" aria-label="Export and share">
+                <button
+                  id="ics-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Download the selected classes as an .ics calendar file for Google Calendar / Outlook"
+                >Export .ics</button>
+                <button
+                  id="share-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Copy a link that opens this exact selection"
+                >Share link</button>
+                <button
+                  id="print-btn"
+                  class="btn btn-secondary"
+                  type="button"
+                  title="Print or save this timetable as a PDF"
+                >
+                <span class="print-btn-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 9V2h12v7"></path>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                  </svg>
+                </span>
+                Print / PDF
+              </button>
+              </div>
+            </div>
             </div>
           </div>
-          <noscript>
-            <p class="noscript-note">The module list and class times load with JavaScript. Turn JavaScript on to browse modules and build a timetable; the guide below explains how the picker works.</p>
-          </noscript>
-          <div class="search-wrap ui-combobox">
-            <input
-              type="search"
-              id="search"
-              name="search"
-              class="search ui-input"
-              role="combobox"
-              aria-expanded="false"
-              aria-autocomplete="list"
-              aria-controls="search-suggest"
-              placeholder="Search by module name, code, description or initials…"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="Search modules"
-            />
-            <ul id="search-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
+          <div id="print-header" class="print-only"></div>
+          <div id="sem-selector" class="sem-selector" role="group" aria-label="Which semester the timetable shows"
+               data-jelly-radio data-jelly-bare data-jelly-size="sm" data-jelly-radius="999"
+               data-jelly-swell="0.09" data-jelly-barge="3" data-jelly-shrink="0.04">
+            <button type="button" class="sem-chip active" data-sem="all" aria-pressed="true" title="Show classes from both semesters">All</button>
+            <button type="button" class="sem-chip" data-sem="1" aria-pressed="false" title="Show only Semester 1 (Autumn) classes">Autumn</button>
+            <button type="button" class="sem-chip" data-sem="2" aria-pressed="false" title="Show only Semester 2 (Spring) classes">Spring</button>
           </div>
-          <p id="search-hint" class="search-hint muted hidden" aria-live="polite"></p>
-          <div class="row add-code-row">
-            <div class="ui-combobox add-code-combo">
-              <input
-                id="add-code-input"
-                name="module-code"
-                class="input ui-input"
-                type="text"
-                role="combobox"
-                aria-expanded="false"
-                aria-autocomplete="list"
-                aria-controls="add-code-suggest"
-                placeholder="CSNL code, e.g. COMP30960"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                aria-label="Find a module on the CSNL list by code"
-                aria-describedby="add-code-hint add-code-error"
-              />
-              <ul id="add-code-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching CSNL modules" hidden></ul>
+          <div id="clash-warning" class="clash-warning hidden" aria-live="polite">
+            Warning: you have timetable clashes. Clashing slots are highlighted in red.
+          </div>
+          <div id="policy-warning" class="policy-warning hidden" role="alert" aria-live="polite"></div>
+          <div id="total-warning" class="total-warning hidden" role="alert" aria-live="polite"></div>
+          <!-- tabindex: the grid scrolls sideways on a phone, so the keyboard
+               needs to be able to reach the scroller. -->
+          <div class="timetable-wrap" tabindex="0" role="region" aria-label="Weekly timetable">
+            <div id="timetable-grid" class="timetable-grid">
+              <div id="timetable-events" class="timetable-events"></div>
             </div>
-            <button id="add-code-btn" class="btn btn-secondary" type="button" title="Open this module's card in the list. This does not add the module.">Open module</button>
+            <div id="timetable-empty" class="timetable-empty hidden" role="status"></div>
           </div>
-          <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
-          <p id="add-code-hint" class="add-code-hint">Enter a CSNL module code (letters and 5 digits, e.g. COMP30960) and press Open module. It opens the module's card; it does not add it to your selection. An off-list code shows an error.</p>
-          <!-- The status chips are one single-choice filter, so they take Rubber
-               Segment: the thumb crosses the gap between two statuses and lands
-               on the new chip. The semester row above the timetable keeps Jelly
-               Radio, so the two rows read as different instruments. -->
-          <div id="timing-summary" class="timing-summary" role="group" aria-label="Timetable status"
-               data-rubber-segment data-rs-key="timing-status" data-rs-size="sm"
-               data-rs-inset="0" data-rs-radius="6" data-rs-stretch="85" data-rs-squash="2">
-            <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
-            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">No timetable yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
-            <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
-            <button type="button" id="exam-free" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">…</strong></button>
-            <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
-          </div>
-          <p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"></p>
-          <!-- Module filters: semester, kind, credits, level, non-COMP. Each
-               group is single-choice (a second click clears it); the state is
-               kept in the URL as f=... and read back on load. -->
-          <div id="list-filters" class="list-filters" role="group" aria-label="Filter modules">
-            <span class="filter-group" role="group" aria-label="Semester">
-              <span class="filter-label" aria-hidden="true">Semester</span>
-              <button type="button" class="filter-chip active" data-f="sem" data-v="all" aria-pressed="true" title="All semesters">All</button>
-              <button type="button" class="filter-chip" data-f="sem" data-v="1" aria-pressed="false" title="Modules that run in Autumn (Semester 1)">Autumn</button>
-              <button type="button" class="filter-chip" data-f="sem" data-v="2" aria-pressed="false" title="Modules that run in Spring (Semester 2)">Spring</button>
-              <button type="button" class="filter-chip" data-f="sem" data-v="both" aria-pressed="false" title="Modules that run in both semesters">Both</button>
+          <div id="timetable-list" class="timetable-list hidden" role="list" aria-label="Classes list"></div>
+          <div id="print-modules" class="print-only pi-modules"></div>
+        </div>
+
+        <div class="footnote">
+          <span class="fn-dot" aria-hidden="true"></span>
+          <span>
+            Timings come from
+            <a href="https://www.ucd.ie/students/course_search/generalreferencetimetable/" target="_blank" rel="noopener">UCD's General Reference Timetable</a>
+            and are cached for up to 30 minutes. Built by
+            <a href="https://parth-portfolio-wb.pages.dev/" target="_blank" rel="noopener">Parth</a>.
+            <!-- The trust pages stay in the footnote for students. File outputs
+                 such as sitemap.xml and llms.txt stay out of the visible footer. -->
+            <span class="fn-links">
+              <a href="/about">About</a>
+              <a href="/contact">Contact</a>
+              <a href="/privacy">Privacy</a>
             </span>
-            <span class="filter-group" role="group" aria-label="Core or optional">
-              <span class="filter-label" aria-hidden="true">Kind</span>
-              <button type="button" class="filter-chip" data-f="kind" data-v="core" aria-pressed="false" title="Core modules only (click again to clear)">Core</button>
-              <button type="button" class="filter-chip" data-f="kind" data-v="optional" aria-pressed="false" title="Optional modules only (click again to clear)">Optional</button>
-            </span>
-            <span class="filter-group" role="group" aria-label="Credits">
-              <span class="filter-label" aria-hidden="true">Credits</span>
-              <button type="button" class="filter-chip" data-f="cr" data-v="5" aria-pressed="false" title="5-credit modules only (click again to clear)">5 cr</button>
-              <button type="button" class="filter-chip" data-f="cr" data-v="10" aria-pressed="false" title="10-credit modules only (click again to clear)">10 cr</button>
-            </span>
-            <span class="filter-group" role="group" aria-label="Level">
-              <span class="filter-label" aria-hidden="true">Level</span>
-              <button type="button" class="filter-chip" data-f="lvl" data-v="4" aria-pressed="false" title="Level 4 modules only (click again to clear)">Level 4</button>
-              <button type="button" class="filter-chip" data-f="lvl" data-v="low" aria-pressed="false" title="Level 3 or lower modules only (click again to clear)">Level 3 or lower</button>
-            </span>
-            <span class="filter-group" role="group" aria-label="Module code">
-              <span class="filter-label" aria-hidden="true">Code</span>
-              <button type="button" class="filter-chip" data-f="nc" data-v="1" aria-pressed="false" title="Modules that are not COMP coded (click again to clear)">non-COMP</button>
-            </span>
-            <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear filters</button>
-          </div>
-          <!-- Phone credits bar: sticky beside the catalogue so the running total
-               stays in view while ticking cards. It is hidden on desktop. -->
-          <div id="credits-bar" class="credits-bar" role="status" aria-live="polite" aria-label="Selected credits">
-            <span class="credits-bar-label">Credits</span>
-            <strong id="credits-bar-total" class="credits-bar-total">0 credits</strong>
-            <span id="credits-bar-marks" class="credits-bar-marks"></span>
-          </div>
-          <!-- Skeleton: the five collapsed stream rows, with the real stream
-               names so the wrapped rows and reserved height match the loaded
-               list at every width. app.js clears this on its first render. -->
-          <div id="course-list" class="course-list">
-            <div class="course-skeleton" aria-hidden="true">
-              <div class="sk-theme ui-skeleton"><span class="sk-line">Artificial Intelligence</span><span class="sk-pill"></span></div>
-              <div class="sk-theme ui-skeleton"><span class="sk-line">Machine Learning and Data Science</span><span class="sk-pill"></span></div>
-              <div class="sk-theme ui-skeleton"><span class="sk-line">Networks and Distributed Computing</span><span class="sk-pill"></span></div>
-              <div class="sk-theme ui-skeleton"><span class="sk-line">Software Engineering</span><span class="sk-pill"></span></div>
-              <div class="sk-theme ui-skeleton"><span class="sk-line">Information and Communication Sciences, and Languages</span><span class="sk-pill"></span></div>
-            </div>
-          </div>
+            <span id="data-freshness" class="data-freshness"></span>
+          </span>
         </div>
       </section>
 
@@ -691,112 +590,213 @@
         </div>
       </aside>
 
-      <!-- Module comparison table -->
-      <section id="compare-table" class="compare-table hidden" tabindex="-1" aria-label="Compare modules"></section>
-
-      <!-- Weekly timetable -->
-      <section id="weekly-timetable" class="col-timetable">
+      <!-- Module catalogue -->
+      <section id="modules" class="col-modules">
         <div class="panel ui-card">
           <div class="panel-head">
-            <h2 id="timetable-title">My week <span id="tt-semester-label" class="studio-tt-sem">&middot; All semesters</span></h2>
-            <div class="tt-head-tools">
-              <div id="tt-view-selector" class="tt-view-selector" role="group" aria-label="Timetable view">
-                <button type="button" class="tt-view-btn active" data-tt-view="week" aria-pressed="true">Week</button>
-                <button type="button" class="tt-view-btn" data-tt-view="day" aria-pressed="false">Day</button>
-                <button type="button" class="tt-view-btn" data-tt-view="list" aria-pressed="false">List</button>
-              </div>
-              <label class="tt-day-pick hidden" id="tt-day-pick-wrap" for="tt-day-select">Day
-                <select id="tt-day-select" class="input">
-                  <option value="Mon">Mon</option>
-                  <option value="Tue">Tue</option>
-                  <option value="Wed">Wed</option>
-                  <option value="Thu">Thu</option>
-                  <option value="Fri">Fri</option>
-                </select>
-              </label>
-              <div class="tt-actions">
-              <button
-                id="shortcuts-btn"
-                class="btn btn-ghost"
-                type="button"
-                title="Show keyboard shortcuts"
-              >Keyboard shortcuts</button>
-              <div class="tt-actions-group" role="group" aria-label="Export and share">
-                <button
-                  id="ics-btn"
-                  class="btn btn-secondary"
-                  type="button"
-                  title="Download the selected classes as an .ics calendar file for Google Calendar / Outlook"
-                >Export .ics</button>
-                <button
-                  id="share-btn"
-                  class="btn btn-secondary"
-                  type="button"
-                  title="Copy a link that opens this exact selection"
-                >Share link</button>
-                <button
-                  id="print-btn"
-                  class="btn btn-secondary"
-                  type="button"
-                  title="Print or save this timetable as a PDF"
-                >
-                <span class="print-btn-glyph" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M6 9V2h12v7"></path>
-                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                    <rect x="6" y="14" width="12" height="8"></rect>
-                  </svg>
-                </span>
-                Print / PDF
-              </button>
-              </div>
-            </div>
+            <h2>Available Modules</h2>
+            <div class="panel-head-meta">
+              <span id="module-count" class="muted" aria-live="polite" data-countup data-countup-key="module-count">0 modules</span>
+              <span
+                id="csnl-badge"
+                class="csnl-badge"
+                title="Only modules from UCD's CSNL streams page are offered."
+              >
+                CSNL only
+              </span>
+              <a
+                class="csnl-source"
+                href="https://www.ucd.ie/cs/study/postgraduate/nlstreams/"
+                target="_blank"
+                rel="noopener"
+                title="Open UCD's official CSNL module list (verify the offerings yourself)"
+              >
+                UCD CSNL page
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+              </a>
             </div>
           </div>
-          <div id="print-header" class="print-only"></div>
-          <div id="sem-selector" class="sem-selector" role="group" aria-label="Which semester the timetable shows"
-               data-jelly-radio data-jelly-bare data-jelly-size="sm" data-jelly-radius="999"
-               data-jelly-swell="0.09" data-jelly-barge="3" data-jelly-shrink="0.04">
-            <button type="button" class="sem-chip active" data-sem="all" aria-pressed="true" title="Show classes from both semesters">All</button>
-            <button type="button" class="sem-chip" data-sem="1" aria-pressed="false" title="Show only Semester 1 (Autumn) classes">Autumn</button>
-            <button type="button" class="sem-chip" data-sem="2" aria-pressed="false" title="Show only Semester 2 (Spring) classes">Spring</button>
+          <noscript>
+            <p class="noscript-note">The module list and class times load with JavaScript. Turn JavaScript on to browse modules and build a timetable; the guide below explains how the picker works.</p>
+          </noscript>
+          <div class="search-wrap ui-combobox">
+            <input
+              type="search"
+              id="search"
+              name="search"
+              class="search ui-input"
+              role="combobox"
+              aria-expanded="false"
+              aria-autocomplete="list"
+              aria-controls="search-suggest"
+              placeholder="Search by module name, code, description or initials…"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Search modules"
+            />
+            <ul id="search-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
           </div>
-          <div id="clash-warning" class="clash-warning hidden" aria-live="polite">
-            Warning: you have timetable clashes. Clashing slots are highlighted in red.
-          </div>
-          <div id="policy-warning" class="policy-warning hidden" role="alert" aria-live="polite"></div>
-          <div id="total-warning" class="total-warning hidden" role="alert" aria-live="polite"></div>
-          <!-- tabindex: the grid scrolls sideways on a phone, so the keyboard
-               needs to be able to reach the scroller. -->
-          <div class="timetable-wrap" tabindex="0" role="region" aria-label="Weekly timetable">
-            <div id="timetable-grid" class="timetable-grid">
-              <div id="timetable-events" class="timetable-events"></div>
+          <p id="search-hint" class="search-hint muted hidden" aria-live="polite"></p>
+          <div class="row add-code-row">
+            <div class="ui-combobox add-code-combo">
+              <input
+                id="add-code-input"
+                name="module-code"
+                class="input ui-input"
+                type="text"
+                role="combobox"
+                aria-expanded="false"
+                aria-autocomplete="list"
+                aria-controls="add-code-suggest"
+                placeholder="CSNL code, e.g. COMP30960"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                aria-label="Find a module on the CSNL list by code"
+                aria-describedby="add-code-hint add-code-error"
+              />
+              <ul id="add-code-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching CSNL modules" hidden></ul>
             </div>
-            <div id="timetable-empty" class="timetable-empty hidden" role="status"></div>
+            <button id="add-code-btn" class="btn btn-secondary" type="button" title="Open this module's card in the list. This does not add the module.">Open module</button>
           </div>
-          <div id="timetable-list" class="timetable-list hidden" role="list" aria-label="Classes list"></div>
-          <div id="print-modules" class="print-only pi-modules"></div>
-        </div>
-
-        <div class="footnote">
-          <span class="fn-dot" aria-hidden="true"></span>
-          <span>
-            Timings come from
-            <a href="https://www.ucd.ie/students/course_search/generalreferencetimetable/" target="_blank" rel="noopener">UCD's General Reference Timetable</a>
-            and are cached for up to 30 minutes. Built by
-            <a href="https://parth-portfolio-wb.pages.dev/" target="_blank" rel="noopener">Parth</a>.
-            <!-- The trust pages stay in the footnote for students. File outputs
-                 such as sitemap.xml and llms.txt stay out of the visible footer. -->
-            <span class="fn-links">
-              <a href="/about">About</a>
-              <a href="/contact">Contact</a>
-              <a href="/privacy">Privacy</a>
+          <p id="add-code-error" class="add-code-error" role="alert" hidden></p>
+          <p id="add-code-hint" class="add-code-hint">Enter a CSNL module code (letters and 5 digits, e.g. COMP30960) and press Open module. It opens the module's card; it does not add it to your selection. An off-list code shows an error.</p>
+          <!-- The status chips are one single-choice filter, so they take Rubber
+               Segment: the thumb crosses the gap between two statuses and lands
+               on the new chip. The semester row above the timetable keeps Jelly
+               Radio, so the two rows read as different instruments. -->
+          <div id="timing-summary" class="timing-summary" role="group" aria-label="Timetable status"
+               data-rubber-segment data-rs-key="timing-status" data-rs-size="sm"
+               data-rs-inset="0" data-rs-radius="6" data-rs-stretch="85" data-rs-squash="2">
+            <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
+            <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">No timetable yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
+            <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
+            <button type="button" id="exam-free" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">…</strong></button>
+            <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
+          </div>
+          <p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"></p>
+          <!-- Module filters: semester, kind, credits, level, non-COMP. Each
+               group is single-choice (a second click clears it); the state is
+               kept in the URL as f=... and read back on load. -->
+          <div id="list-filters" class="list-filters" role="group" aria-label="Filter modules">
+            <span class="filter-group" role="group" aria-label="Semester">
+              <span class="filter-label" aria-hidden="true">Semester</span>
+              <button type="button" class="filter-chip active" data-f="sem" data-v="all" aria-pressed="true" title="All semesters">All</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="1" aria-pressed="false" title="Modules that run in Autumn (Semester 1)">Autumn</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="2" aria-pressed="false" title="Modules that run in Spring (Semester 2)">Spring</button>
+              <button type="button" class="filter-chip" data-f="sem" data-v="both" aria-pressed="false" title="Modules that run in both semesters">Both</button>
             </span>
-            <span id="data-freshness" class="data-freshness"></span>
-          </span>
+            <span class="filter-group" role="group" aria-label="Core or optional">
+              <span class="filter-label" aria-hidden="true">Kind</span>
+              <button type="button" class="filter-chip" data-f="kind" data-v="core" aria-pressed="false" title="Core modules only (click again to clear)">Core</button>
+              <button type="button" class="filter-chip" data-f="kind" data-v="optional" aria-pressed="false" title="Optional modules only (click again to clear)">Optional</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Credits">
+              <span class="filter-label" aria-hidden="true">Credits</span>
+              <button type="button" class="filter-chip" data-f="cr" data-v="5" aria-pressed="false" title="5-credit modules only (click again to clear)">5 cr</button>
+              <button type="button" class="filter-chip" data-f="cr" data-v="10" aria-pressed="false" title="10-credit modules only (click again to clear)">10 cr</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Level">
+              <span class="filter-label" aria-hidden="true">Level</span>
+              <button type="button" class="filter-chip" data-f="lvl" data-v="4" aria-pressed="false" title="Level 4 modules only (click again to clear)">Level 4</button>
+              <button type="button" class="filter-chip" data-f="lvl" data-v="low" aria-pressed="false" title="Level 3 or lower modules only (click again to clear)">Level 3 or lower</button>
+            </span>
+            <span class="filter-group" role="group" aria-label="Module code">
+              <span class="filter-label" aria-hidden="true">Code</span>
+              <button type="button" class="filter-chip" data-f="nc" data-v="1" aria-pressed="false" title="Modules that are not COMP coded (click again to clear)">non-COMP</button>
+            </span>
+            <button type="button" id="filter-clear" class="filter-clear hidden" title="Clear all module filters">Clear filters</button>
+          </div>
+          <!-- Phone credits bar: sticky beside the catalogue so the running total
+               stays in view while ticking cards. It is hidden on desktop. -->
+          <div id="credits-bar" class="credits-bar" role="status" aria-live="polite" aria-label="Selected credits">
+            <span class="credits-bar-label">Credits</span>
+            <strong id="credits-bar-total" class="credits-bar-total">0 credits</strong>
+            <span id="credits-bar-marks" class="credits-bar-marks"></span>
+          </div>
+          <!-- Skeleton: the five collapsed stream rows, with the real stream
+               names so the wrapped rows and reserved height match the loaded
+               list at every width. app.js clears this on its first render. -->
+          <div id="course-list" class="course-list">
+            <div class="course-skeleton" aria-hidden="true">
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Artificial Intelligence</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Machine Learning and Data Science</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Networks and Distributed Computing</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Software Engineering</span><span class="sk-pill"></span></div>
+              <div class="sk-theme ui-skeleton"><span class="sk-line">Information and Communication Sciences, and Languages</span><span class="sk-pill"></span></div>
+            </div>
+          </div>
         </div>
       </section>
+
+      <!-- Module comparison table -->
+      <section id="compare-table" class="compare-table hidden" tabindex="-1" aria-label="Compare modules"></section>
       </div>
+
+      <!-- Best plan: one click, built from what this page already knows. The
+           rules are written out here so that without script the panel still
+           says what the button does and which rules a plan must meet. -->
+      <section id="best-plan" class="panel ui-card best-plan" aria-labelledby="best-plan-title">
+        <div class="panel-head">
+          <h2 id="best-plan-title">Best plan</h2>
+        </div>
+        <div class="best-plan-grid">
+          <div class="best-plan-intro">
+            <p class="plan-hint">
+              Tick modules below and press Find my best plan. It fills the rest from your ticked and passed modules, meeting the CSNL rules first and keeping clashes and class hours low.
+            </p>
+            <ul class="best-plan-rules" aria-label="Rules every plan meets">
+              <li>60 taught credits in the year, plus the 30-credit thesis</li>
+              <li>at most 20 credits at Level 3 or below</li>
+              <li>at most 15 credits from non-COMP modules</li>
+            </ul>
+            <p class="plan-hint plan-semester-help">A full-time semester is 30 credits, e.g. six 5-credit modules. Under 30 is part-time and over 30 is an overload; check your programme rules before you register.</p>
+            <div id="best-plan-situation" class="best-plan-situation" aria-live="polite"></div>
+          </div>
+          <div class="best-plan-controls">
+            <details class="best-plan-passed">
+              <summary>Modules I have already passed <span class="muted">(optional)</span></summary>
+              <div class="row">
+                <div class="ui-combobox best-plan-passed-combo">
+                  <input
+                    id="best-plan-passed-input"
+                    name="best-plan-passed"
+                    class="input ui-input"
+                    type="text"
+                    role="combobox"
+                    aria-expanded="false"
+                    aria-autocomplete="list"
+                    aria-controls="best-plan-passed-suggest"
+                    aria-label="Add a module you have already passed"
+                    aria-describedby="best-plan-passed-note"
+                    placeholder="Type a code or title&hellip;"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                  />
+                  <ul id="best-plan-passed-suggest" class="ui-combobox-list" role="listbox" aria-label="Matching modules" hidden></ul>
+                </div>
+                <button id="best-plan-passed-add" class="btn btn-secondary" type="button">Add module</button>
+              </div>
+              <p id="best-plan-passed-note" class="passed-note hidden" role="status" aria-live="polite"></p>
+              <div id="best-plan-passed-list" class="best-plan-chips"></div>
+            </details>
+            <div class="row best-plan-actions">
+              <button id="best-plan-btn" class="btn btn-primary grow" type="button">Find my best plan</button>
+            </div>
+          </div>
+        </div>
+        <noscript>
+          <p class="plan-hint">The planner needs JavaScript. The rules it follows are listed above.</p>
+        </noscript>
+        <div
+          id="best-plan-results"
+          class="best-plan-results"
+          role="region"
+          aria-label="Your best plan"
+          tabindex="-1"
+        ></div>
+      </section>
 
       <!-- Server-rendered guide: what the picker does, how to use it, what the
            timetable shows and facts from the committed module catalogue. It is
@@ -872,22 +872,22 @@
          would be blocked by that policy. The small component scripts stay
          inert here with their src visible to the shell list; app.js injects
          them after the first frame so they do not delay the loader's paint. -->
-    <script type="text/plain" src="glide-select.js" data-defer-component></script>
-    <script type="text/plain" src="jelly-radio.js" data-defer-component></script>
-    <script type="text/plain" src="rubber-segment.js" data-defer-component></script>
-    <script type="text/plain" src="squish-switch.js" data-defer-component></script>
-    <script type="text/plain" src="swipe-row.js" data-defer-component></script>
-    <script type="text/plain" src="animated-counter.js" data-defer-component></script>
-    <script type="text/plain" src="comet-dial.js" data-defer-component></script>
-    <script type="text/plain" src="analytics-chart.js" data-defer-component></script>
-    <script type="text/plain" src="time-undo.js" data-defer-component></script>
-    <script type="text/plain" src="stepper.js" data-defer-component></script>
-    <script type="text/plain" src="inline-menu.js" data-defer-component></script>
-    <script type="text/plain" src="switch-mode.js" data-defer-component></script>
-    <script type="text/plain" src="motion.js" data-defer-component></script>
-    <script src="ui.js" defer></script>
-    <script src="csnl-core.js" defer></script>
-    <script src="best-plan.js" defer></script>
-    <script src="app.js?v=50" defer></script>
+    <script type="text/plain" src="glide-select.js?v=4251602ddd" data-defer-component></script>
+    <script type="text/plain" src="jelly-radio.js?v=fb1a4cf526" data-defer-component></script>
+    <script type="text/plain" src="rubber-segment.js?v=5cf8e5c3a0" data-defer-component></script>
+    <script type="text/plain" src="squish-switch.js?v=db60544600" data-defer-component></script>
+    <script type="text/plain" src="swipe-row.js?v=5d2302926d" data-defer-component></script>
+    <script type="text/plain" src="animated-counter.js?v=665fe3369e" data-defer-component></script>
+    <script type="text/plain" src="comet-dial.js?v=934dc4d307" data-defer-component></script>
+    <script type="text/plain" src="analytics-chart.js?v=fb045ebccf" data-defer-component></script>
+    <script type="text/plain" src="time-undo.js?v=3a2b759473" data-defer-component></script>
+    <script type="text/plain" src="stepper.js?v=050834129c" data-defer-component></script>
+    <script type="text/plain" src="inline-menu.js?v=9c22eedfc4" data-defer-component></script>
+    <script type="text/plain" src="switch-mode.js?v=6456b76914" data-defer-component></script>
+    <script type="text/plain" src="motion.js?v=f35e774f77" data-defer-component></script>
+    <script src="ui.js?v=c53138fb4b" defer></script>
+    <script src="csnl-core.js?v=22b2e02022" defer></script>
+    <script src="best-plan.js?v=0e79012f48" defer></script>
+    <script src="app.js?v=28d0fd50ca" defer></script>
   </body>
 </html>

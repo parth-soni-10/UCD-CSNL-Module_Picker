@@ -9,18 +9,18 @@
  *
  * Tokens a host can set on the button (or on any ancestor):
  *
- *   --ss-track          track, off          (default #d7dad2)
- *   --ss-track-on       track, on           (default #157a4a)
- *   --ss-thumb-color    thumb fill          (default #fff)
+ *   --ss-track          track, off          (default var(--input))
+ *   --ss-track-on       track, on           (default var(--accent))
+ *   --ss-thumb-color    thumb fill          (default var(--card))
  *   --ss-focus          focus ring colour   (default currentColor)
  *
  * Written by the script, never by the page: --ss-x, --ss-sx, --ss-sy.
  */
 
 .squish-switch {
-  --ss-track: #d7dad2;
-  --ss-track-on: #157a4a;
-  --ss-thumb-color: #fff;
+  --ss-track: var(--input);
+  --ss-track-on: var(--accent);
+  --ss-thumb-color: var(--card);
   --ss-focus: currentColor;
   display: inline-flex;
   align-items: center;
@@ -47,7 +47,7 @@
   width: var(--ss-w, 52px);
   height: var(--ss-h, 28px);
   border-radius: 999px;
-  background: var(--ss-track, var(--legacy-d7dad2));
+  background: var(--ss-track, var(--input));
   transition: background-color 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -58,7 +58,7 @@
 .squish-switch.active .squish-switch__track,
 .squish-switch__input:checked + .squish-switch__track,
 label:has(> .squish-switch__input:checked) .squish-switch__track {
-  background: var(--ss-track-on, var(--legacy-157a4a));
+  background: var(--ss-track-on, var(--accent));
 }
 
 .squish-switch__thumb {
@@ -69,7 +69,7 @@ label:has(> .squish-switch__input:checked) .squish-switch__track {
   height: var(--ss-thumb, 22px);
   margin-top: calc(var(--ss-thumb, 22px) / -2);
   border-radius: 999px;
-  background: var(--ss-thumb-color, var(--legacy-fff));
+  background: var(--ss-thumb-color, var(--card));
   box-shadow: 0 1px 2px var(--legacy-rgb-0-0-0-0-28), 0 0 0 0.5px var(--legacy-rgb-0-0-0-0-08);
   transform: translate3d(var(--ss-x, 0px), 0, 0) scale(var(--ss-sx, 1), var(--ss-sy, 1));
   transform-origin: 50% 50%;
@@ -130,15 +130,15 @@ label:has(> .squish-switch__input:checked) .squish-switch__track {
 
 /* Presets, so a host does not need to invent a colour pair. */
 .squish-switch[data-ss-tone='dark'] {
-  --ss-track: #2b302b;
-  --ss-track-on: #35b877;
-  --ss-thumb-color: #f4f4f1;
+  --ss-track: var(--secondary);
+  --ss-track-on: var(--studio-green);
+  --ss-thumb-color: var(--card);
 }
 
 .squish-switch[data-ss-tone='light'] {
-  --ss-track: #dcded6;
-  --ss-track-on: #171a17;
-  --ss-thumb-color: #fff;
+  --ss-track: var(--muted);
+  --ss-track-on: var(--foreground);
+  --ss-thumb-color: var(--card);
 }
 
 @media (prefers-reduced-motion: reduce) {

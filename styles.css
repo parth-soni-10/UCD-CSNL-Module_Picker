@@ -2414,7 +2414,7 @@ body {
   --ss-font: 12px;
   --ss-track: var(--border-strong);
   --ss-track-on: var(--accent);
-  --ss-thumb-color: #fff;
+  --ss-thumb-color: var(--card);
 }
 /* Number field: the kit turns it into a text field to keep half-typed values
    ("1.", "-") alive, so the host styles its class rather than its type. */

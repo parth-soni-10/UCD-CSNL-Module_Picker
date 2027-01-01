@@ -25,10 +25,10 @@
  * adopted tab strip or filter row does not move when it is enhanced.
  */
 .jelly-radio {
-  --jr-chip: #27272a;
-  --jr-active: #f5f5f5;
-  --jr-text: #f5f5f5;
-  --jr-active-text: #18181b;
+  --jr-chip: var(--secondary);
+  --jr-active: var(--card);
+  --jr-text: var(--foreground);
+  --jr-active-text: var(--card-foreground);
   --jr-gap: 8px;
   --jr-radius: 18px;
   --jr-h: 36px;

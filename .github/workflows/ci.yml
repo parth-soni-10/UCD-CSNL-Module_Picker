@@ -7,7 +7,8 @@ name: CI
 # after a deploy:
 #
 #   - every tracked .js and .mjs still parses (node --check);
-#   - the five unit-test suites pass;
+#   - the unit-test suites pass;
+#   - committed asset stamps match the current CSS/JS content;
 #   - sitemap.xml still matches the git dates the build derives.
 #
 # No install step: package.json lists no dependencies and is the only manifest
@@ -82,7 +83,10 @@ jobs:
           test -f tools/audit-exam-verdicts.js
 
       - name: Unit tests
-        run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs tests/functions.test.mjs tests/idempotency.test.mjs tests/design-tokens.test.mjs tests/performance.test.mjs tests/redesign.test.mjs tests/ai-pattern-strip.test.mjs
+        run: node --test tests/sitemap.test.mjs tests/agent-surface.test.mjs tests/best-plan.test.mjs tests/csnl-core.test.mjs tests/site.test.mjs tests/functions.test.mjs tests/idempotency.test.mjs tests/design-tokens.test.mjs tests/performance.test.mjs tests/redesign.test.mjs tests/ai-pattern-strip.test.mjs tests/asset-stamps.test.mjs
+
+      - name: Asset stamps match the CSS and JS content
+        run: node tools/stamp-assets.mjs --check
 
       - name: Sitemap matches the git dates
         run: node tools/build-sitemap.mjs --check

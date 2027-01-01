@@ -6,7 +6,7 @@
  * component without restyling its segmented control.
  *
  * Tokens, set on the group or an ancestor:
- *   --rs-thumb        thumb fill            (default #fafafa)
+ *   --rs-thumb        thumb fill            (default var(--card))
  *   --rs-thumb-radius corner radius of the thumb (from data-rs-radius - inset)
  *   --rs-h / --rs-font / --rs-pad / --rs-min
  *                     size preset, written by the script from data-rs-size
@@ -16,7 +16,7 @@
  * radius); without it the group is only made a positioning context.
  */
 .rubber-segment {
-  --rs-thumb: #fafafa;
+  --rs-thumb: var(--card);
   --rs-thumb-radius: 7px;
   --rs-inset: 3px;
   --rs-h: 36px;
@@ -30,7 +30,7 @@
 }
 
 .rubber-segment[data-rs-tone='light'] {
-  --rs-thumb: #18181b;
+  --rs-thumb: var(--foreground);
 }
 
 .rubber-segment[data-rs-track] {
@@ -40,7 +40,7 @@
   height: var(--rs-h);
   padding: var(--rs-inset);
   border-radius: var(--rs-radius, 10px);
-  background: var(--rs-track, var(--legacy-27272a));
+  background: var(--rs-track, var(--surface-2));
 }
 
 /* The thumb never receives the pointer: the chips above it stay clickable. */
@@ -100,11 +100,11 @@
 /* A track carries the inverted text itself; bare adoption leaves the host's
  * chips alone unless it opts into the tone. */
 .rubber-segment[data-rs-track] .rubber-segment__chip {
-  color: var(--rs-text, var(--legacy-a1a1aa));
+  color: var(--rs-text, var(--muted-foreground));
 }
 
 .rubber-segment[data-rs-track] .rubber-segment__chip[data-on='true'] {
-  color: var(--rs-active-text, var(--legacy-18181b));
+  color: var(--rs-active-text, var(--foreground));
 }
 
 @media (prefers-reduced-motion: reduce) {

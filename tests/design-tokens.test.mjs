@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (name) => readFile(path.join(ROOT, name), "utf8");
 
-function parseCss(css) {
+function parseCss(css, { includeCustomProps = false } = {}) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
   const decls = [];
   const lineAt = (pos) => clean.slice(0, pos).split("\n").length;
@@ -40,7 +40,7 @@ function parseCss(css) {
           if (idx > 0) {
             const prop = seg.slice(0, idx).trim().toLowerCase();
             const val = seg.slice(idx + 1).trim();
-            if (!prop.startsWith("--") && prop && val) decls.push({ prop, val, line: lineAt(i) });
+            if ((includeCustomProps || !prop.startsWith("--")) && prop && val) decls.push({ prop, val, line: lineAt(i) });
           }
         }
         i = j + 1;
@@ -76,7 +76,7 @@ function parseCss(css) {
             if (idx > 0) {
               const prop = seg.slice(0, idx).trim().toLowerCase();
               const val = seg.slice(idx + 1).trim();
-              if (!prop.startsWith("--") && prop && val && !prop.includes("{")) {
+              if ((includeCustomProps || !prop.startsWith("--")) && prop && val && !prop.includes("{")) {
                 decls.push({ prop, val, line: lineAt(p) });
               }
             }
@@ -151,10 +151,50 @@ test("the design tokens cover the Material 3 roles and DESIGN.md names the token
   assert.match(ui, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
 });
 
+function rawColourViolations(css, file = "(snippet)") {
+  const out = [];
+  for (const decl of parseCss(css, { includeCustomProps: true })) {
+    if (!rawKinds(decl.prop, decl.val).includes("color")) continue;
+    // Event fills are derived from the per-event hue token set by app.js, not
+    // a raw palette colour; every fixed fallback still has to be a token.
+    if (/^hsl\(\s*var\(--ev-hue\)\s/i.test(decl.val.trim())) continue;
+    out.push(`${file}:${decl.line} raw colour ${decl.prop}: ${decl.val}`);
+  }
+  return out;
+}
+
 test("no raw colour values remain outside the token layer", async () => {
   const allow = JSON.parse(await read("tests/design-token-allowlist.json"));
   const colours = Object.entries(allow).filter(([, kind]) => kind === "color");
   assert.deepEqual(colours, [], "colour declarations must use tokens; no colour allowlist entries may return");
+});
+
+test("no raw colour values remain in legacy, print or component CSS, including custom-property fallbacks", async () => {
+  const cssFiles = (await readdir(ROOT)).filter((name) => name.endsWith(".css")).sort();
+  const violations = [];
+  for (const file of cssFiles) {
+    violations.push(...rawColourViolations(await read(file), file));
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    `Raw colour values found in component defaults, print rules or var() fallbacks:\n${violations.join("\n")}`
+  );
+
+  // The guard itself must fail on a raw colour in each of those places.
+  for (const snippet of [
+    ".component { --chip-bg: #123456; }",
+    "@media print { body { background: #fff; } }",
+    "@media print { .event { --ev-print-bg: rgb(1 2 3); } }",
+    ".component { color: var(--ink, rgba(1, 2, 3, 0.5)); }",
+  ]) {
+    assert.equal(rawColourViolations(snippet).length, 1, `guard catches raw colour in: ${snippet}`);
+  }
+  assert.equal(
+    rawColourViolations(".timetable-event { --ev-lt-bg: hsl(var(--ev-hue) 26% 94%); }").length,
+    0,
+    "event fills derived from the --ev-hue token are not raw palette values"
+  );
 });
 
 test("no new raw colour, spacing, radius or font-size values outside the token layer", async () => {

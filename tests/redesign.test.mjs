@@ -104,7 +104,7 @@ test("the art direction stays flat and calm: no glass, gradients or 3D", async (
 
 test("the homepage uses the new real markup and one h1", async () => {
   const html = await read("index.html");
-  assert.match(html, /<link rel="stylesheet" href="ui\.css" \/>/);
+  assert.match(html, /<link rel="stylesheet" href="ui\.css(?:\?v=[0-9a-f]{10})?" \/>/);
   assert.ok(html.includes('id="masthead-title"'), "masthead h1 exists");
   assert.equal((html.match(/<h1\b/g) || []).length, 1, "exactly one h1");
   assert.ok(html.includes('class="brand-name"'), "brand is not the h1");
@@ -137,10 +137,10 @@ test("the homepage uses the new real markup and one h1", async () => {
 
 test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const html = await read("index.html");
-  const ui = html.indexOf('src="ui.js"');
+  const ui = html.search(/src="ui\.js(?:\?v=[0-9a-f]{10})?"/);
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=50/);
+  assert.match(html, /app\.js\?v=[0-9a-f]{10}/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);
@@ -252,7 +252,11 @@ test("every page loads the new sheet and the shell caches the new files", async 
     else assert.ok(!html.includes("ui.js"), `${file} does not load unused ui.js`);
   }
   for (const asset of ["/ui.css", "/ui.js", "/fonts/Newsreader-SemiBold.woff2"]) {
-    assert.ok(site.SHELL_ASSETS.includes(asset), `shell caches ${asset}`);
+    const shellAsset = site.SHELL_ASSETS.find((entry) => entry.split("?")[0] === asset);
+    assert.ok(shellAsset, `shell caches ${asset}`);
+    if (asset.endsWith(".css") || asset.endsWith(".js")) {
+      assert.match(shellAsset, /\?v=[0-9a-f]{10}$/, `shell asset ${asset} carries a content stamp`);
+    }
     const info = await stat(new URL("." + asset, ROOT));
     assert.ok(info.isFile(), `${asset} exists`);
   }

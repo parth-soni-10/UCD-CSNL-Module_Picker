@@ -163,9 +163,10 @@ test("the service worker shell derives its page URLs and assets from the one lis
   for (const page of site.PAGES) {
     if (page.shell) assert.ok(page.path !== null, `${page.file} cannot be a shell page without a path`);
   }
+  const shellPath = (asset) => asset.split("?")[0];
   assert.ok(site.SHELL_ASSETS.every((asset) => asset.startsWith("/")));
-  assert.ok(site.SHELL_ASSETS.includes("/csnl-core.js"));
-  assert.ok(!site.SHELL_ASSETS.includes("/app.js"), "app.js is added with the stamp");
+  assert.ok(site.SHELL_ASSETS.some((asset) => shellPath(asset) === "/csnl-core.js"));
+  assert.ok(!site.SHELL_ASSETS.some((asset) => shellPath(asset) === "/app.js"), "app.js is added with the stamp");
 });
 
 test("the offline shell caches every local file the shell page loads", async () => {
@@ -189,7 +190,7 @@ test("the offline shell caches every local file the shell page loads", async () 
         continue;
       }
       assert.ok(
-        site.SHELL_ASSETS.includes(path),
+        site.SHELL_ASSETS.some((asset) => asset.split("?")[0] === path),
         `${page.file} loads ${path} but the offline shell does not cache it`
       );
     }
@@ -204,7 +205,7 @@ test("the offline shell caches every local file the shell page loads", async () 
 
   // Every cached shell asset is a real file, so install cannot fail on a typo.
   for (const asset of site.SHELL_ASSETS) {
-    const info = await stat(new URL("." + asset, ROOT));
+    const info = await stat(new URL("." + asset.split("?")[0], ROOT));
     assert.ok(info.isFile(), `${asset} must be a file in the deploy`);
   }
 });
@@ -431,12 +432,12 @@ test("mobile speed: component CSS stays off the render-blocking path", async () 
   ]) {
     assert.match(
       html,
-      new RegExp(`<link rel="stylesheet" href="${file.replace(".", "\\.")}" media="print" />`),
+      new RegExp(`<link rel="stylesheet" href="${file.replace(".", "\\.")}(?:\\?v=[0-9a-f]{10})?" media="print" />`),
       `${file} must not block first paint`
     );
   }
-  assert.match(html, /<link rel="stylesheet" href="styles\.css" \/>/);
-  assert.match(html, /<link rel="stylesheet" href="ui\.css" \/>/);
+  assert.match(html, /<link rel="stylesheet" href="styles\.css(?:\?v=[0-9a-f]{10})?" \/>/);
+  assert.match(html, /<link rel="stylesheet" href="ui\.css(?:\?v=[0-9a-f]{10})?" \/>/);
   assert.ok(app.includes('link[rel="stylesheet"][media="print"]'), "app.js finds the deferred stylesheets");
   assert.match(app, /afterFirstPaint\(enableDeferredStyles\);/);
   assert.match(app, /function afterFirstPaint\(callback\)/, "deferred work waits for the real first paint");
@@ -574,12 +575,15 @@ test("mobile speed: component scripts load after the first frame", async () => {
     "time-undo.js", "stepper.js", "inline-menu.js", "switch-mode.js", "motion.js",
   ]) {
     assert.ok(
-      html.includes(`<script type="text/plain" src="${file}" data-defer-component></script>`),
+      new RegExp(`<script type="text/plain" src="${file.replace(".", "\\.")}(?:\\?v=[0-9a-f]{10})?" data-defer-component></script>`).test(html),
       `${file} must stay inert until app.js injects it`
     );
   }
   for (const file of ["ui.js", "csnl-core.js", "best-plan.js"]) {
-    assert.ok(html.includes(`<script src="${file}" defer></script>`), `${file} stays a normal deferred script`);
+    assert.ok(
+      new RegExp(`<script src="${file.replace(".", "\\.")}(?:\\?v=[0-9a-f]{10})?" defer></script>`).test(html),
+      `${file} stays a normal deferred script`
+    );
   }
   assert.match(app, /querySelectorAll\("script\[data-defer-component\]\[src\]"\)/);
   assert.match(app, /document\.body\.appendChild\(script\)/);
@@ -643,7 +647,8 @@ test("audit3: the h1 reads as one sentence with a space before the second line",
 
 test("audit3: the module panel explains the no-JavaScript state", async () => {
   const html = await read("index.html");
-  const panel = html.slice(html.indexOf('<section id="modules" class="col-modules">'), html.indexOf("<!-- Sidebar -->"));
+  const modStart = html.indexOf('<section id="modules" class="col-modules">');
+  const panel = html.slice(modStart, html.indexOf("<!-- Module comparison table -->", modStart));
   assert.match(panel, /<noscript>\s*<p class="noscript-note">[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
   assert.match(await read("styles.css"), /\n\.noscript-note\s*\{[^}]*border:\s*1px dashed/);
 });
