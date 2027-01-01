@@ -884,6 +884,34 @@ test("UI details 21 and 22: tab slide and staggered entrance stay within 120-250
 });
 
 // ---------------------------------------------------------------------------
+// F5: composited-only animations on the two flagged elements
+// ---------------------------------------------------------------------------
+
+test("F5: boot screen and hidden native select do not animate non-composited properties", async () => {
+  const css = await read("styles.css");
+  const glide = await read("glide-select.css");
+
+  const boot = css.match(/\.boot-screen\s*\{([\s\S]*?)\n\}/);
+  assert.ok(boot, "the boot screen rule exists");
+  const bootTransition = boot[1].match(/transition:\s*([^;]+);/);
+  assert.ok(bootTransition, "the boot screen has a transition");
+  assert.equal(bootTransition[1].replace(/\s+/g, " ").trim(),
+    "opacity 0.35s ease, visibility 0s linear 0.35s",
+    "boot screen fades opacity and hovers visibility; it never animates visibility");
+
+  const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reduced, /\.boot-screen\s*\{\s*transition-delay:\s*0s !important;/,
+    "reduced motion hides the boot screen without the 350ms delay");
+
+  const native = glide.match(/\.glide-select-native\s*\{([\s\S]*?)\n\}/);
+  assert.ok(native, "the hidden native select rule exists");
+  const nativeTransitions = [...native[1].matchAll(/transition:\s*([^;]+);/g)]
+    .map((m) => m[1].replace(/\s+/g, " ").trim());
+  assert.deepEqual(nativeTransitions, ["none !important"],
+    "the hidden native select disables .input's border-colour transition");
+});
+
+// ---------------------------------------------------------------------------
 // Selection row controls stay clickable (SwipeRow pointer capture)
 // ---------------------------------------------------------------------------
 
