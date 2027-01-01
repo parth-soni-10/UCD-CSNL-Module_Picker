@@ -115,8 +115,8 @@
   }
 
   :root:not([data-theme]) .course-card.over-limit {
-    border-color: var(--legacy-rgba-248-113-113-0-4);
-    background: var(--legacy-rgba-248-113-113-0-07);
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
   }
 
   :root:not([data-theme]) .policy-warning {
@@ -138,9 +138,9 @@
   }
 
   :root:not([data-theme]) .total-warning.over {
-    background: var(--legacy-rgba-248-113-113-0-1);
-    border-color: var(--legacy-rgba-248-113-113-0-35);
-    color: var(--legacy-f87171);
+    background: var(--danger-soft);
+    border-color: var(--danger-border);
+    color: var(--danger);
   }
 }
 
@@ -1069,8 +1069,8 @@ body {
 }
 
 [data-theme="dark"] .course-card.over-limit {
-  border-color: var(--legacy-rgba-248-113-113-0-4);
-  background: var(--legacy-rgba-248-113-113-0-07);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
 }
 
 .badge.over-limit-badge {
@@ -1845,9 +1845,9 @@ body {
 }
 
 [data-theme="dark"] .total-warning.over {
-  background: var(--legacy-rgba-248-113-113-0-1);
-  border-color: var(--legacy-rgba-248-113-113-0-35);
-  color: var(--legacy-f87171);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 /* ------------------------------------------------------- how it works */
