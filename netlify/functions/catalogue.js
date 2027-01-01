@@ -271,6 +271,16 @@ function parenCodeAsWritten(name) {
   return m ? m[1].trim() : name;
 }
 
+// One assessment row shape for every catalogue course: the frontend reads
+// these three fields, so both attach paths build them the same way.
+function assessmentRows(components) {
+  return components.map((x) => ({
+    description: x.description || "",
+    timing: x.timing || "",
+    weight: typeof x.weight === "number" ? x.weight : null,
+  }));
+}
+
 // Attaches the scraped assessment components to each course, keyed by code:
 // c.assessments = [{ description, timing, weight }]. The frontend renders
 // the breakdown and derives the exam verdict itself from these rows (the
@@ -283,11 +293,7 @@ function attachAssessments(themes, assess) {
       const code = parenCodeAsWritten(c.name).toUpperCase();
       const r = assess.results[code];
       if (r && r.status === "ok" && Array.isArray(r.components) && r.components.length) {
-        c.assessments = r.components.map((x) => ({
-          description: x.description || "",
-          timing: x.timing || "",
-          weight: typeof x.weight === "number" ? x.weight : null,
-        }));
+        c.assessments = assessmentRows(r.components);
       }
     }
   }
@@ -308,11 +314,7 @@ function attachMissingAssessments(themes, assess) {
       const code = parenCodeAsWritten(c.name).toUpperCase();
       const r = assess.results[code];
       if (r && r.status === "ok" && Array.isArray(r.components) && r.components.length) {
-        c.assessments = r.components.map((x) => ({
-          description: x.description || "",
-          timing: x.timing || "",
-          weight: typeof x.weight === "number" ? x.weight : null,
-        }));
+        c.assessments = assessmentRows(r.components);
         changed = true;
       }
     }
@@ -563,6 +565,7 @@ exports.handler = async (event) => {
 };
 
 exports.getCatalogue = getCatalogue; // used by the scheduled refresh function
+exports.parenCodeAsWritten = parenCodeAsWritten; // shared with the timetable proxy
 exports.attachAssessments = attachAssessments; // exposed for tests
 exports.setStore = setStore; // used by functions/_router.js to inject the KV-backed store
 exports.parseNlStreams = parseNlStreams; // exposed for tests

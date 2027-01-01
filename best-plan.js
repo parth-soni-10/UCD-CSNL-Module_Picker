@@ -181,10 +181,8 @@
 
   var termsOf = core.moduleTerms;
 
-  function levelOf(code) {
-    var digits = String(code).match(/\d+/);
-    return digits ? parseInt(digits[0].charAt(0), 10) : 9;
-  }
+  // The module-level rule is the shared one in csnl-core.js.
+  var levelOf = core.moduleLevel;
 
   // Why a module cannot be in a full plan for this semester, in plain words.
   // The rule is written once, in csnl-core.js; the page's plan builder asks the

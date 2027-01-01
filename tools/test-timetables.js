@@ -51,7 +51,7 @@ const {
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 // Plan-builder preference filters (mirrors app.js planPrefs) - exercised by
 // section [6c]. Empty selection = "max per day" counts module classes only.
-const prefs = { noEarly: false, noFriday: false, maxPerDay: 0 };
+const prefs = CSNLCore.defaultPlanPrefs();
 const currentSelection = () => [];
 
 function classesClash(a, b) {
@@ -387,8 +387,8 @@ async function main() {
 
   // ---- 4. plan builder
   console.log("\n[4] Clash-free plan builder:");
-  const POLICY_MAX_LEVEL3 = 20;
-  const POLICY_MAX_NON_COMP = 15;
+  const POLICY_MAX_LEVEL3 = CSNLCore.LIMITS.maxLevel3;
+  const POLICY_MAX_NON_COMP = CSNLCore.LIMITS.maxNonComp;
   function planViolatesPolicy(modules) {
     let l3 = 0;
     let nonComp = 0;
