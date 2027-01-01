@@ -629,7 +629,8 @@ test("UI quality pass: empty combobox is an option, icons share stroke 2 and lon
   const glide = await read("glide-select.js");
   assert.ok(!glide.includes("stroke-width', '2.5'"), "glide icons use stroke 2");
   const ui = await read("ui.css");
-  assert.match(ui, /\.print-btn-glyph svg\s*\{\s*width:\s*16px;/, "print glyph matches the 16px action icon size");
+  assert.match(ui, /--icon-size:\s*16px;/, "the action icon size token is 16px");
+  assert.match(ui, /\.print-btn-glyph svg\s*\{[^}]*width:\s*var\(--icon-size\);[^}]*height:\s*var\(--icon-size\);/, "print glyph matches the 16px action icon size");
   assert.match(ui, /\.course-card h3\s*\{[^}]*overflow-wrap:\s*anywhere;/, "module titles wrap long words");
   assert.match(ui, /\.theme-label\s*\{[^}]*overflow-wrap:\s*anywhere;/, "theme labels wrap long words on narrow screens");
 });

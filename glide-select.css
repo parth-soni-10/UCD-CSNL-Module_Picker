@@ -173,8 +173,8 @@
 
 .glide-select__chevron svg {
   display: block;
-  width: 12px;
-  height: 12px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 .glide-select__trigger[aria-expanded='true'] .glide-select__chevron {

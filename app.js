@@ -2644,6 +2644,9 @@ function renderTimetable() {
         viewTerm === "all"
           ? "Nothing selected yet, or the selected classes have no published timings."
           : `No selected classes run in ${viewTerm === "1" ? "Semester 1 (Autumn)" : "Semester 2 (Spring)"}.`;
+    } else {
+      // Clear the old message so applyTimetableView cannot re-show a stale empty box.
+      els.timetableEmpty.textContent = "";
     }
   }
   renderSemSelector();
