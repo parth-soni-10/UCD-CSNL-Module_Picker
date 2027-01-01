@@ -68,12 +68,14 @@ const RATE_LIMIT_MAX = 8;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_STORE = "csnl-suggestions-rate";
 const IDEM_STORE = "csnl-suggestions-idem";
+const EXPLICIT_TTL_SECONDS = 24 * 60 * 60;
+const CONTENT_TTL_SECONDS = 10 * 60;
 const rateBuckets = new Map();
 const inflightSubmissions = new Map();
 let writeQueue = Promise.resolve();
 
-// One key per submit attempt; an absent client key falls back to a short-window
-// content replay key so a direct retry/double POST is still stored once.
+// One key per submit attempt; an absent client key falls back to a 10-minute
+// content+IP replay key so a direct retry/double POST is still stored once.
 function idempotencyKeyOf(event, fields, record) {
   const headers = event.headers || {};
   const headerKey =
@@ -83,7 +85,10 @@ function idempotencyKeyOf(event, fields, record) {
     headers["X-Idempotency-Key"] ||
     "";
   const fieldKey = fields.idempotencyKey || fields.idempotency_key || fields.submissionId || fields.requestId || "";
-  return clean(headerKey || fieldKey, 200);
+  const explicit = clean(headerKey || fieldKey, 200);
+  if (explicit) return { key: "key:" + explicit, ttlSeconds: EXPLICIT_TTL_SECONDS };
+  const content = [record.name, record.email, record.suggestion, clientIp(event)].join("\n");
+  return { key: "content:" + content, ttlSeconds: CONTENT_TTL_SECONDS };
 }
 
 async function hashKey(text) {
@@ -107,10 +112,10 @@ async function readMarker(id) {
   }
 }
 
-async function writeMarker(id, total) {
+async function writeMarker(id, total, ttlSeconds) {
   if (!storeBackend) return;
   try {
-    await storeBackend.set(IDEM_STORE, id, { total, at: Date.now() }, { ttlSeconds: 24 * 60 * 60 });
+    await storeBackend.set(IDEM_STORE, id, { total, at: Date.now() }, { ttlSeconds: ttlSeconds || EXPLICIT_TTL_SECONDS });
   } catch (e) {
     /* replay protection also lives in the record id inside the list */
   }
@@ -323,12 +328,13 @@ exports.handler = async (event) => {
     return succeed(null);
   }
 
-  const explicitKey = idempotencyKeyOf(event, fields, record);
-  const ringId = explicitKey ? await hashKey("key:" + explicitKey) : null;
-  if (ringId) record.id = ringId;
+  const replay = idempotencyKeyOf(event, fields, record);
+  const ringId = await hashKey(replay.key);
+  record.id = ringId;
 
-  // Replay first: a retry carrying the same Idempotency-Key must not count as
-  // a new suggestion or consume another rate-limit slot.
+  // Replay first: a retry carrying the same Idempotency-Key, or the same
+  // content from the same IP without a key, must not count as a new
+  // suggestion or consume another rate-limit slot.
   if (ringId) {
     const prior = await readMarker(ringId);
     if (prior && Number.isFinite(prior.total)) return succeed(prior.total);
@@ -351,7 +357,7 @@ exports.handler = async (event) => {
         const base = ringId ? priorList.filter((item) => !item || item.id !== ringId) : priorList;
         const list = base.concat([record]).slice(-MAX_KEPT);
         await storeBackend.set(STORE_NAME, KEY, list);
-        if (ringId) await writeMarker(ringId, list.length);
+        if (ringId) await writeMarker(ringId, list.length, replay.ttlSeconds);
         return list.length;
       });
       return { total };
