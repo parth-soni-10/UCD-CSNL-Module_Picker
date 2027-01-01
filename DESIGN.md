@@ -16,15 +16,16 @@ explicit dark and OS dark blocks redefine them for dark mode.
 | Studio palette, light | `ui.css:27-40` | `--studio-cream #f7f1e3`, `--studio-paper #fffdf7`, `--studio-ink #171919`, `--studio-yellow #f5c84c`, `--studio-yellow-soft #fbe7a5`, `--studio-blue #2454d8`, `--studio-blue-hover #1b43b6`, `--studio-blue-soft #dbe7fb`, `--studio-mint #cdebd9`, `--studio-peach #f8c9b4`, `--studio-red #a83225`, `--studio-red-soft #f9dcd4`, `--studio-green #1f6f52`, `--studio-green-soft #d9f0e2` |
 | Studio outline + shadows | `ui.css:41-43` | `--studio-outline-width 2px`, `--studio-shadow 5px 5px 0 var(--studio-ink)`, `--studio-shadow-sm 3px 3px 0 var(--studio-ink)` |
 | Semantic colour roles, light | `ui.css:46-67` | `--background #f7f1e3`, `--foreground #171919`, `--card #fffdf7`, `--card-foreground #171919`, `--popover #fffdf7`, `--popover-foreground #171919`, `--primary #2454d8`, `--primary-foreground #ffffff`, `--secondary #f1e8d4`, `--secondary-foreground #171919`, `--muted #eee6d5`, `--muted-foreground #55564e`, `--accent #2454d8`, `--accent-foreground #ffffff`, `--destructive #a83225`, `--destructive-foreground #ffffff`, `--border #171919`, `--input #171919`, `--ring #2454d8`, `--radius 0.625rem` |
-| Legacy aliases + status colours, light | `ui.css:69-98` | `--text var(--foreground)`, `--text-2/--text-3 var(--muted-foreground)`, `--placeholder #66665c`, `--border-strong #171919`, `--accent-hover #1b43b6`, `--accent-soft #dbe7fb`, `--accent-ring rgba(36,84,216,.28)`, `--danger #a83225`, `--danger-soft #f9dcd4`, `--danger-border #a83225`, `--warn #6e4a00`, `--warn-soft #fbe7a5`, `--warn-border #171919`, `--ok #1f6f52`, `--ok-soft #d9f0e2`, `--ok-border #171919` |
+| Legacy aliases + status colours, light | `ui.css:69-98` | `--text var(--foreground)`, `--text-2 var(--muted-foreground)`, `--text-3 var(--placeholder)`, `--placeholder #66665c`, `--border-strong #171919`, `--accent-hover #1b43b6`, `--accent-soft #dbe7fb`, `--accent-ring rgba(36,84,216,.28)`, `--danger #a83225`, `--danger-soft #f9dcd4`, `--danger-border #a83225`, `--warn #6e4a00`, `--warn-soft #fbe7a5`, `--warn-border #171919`, `--ok #1f6f52`, `--ok-soft #d9f0e2`, `--ok-border #171919` |
 | Shadow / elevation | `ui.css:100-104` | `--shadow var(--studio-shadow-sm)`, `--shadow-panel var(--studio-shadow)`, `--shadow-hover var(--studio-shadow)`, `--shadow-panel-hover var(--studio-shadow)` |
 | Shape scale | `ui.css:105-111` | `--radius-xs 4px`, `--radius-sm 8px`, `--radius-control 12px`, `--radius-card 16px`, `--radius-panel 18px`, `--radius-pill 999px` |
 | Spacing scale | `ui.css:112-119` | `--space-1 4px`, `--space-2 8px`, `--space-3 12px`, `--space-4 16px`, `--space-5 20px`, `--space-6 24px`, `--space-7 32px` |
 | Type scale | `ui.css:120-129` | `--text-xs 12px`, `--text-sm 12.5px`, `--text-md 13px`, `--text-base 14px`, `--text-lg 15px`, `--text-xl 18px`, `--text-2xl 20px`, `--text-section 22px`, `--text-stat 30px`, `--text-hero clamp(34px, 4.6vw, 58px)` |
-| Motion | `ui.css:130-142` | `--motion-press 100ms`, `--motion-quick 140ms`, `--motion-fast 180ms`, `--motion-base 220ms`, `--motion-slow 280ms`, `--motion-reveal 420ms`, `--motion-count 520ms`, `--ease-out/--ease-standard cubic-bezier(0.23,1,0.32,1)`, `--ease-in-out cubic-bezier(0.77,0,0.175,1)` |
-| Fonts | `ui.css:143-146` | `--font-sans` Geist, `--font-mono` Geist (same stack; tabular numbers), `--font-display` Newsreader |
-| Explicit dark theme | `ui.css:227-296` | Studio dark roles: `--background #151410`, `--foreground #f6efdf`, `--card/--popover #201e19/#29261f`, `--primary/--accent #7ea6ff`, `--primary-foreground #10131c`, `--border/--input #f6efdf`, `--studio-shadow` stays `5px 5px 0 var(--studio-ink)` |
-| OS dark preference (no-JS/document pages) | `ui.css:298-380` | Mirrors the explicit dark Studio roles under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
+| Icon size | `ui.css:130` | `--icon-size 16px`, used by every UI icon with a 2 px stroke |
+| Motion | `ui.css:131-143` | `--motion-press 100ms`, `--motion-quick 140ms`, `--motion-fast 180ms`, `--motion-base 220ms`, `--motion-slow 280ms`, `--motion-reveal 420ms`, `--motion-count 520ms`, `--ease-out/--ease-standard cubic-bezier(0.23,1,0.32,1)`, `--ease-in-out cubic-bezier(0.77,0,0.175,1)` |
+| Fonts | `ui.css:144-147` | `--font-sans` Geist, `--font-mono` Geist (same stack; tabular numbers), `--font-display` Newsreader |
+| Explicit dark theme | `ui.css:228-297` | Studio dark roles: `--background #151410`, `--foreground #f6efdf`, `--card/--popover #201e19/#29261f`, `--primary/--accent #7ea6ff`, `--primary-foreground #10131c`, `--border/--input #f6efdf`, `--studio-shadow` stays `5px 5px 0 var(--studio-ink)` |
+| OS dark preference (no-JS/document pages) | `ui.css:299-381` | Mirrors the explicit dark Studio roles under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
 
 The page `<meta name="theme-color">` values in every HTML page are `#f7f1e3`
 (light) and `#151410` (dark), matching `--background` in both themes. The web
@@ -58,11 +59,13 @@ manifest uses `#151410` for `background_color` and `theme_color`.
 3. **Class fills are semantic**: lectures use `--studio-blue-soft`; practicals use
    `--studio-mint` or `--studio-peach`; clashes keep the red error roles.
 4. **Two typefaces only**: Newsreader for display headings and Geist for body,
-   UI, codes, times and counts.
-5. **Tokens over raw values** for colour, spacing, radius and font-size outside the
-   token layer. This is enforced by `tests/design-tokens.test.mjs`; existing known
-   gaps are listed in `tests/design-token-allowlist.json`. No raw hex value is
-   added to pages or component rules.
+   UI, codes, times and counts. Neutral text uses three shades: `--text`,
+   `--text-2` and `--text-3` (mapped to `--placeholder`).
+5. **Tokens over raw values** for colour, spacing, radius, font-size and icon size
+   outside the token layer. Icons use `--icon-size` (16 px) and a 2 px stroke.
+   This is enforced by `tests/design-tokens.test.mjs`; existing known gaps are
+   listed in `tests/design-token-allowlist.json`. No raw hex value is added to
+   pages or component rules.
 6. **Accessibility**: body text uses `--foreground` on `--background`/`--card`;
    muted text is `--muted-foreground`; focus is always visible via `:focus-visible`
    and `--ring`; phone/tablet targets are at least 44 px

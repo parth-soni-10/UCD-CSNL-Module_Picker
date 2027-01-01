@@ -391,8 +391,8 @@ body {
 }
 
 .icon-btn svg {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 .icon-btn .icon-sun {
@@ -419,8 +419,8 @@ body {
 }
 
 .refresh-btn-glyph svg {
-  width: 13px;
-  height: 13px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 .print-btn-glyph {
@@ -431,8 +431,8 @@ body {
 }
 
 .print-btn-glyph svg {
-  width: 13px;
-  height: 13px;
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 /* ---------------------------------------------------------- progress bar */
@@ -627,8 +627,8 @@ body {
 }
 
 .csnl-source svg {
-  width: 11px;
-  height: 11px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   flex: none;
   opacity: 0.7;
 }
@@ -909,8 +909,8 @@ body {
 }
 
 .theme-toggle .chev svg {
-  width: 12px;
-  height: 12px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   display: block;
 }
 
@@ -1318,8 +1318,8 @@ body {
 }
 
 .summary-item .s-x svg {
-  width: 13px;
-  height: 13px;
+  width: var(--icon-size);
+  height: var(--icon-size);
   display: block;
 }
 
@@ -2931,8 +2931,8 @@ body {
       padding: 10px var(--space-3);
     }
     #refresh-btn .refresh-btn-glyph svg {
-      width: 16px;
-      height: 16px;
+      width: var(--icon-size);
+      height: var(--icon-size);
     }
   }
 
@@ -2974,8 +2974,8 @@ body {
     padding: var(--space-2);
   }
   .summary-item .s-x svg {
-    width: 16px;
-    height: 16px;
+    width: var(--icon-size);
+    height: var(--icon-size);
   }
   .input,
   .search {

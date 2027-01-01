@@ -199,3 +199,64 @@ test("dead CSS, decorative eyebrows and unused document-page imports are gone", 
   }
   assert.ok(html.includes("ui.js"), "the picker still loads ui.js");
 });
+
+test("UI icons use one size token and one stroke width", async () => {
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const glide = await read("glide-select.css");
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const glideJs = await read("glide-select.js");
+  const design = await read("DESIGN.md");
+  assert.match(ui, /--icon-size:\s*16px;/);
+  assert.ok(design.includes("--icon-size"), "DESIGN.md names --icon-size");
+  const iconSelectors = [
+    ".icon-btn svg",
+    ".refresh-btn-glyph svg",
+    ".print-btn-glyph svg",
+    ".csnl-source svg",
+    ".theme-toggle .chev svg",
+    ".summary-item .s-x svg",
+    ".glide-select__chevron svg",
+  ];
+  let checked = 0;
+  for (const [name, text] of [["styles.css", css], ["ui.css", ui], ["glide-select.css", glide]]) {
+    for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selector = match[1].replace(/\/\*[\s\S]*?\*\//g, "").trim().replace(/^[}\s]+/, "");
+      if (!selector || selector.startsWith("@")) continue;
+      const parts = selector.split(",").map((s) => s.trim());
+      const isIconRule = parts.some((part) => iconSelectors.some((sel) => part === sel || part.endsWith(" " + sel)));
+      if (!isIconRule) continue;
+      for (const decl of match[2].matchAll(/(?:^|;)\s*(width|height)\s*:\s*([^;]+)/g)) {
+        assert.equal(decl[2].trim(), "var(--icon-size)", `${name} ${selector} uses the icon size token`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 14, `icon size declarations checked (${checked})`);
+  const svgTags = [...html.matchAll(/<svg[\s\S]*?>/g), ...app.matchAll(/<svg[\s\S]*?>/g)].map((m) => m[0]);
+  assert.ok(svgTags.length >= 7, "inline icons found");
+  for (const tag of svgTags) assert.match(tag, /stroke-width="2"/, "icon stroke width is 2");
+  assert.match(glideJs, /setAttribute\('stroke-width', '2'\)/);
+});
+
+test("narrow screens keep summary text and timetable empty copy inside their boxes", async () => {
+  const ui = await read("ui.css");
+  assert.match(ui, /@media screen and \(max-width: 640px\)\s*\{\s*\.summary-item\s*\{\s*flex-wrap:\s*wrap;\s*row-gap:\s*var\(--space-2\);\s*\}\s*\.summary-item \.s-main\s*\{\s*flex:\s*1 1 100%;\s*\}\s*\.summary-item \.s-credits\s*\{\s*margin-right:\s*auto;\s*\}/);
+  assert.match(ui, /\.timetable-empty\s*\{\s*position:\s*sticky;\s*left:\s*0;\s*\}/);
+});
+
+test("neutral text uses three distinct shades", async () => {
+  const ui = await read("ui.css");
+  const design = await read("DESIGN.md");
+  assert.equal((ui.match(/--text-3:\s*var\(--placeholder\);/g) || []).length, 3, "light, explicit dark and OS dark define --text-3");
+  assert.ok(!ui.includes("--text-3: var(--muted-foreground);"));
+  assert.match(design, /--text-3 var\(--placeholder\)/);
+});
+
+test("timetable empty state clears when classes are shown", async () => {
+  const app = await read("app.js");
+  const start = app.indexOf("if (els.timetableEmpty) {");
+  const block = app.slice(start, app.indexOf("renderSemSelector();", start));
+  assert.match(block, /els\.timetableEmpty\.textContent = "";/);
+});
