@@ -265,8 +265,10 @@ test("every page loads the new sheet and the shell caches the new files", async 
 
 test("the dark finish lifts popovers, dims the nav and adds a light card edge", async () => {
   const css = await read("ui.css");
-  assert.match(css, /--nav-bg:\s*#151410;/);
-  assert.match(css, /--card-edge:\s*#f6efdf;/);
+  assert.match(css, /--nav-bg:\s*#11100d;/);
+  assert.match(css, /--card-edge:\s*#fff7e6;/);
+  assert.match(css, /--card-top-edge:\s*inset 0 1px 0 var\(--card-edge\);/);
+  assert.match(css, /--studio-yellow-ink:\s*#151410;/);
   assert.match(css, /--popover:\s*#29261f;/);
   assert.match(css, /--foreground:\s*#f6efdf;/);
   assert.match(css, /\.topbar\s*\{\s*background:\s*var\(--nav-bg\);/);

@@ -382,7 +382,7 @@
   border: var(--studio-outline-width) solid var(--studio-ink);
   border-radius: var(--radius-control);
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
   box-shadow: var(--studio-shadow-sm);
   font-family: var(--font-sans);
   font-size: var(--text-md);
@@ -391,7 +391,7 @@
 
 [data-theme="dark"] .doc-brand .brand-mark {
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
 }
 
 .doc-nav a {

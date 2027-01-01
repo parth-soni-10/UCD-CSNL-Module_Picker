@@ -28,6 +28,7 @@
   --studio-paper: #fffdf7;
   --studio-ink: #171919;
   --studio-yellow: #f5c84c;
+  --studio-yellow-ink: #171919;
   --studio-yellow-soft: #fbe7a5;
   --studio-blue: #2454d8;
   --studio-blue-hover: #1b43b6;
@@ -65,6 +66,7 @@
   --radius: 0.625rem;
   --nav-bg: #f7f1e3;
   --card-edge: #171919;
+  --card-top-edge: 0 0 0 0 transparent;
 
   /* legacy names the rest of the stylesheet reads */
   --bg: var(--background);
@@ -231,6 +233,7 @@
   --studio-paper: #201e19;
   --studio-ink: #f6efdf;
   --studio-yellow: #f5c84c;
+  --studio-yellow-ink: #151410;
   --studio-yellow-soft: #3b3420;
   --studio-blue: #7ea6ff;
   --studio-blue-hover: #99b9ff;
@@ -260,8 +263,9 @@
   --border: #f6efdf;
   --input: #f6efdf;
   --ring: #f5c84c;
-  --nav-bg: #151410;
-  --card-edge: #f6efdf;
+  --nav-bg: #11100d;
+  --card-edge: #fff7e6;
+  --card-top-edge: inset 0 1px 0 var(--card-edge);
 
   --bg: var(--background);
   --surface: var(--card);
@@ -303,6 +307,7 @@
     --studio-paper: #201e19;
     --studio-ink: #f6efdf;
     --studio-yellow: #f5c84c;
+    --studio-yellow-ink: #151410;
     --studio-yellow-soft: #3b3420;
     --studio-blue: #7ea6ff;
     --studio-blue-hover: #99b9ff;
@@ -332,8 +337,9 @@
     --border: #f6efdf;
     --input: #f6efdf;
     --ring: #f5c84c;
-    --nav-bg: #151410;
-    --card-edge: #f6efdf;
+    --nav-bg: #11100d;
+    --card-edge: #fff7e6;
+    --card-top-edge: inset 0 1px 0 var(--card-edge);
     --bg: var(--background);
     --surface: var(--card);
     --surface-2: var(--secondary);
@@ -3681,7 +3687,7 @@ body {
   height: 40px;
   border-radius: var(--radius-control);
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
   border: var(--studio-outline-width) solid var(--studio-ink);
   box-shadow: var(--studio-shadow-sm);
   font-family: var(--font-sans);
@@ -3691,7 +3697,7 @@ body {
 
 [data-theme="dark"] .brand-mark {
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
 }
 
 .brand-name {
@@ -3917,7 +3923,7 @@ body {
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
   border: var(--studio-outline-width) solid var(--studio-ink);
   border-radius: var(--radius-pill);
   box-shadow: var(--studio-shadow-sm);
@@ -4154,7 +4160,7 @@ body {
   align-items: center;
   justify-content: center;
   background: var(--studio-yellow);
-  color: var(--studio-ink);
+  color: var(--studio-yellow-ink);
   border: var(--studio-outline-width) solid var(--studio-ink);
   border-radius: var(--radius-pill);
   box-shadow: var(--studio-shadow-sm);
@@ -4640,4 +4646,34 @@ body {
   .studio-utility-bar, .studio-nav, .studio-top-search, .studio-build-btn, .studio-hero-pill, .studio-mobile-cta, .tt-view-selector, .tt-day-pick { display: none !important; }
   .layout-top { display: block; }
   .col-side { position: static; }
+}
+
+/* Dark finish: cards keep the Studio hard shadow and gain a thin, lit-from-above
+   top edge on top of the card surface. */
+[data-theme="dark"] .panel,
+[data-theme="dark"] .ui-card,
+[data-theme="dark"] .studio-side-card,
+[data-theme="dark"] .doc-card {
+  box-shadow: var(--card-top-edge), var(--studio-shadow);
+}
+
+[data-theme="dark"] .doc-facts li,
+[data-theme="dark"] .doc-card .doc-note,
+[data-theme="dark"] .doc-card .doc-link-list a {
+  box-shadow: var(--card-top-edge), var(--studio-shadow-sm);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .panel,
+  :root:not([data-theme]) .ui-card,
+  :root:not([data-theme]) .studio-side-card,
+  :root:not([data-theme]) .doc-card {
+    box-shadow: var(--card-top-edge), var(--studio-shadow);
+  }
+
+  :root:not([data-theme]) .doc-facts li,
+  :root:not([data-theme]) .doc-card .doc-note,
+  :root:not([data-theme]) .doc-card .doc-link-list a {
+    box-shadow: var(--card-top-edge), var(--studio-shadow-sm);
+  }
 }
