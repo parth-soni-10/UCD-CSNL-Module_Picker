@@ -465,8 +465,8 @@ test("mobile speed: only two typefaces load, and their files stay subset", async
     assert.equal(buf.subarray(0, 4).toString("latin1"), "wOF2", `${file} is a woff2 font`);
     assert.ok(buf.length < (file.startsWith("Newsreader") ? 22000 : 20000), `${file} must stay subset (${buf.length} bytes)`);
   }
-  assert.match(styles, /--font-mono:\s*"Geist",/, "codes and times use Geist, not a third face");
-  assert.match(ui, /--font-mono:\s*"Geist",/);
+  assert.match(ui, /--font-mono:\s*"Geist",/, "codes and times use Geist, not a third face");
+  assert.ok(!styles.includes("--font-mono:"), "the shadowed legacy token layer is gone");
   assert.ok(!html.includes("woff2") || !html.includes("GeistMono"), "the page does not preload Geist Mono");
   assert.ok(!styles.includes("Geist Mono") && !ui.includes("Geist Mono"), "no Geist Mono declaration or URL remains");
 });
@@ -677,8 +677,8 @@ test("audit4: de-slop rules keep one type system, no eyebrows, capped cards and 
   assert.match(ui, /\.doc-card h1\s*\{[^}]*margin:\s*0 0 var\(--space-1\);/);
   assert.match(ui, /\.guide-grid\s*\{[^}]*columns:\s*3;/);
   assert.match(ui, /\.best-plan-actions \.btn\s*\{[^}]*width:\s*auto;[^}]*min-width:\s*220px;/);
-  // Rule 5: the small add action is no longer a primary button, and its label is a word.
-  assert.match(html, /<button id="add-timetable-btn" class="btn btn-secondary"[^>]*>Add<\/button>/);
+  // Rule 5: the small add action is no longer a primary button, and its label is exact.
+  assert.match(html, /<button id="add-timetable-btn" class="btn btn-secondary"[^>]*>Add timetable<\/button>/);
 });
 
 test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exception badges, row links and one skeleton", async () => {
@@ -710,7 +710,7 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
   assert.ok(!privacy.includes("so nothing about it is a surprise"));
   assert.ok(!notFound.includes("and they are all linked below"));
   assert.ok(!html.includes("fills the credits you still need"));
-  assert.match(html, /Tick modules below, then press the button\. It builds the plan for you/);
+  assert.match(html, /Tick modules below and press Find my best plan\. It fills the rest from your ticked and passed modules/);
   assert.match(contact, /Suggestions<\/strong> tab in the side panel/);
   assert.match(about, /from 5 to 120 credits/);
 
@@ -766,8 +766,9 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
   assert.doesNotMatch(ui, /\.note\.loading\s*\{[^}]*animation:/);
   assert.doesNotMatch(css, /\.note\.loading\s*\{/);
   assert.match(ui, /\.sk-line,\s*\n\.sk-pill\s*\{[^}]*animation:\s*skeleton-pulse/);
-  const theme = css.slice(css.indexOf(".sk-theme {"), css.indexOf(".sk-theme {") + 260);
-  assert.ok(!/background:|border:/.test(theme), "the skeleton box is styled once, in ui.css");
+  const skTheme = ui.slice(ui.indexOf(".sk-theme {"), ui.indexOf(".sk-line,", ui.indexOf(".sk-theme {")));
+  assert.match(skTheme, /display:\s*flex;[^}]*border-top:\s*1px solid var\(--border\);[^}]*padding:\s*var\(--space-4\) var\(--space-2\);[^}]*font-family:\s*var\(--font-display\);[^}]*font-size:\s*19px;/);
+  assert.ok(!css.includes(".sk-theme"), "the skeleton is styled once, in ui.css");
 });
 
 // ---------------------------------------------------------------------------
@@ -802,9 +803,10 @@ test("UI details 8, 15, 17, 18: disabled style, visible row menu, icon titles an
   const render = app.slice(app.indexOf("function render() {"), app.indexOf("function render() {") + 1200);
   assert.ok(render.includes("if (!catalogueLoaded) return;"), "render leaves the skeleton in place before the catalogue loads");
   assert.ok(render.indexOf("if (!catalogueLoaded) return;") < render.indexOf('list.innerHTML = "";'), "the guard runs before the skeleton is cleared");
-  const sk = css.slice(css.indexOf(".sk-theme {"), css.indexOf("@media (max-width: 720px)"));
-  assert.match(sk, /height:\s*50px;/);
-  assert.match(css, /@media \(max-width: 720px\)\s*\{\s*\.sk-theme\s*\{[^}]*height:\s*57px;/);
+  const sk = ui.slice(ui.indexOf(".sk-theme {"), ui.indexOf(".sk-line {"));
+  assert.match(sk, /display:\s*flex;/);
+  assert.match(sk, /padding:\s*var\(--space-4\) var\(--space-2\);/);
+  assert.match(ui, /@media \(max-width: 720px\)\s*\{\s*\.sk-line\s*\{[^}]*white-space:\s*normal;[^}]*line-height:\s*1\.3;/);
 });
 
 test("UI details 21 and 22: tab slide and staggered entrance stay within 120-250 ms and stop for reduced motion", async () => {

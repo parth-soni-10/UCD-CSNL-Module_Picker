@@ -1,7 +1,7 @@
 /* CSNL Module Picker
    Warm paper and ink: Newsreader for display headings, Geist for body, UI,
    codes and times. Dual light/dark, native CSS, restrained motion.
-   Shape scale: controls 10px, cards 12px, panels 16px, events 8px, chips pill.
+   Shape scale: xs 4px, sm 6px, controls 8px, cards 10px, panels 12px, chips pill.
    Z-index scale: sticky header 50, timetable events 20, clash 30. */
 
 /* ------------------------------------------------------------------ fonts */
@@ -48,128 +48,6 @@
   line-gap-override: 0%;
 }
 
-/* ------------------------------------------------------------- theme tokens */
-:root {
-  color-scheme: light;
-  --bg: #f4f5f7;
-  --surface: #ffffff;
-  --surface-2: #f1f2f5;
-  --surface-3: #e9ebef;
-  --border: #e2e4ea;
-  --border-strong: #7f8794;
-  --text: #17181c;
-  --text-2: #555c66;
-  /* Muted text. #7a828e measured 3.25:1 on --surface-3 and 3.88:1 on white,
-     under the 4.5:1 a body-size line needs; this value is 4.63:1 on
-     --surface-3 and 5.5:1 on white, and still reads as the quiet grey. */
-  --text-3: #626975;
-  --placeholder: #6f7783;
-
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
-  --accent-soft: #eef2fe;
-  --accent-ring: rgba(29, 78, 216, 0.32);
-  --accent-text: #ffffff;
-
-  --danger: #b91c1c;
-  --danger-bright: #dc2626;
-  --danger-soft: #fef2f2;
-  --danger-border: #f3c1c1;
-
-  --exam: var(--danger);
-  --exam-soft: var(--danger-soft);
-  --exam-border: var(--danger-border);
-  --warn: #7c4a03;
-  --warn-soft: #fffbeb;
-  --warn-border: #f2d48f;
-
-  --ok: #047857;
-  --ok-soft: #ecfdf5;
-  --ok-border: #b7e4cf;
-
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.06);
-  --shadow-panel: 0 1px 2px rgba(16, 24, 40, 0.05), 0 12px 32px -12px rgba(16, 24, 40, 0.12);
-  --shadow-hover: 0 2px 4px rgba(16, 24, 40, 0.06), 0 18px 40px -16px rgba(16, 24, 40, 0.22);
-  --shadow-panel-hover: 0 2px 4px rgba(16, 24, 40, 0.05), 0 20px 44px -18px rgba(16, 24, 40, 0.22);
-
-  /* Shape, spacing, type and motion scale: the one place these values live. */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-control: 10px;
-  --radius-card: 12px;
-  --radius-panel: 16px;
-  --radius-pill: 999px;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-
-  --text-xs: 12px;
-  --text-sm: 12.5px;
-  --text-md: 13px;
-  --text-base: 14px;
-  --text-lg: 15px;
-  --text-xl: 18px;
-  --text-2xl: 20px;
-
-  --motion-press: 80ms;
-  --motion-quick: 120ms;
-  --motion-fast: 150ms;
-  --motion-base: 200ms;
-  --motion-slow: 300ms;
-  --motion-reveal: 420ms;
-  --motion-count: 520ms;
-  --ease-out: ease;
-  --ease-standard: var(--ease-standard);
-
-  --font-sans: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-mono: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-}
-
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #101216;
-  --surface: #171a20;
-  --surface-2: #1d2128;
-  --surface-3: #232830;
-  --border: #262b33;
-  --border-strong: #6b7385;
-  --text: #e8eaf0;
-  --text-2: #a7aebb;
-  --text-3: #858d9b;
-  --placeholder: #9aa2b0;
-
-  --accent: #60a5fa;
-  --accent-hover: #93c5fd;
-  --accent-soft: rgba(96, 165, 250, 0.14);
-  --accent-ring: rgba(96, 165, 250, 0.35);
-  --accent-text: #0b1220;
-  --accent-solid: #2563eb;
-  --accent-solid-hover: #1d4ed8;
-
-  --danger: #f87171;
-  --danger-bright: #ef4444;
-  --danger-soft: rgba(248, 113, 113, 0.1);
-  --danger-border: rgba(248, 113, 113, 0.35);
-
-  --exam: var(--danger);
-  --exam-soft: var(--danger-soft);
-  --exam-border: var(--danger-border);
-  --warn: #f2d48f;
-  --warn-soft: rgba(251, 191, 36, 0.09);
-  --warn-border: rgba(251, 191, 36, 0.32);
-
-  --ok: #34d399;
-  --ok-soft: rgba(52, 211, 153, 0.1);
-  --ok-border: rgba(52, 211, 153, 0.35);
-
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
-}
-
 /* Slide Commit - the confirm sheet for deletions, in this palette. The hooks
    read the theme tokens, so only the ink on a filled control needs its own
    value in dark: --accent-text is this app's "text on a solid fill". */
@@ -209,43 +87,8 @@
   border-bottom: none;
 }
 
-/* no-JS fallback: honour the OS preference */
+/* no-JS fallback: honour the OS preference for component colours */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --bg: #101216;
-    --surface: #171a20;
-    --surface-2: #1d2128;
-    --surface-3: #232830;
-    --border: #262b33;
-    --border-strong: #6b7385;
-    --text: #e8eaf0;
-    --text-2: #a7aebb;
-    --text-3: #858d9b;
-    --placeholder: #9aa2b0;
-    --accent: #60a5fa;
-    --accent-hover: #93c5fd;
-    --accent-soft: rgba(96, 165, 250, 0.14);
-    --accent-ring: rgba(96, 165, 250, 0.35);
-    --accent-text: #0b1220;
-    --accent-solid: #2563eb;
-    --accent-solid-hover: #1d4ed8;
-    --danger: #f87171;
-    --danger-bright: #ef4444;
-    --danger-soft: rgba(248, 113, 113, 0.1);
-    --danger-border: rgba(248, 113, 113, 0.35);
-    --exam: var(--danger);
-    --exam-soft: var(--danger-soft);
-    --exam-border: var(--danger-border);
-    --warn: #f2d48f;
-    --warn-soft: rgba(251, 191, 36, 0.09);
-    --warn-border: rgba(251, 191, 36, 0.32);
-    --ok: #34d399;
-    --ok-soft: rgba(52, 211, 153, 0.1);
-    --ok-border: rgba(52, 211, 153, 0.35);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
-}
-
 /* Component-level dark styles for the OS-preference case (no data-theme).
      Mirrors the explicit [data-theme="dark"] rules below so colours that are
      hard-coded (not tokens) still flip when the user follows their OS theme. */
@@ -1094,39 +937,6 @@ body {
 @media (max-width: 560px) {
   .theme-body {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Loading skeleton for the module list. Each row is a collapsed stream header:
-   the same 50px box on desktop and 57px under 720px, with the same 12px gap,
-   so the list reserves its loaded height before the catalogue arrives. Rows
-   whose stream name wraps can still be taller after load. */
-.course-skeleton {
-  display: block;
-}
-
-.sk-theme {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 50px;
-  padding: 13px var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-.sk-line {
-  height: 12px;
-  width: 132px;
-}
-
-.sk-pill {
-  height: 16px;
-  width: 30px;
-}
-
-@media (max-width: 720px) {
-  .sk-theme {
-    height: 57px;
   }
 }
 
@@ -2378,15 +2188,6 @@ body {
 .cp-fill.zone-over {
   background: var(--danger, var(--legacy-dc2626));
 }
-.cp-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  margin-top: 5px;
-}
-
 /* Compare-plans rows */
 .compare-panel {
   display: flex;
@@ -2661,14 +2462,6 @@ body {
 .compare-bar.hidden {
   display: none;
 }
-.btn-compare-go {
-  padding: 5px var(--space-3);
-  font-size: var(--text-sm);
-}
-.btn-compare-clear {
-  padding: 5px var(--space-3);
-  font-size: var(--text-sm);
-}
 .cmp-pick {
   display: inline-flex;
   align-items: center;
@@ -2870,10 +2663,6 @@ body {
   }
 }
 
-#best-plan-btn {
-  min-height: 44px;
-}
-
 .best-plan-results {
   margin-top: 14px;
   display: flex;
@@ -3051,7 +2840,7 @@ body {
     background: var(--surface);
     padding: 7px 0;
     margin: 0;
-    box-shadow: 0 8px 10px -12px var(--shadow-color, var(--legacy-rgba-0-0-0-0-35));
+    box-shadow: none;
   }
 }
 
@@ -3647,11 +3436,11 @@ body {
 }
 
 .timetable-tools > .glide-select .glide-select__trigger {
-  height: 38px;
+  height: 40px;
 }
 
 .plan-controls > .glide-select .glide-select__trigger {
-  height: 34px;
+  height: 40px;
   font-size: var(--text-md);
 }
 
@@ -3914,10 +3703,6 @@ body {
 .plan-presets-label {
   font-size: var(--text-xs);
   color: var(--text-2);
-}
-.plan-presets .btn {
-  min-height: 40px;
-  padding: 0 var(--space-3);
 }
 .plan-preset[aria-pressed="true"] {
   background: var(--accent-soft);

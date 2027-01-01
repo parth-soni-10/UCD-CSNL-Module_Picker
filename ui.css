@@ -403,7 +403,7 @@ a {
 .topbar-inner {
   max-width: 1200px;
   padding: var(--space-4) var(--space-7);
-  gap: 18px;
+  gap: var(--space-4);
 }
 
 .brand {
@@ -503,8 +503,8 @@ a {
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border);
   background: var(--card);
@@ -539,10 +539,10 @@ a {
 .masthead {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 40px var(--space-7) 28px;
+  padding: var(--space-7) var(--space-7) var(--space-6);
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.75fr);
-  column-gap: 48px;
+  column-gap: var(--space-7);
   align-items: center;
 }
 
@@ -555,8 +555,8 @@ a {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: var(--space-6) 26px;
+  gap: var(--space-4);
+  padding: var(--space-6);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
@@ -628,7 +628,7 @@ a {
 /* --------------------------------------------------------------- layout */
 .layout {
   max-width: 1200px;
-  padding: 28px var(--space-7) 88px;
+  padding: var(--space-7) var(--space-7) calc(var(--space-7) * 2);
 }
 
 .layout-top {
@@ -651,7 +651,7 @@ a {
   border-top-color: var(--card-edge);
   border-radius: var(--radius-panel);
   box-shadow: none;
-  padding: 26px;
+  padding: var(--space-6);
 }
 
 .panel:hover {
@@ -660,8 +660,8 @@ a {
 
 .panel-head {
   align-items: baseline;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -674,7 +674,7 @@ a {
 }
 
 .panel-head-meta {
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .muted {
@@ -756,7 +756,7 @@ a {
 .search,
 .ui-input {
   min-height: 40px;
-  padding: 9px var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--input);
   border-radius: var(--radius-control);
   background: var(--card);
@@ -851,7 +851,7 @@ select.input {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--popover);
-  box-shadow: 0 16px 40px -20px var(--legacy-rgba-20-24-20-0-35);
+  box-shadow: none;
 }
 
 /* combobox: module search suggestions. The list sits in the panel flow (not
@@ -936,7 +936,15 @@ select.input {
 .filter-group {
   display: inline-flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
+}
+
+.filter-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  margin-right: var(--space-1);
 }
 
 .filter-chip,
@@ -949,7 +957,7 @@ select.input {
   background: var(--card);
   color: var(--text-2);
   font-size: var(--text-xs);
-  padding: var(--space-1) 9px;
+  padding: var(--space-1) var(--space-2);
 }
 
 .filter-chip:hover,
@@ -971,8 +979,8 @@ select.input {
 
 /* --------------------------------------------------------------- buttons */
 .btn {
-  min-height: 36px;
-  padding: var(--space-2) 13px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
   border: 1px solid transparent;
   font-size: var(--text-md);
@@ -1141,18 +1149,23 @@ select.input {
 
 /* ------------------------------------------------------------ course list */
 .theme {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--card);
-  margin-bottom: 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  margin-bottom: 0;
+}
+
+.theme:first-child {
+  border-top: 0;
 }
 
 .theme:hover {
-  border-color: var(--input);
+  border-top-color: var(--input);
 }
 
 .theme-toggle {
-  padding: var(--space-4) 18px;
+  padding: var(--space-4) var(--space-2);
   font-family: var(--font-display);
   font-size: 19px;
   font-weight: 600;
@@ -1178,8 +1191,8 @@ select.input {
 }
 
 .theme-body {
-  gap: var(--space-3);
-  padding: 2px var(--space-4) 18px;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-2) var(--space-5);
 }
 
 .add-core-btn {
@@ -1210,16 +1223,16 @@ select.input {
 }
 
 .course-card {
-  border: 1px solid var(--border);
-  border-top-color: var(--card-edge);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  padding: var(--space-4);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--space-4) 0 0;
   gap: 10px;
 }
 
 .course-card:hover {
-  border-color: var(--input);
+  border-top-color: var(--border-strong);
   transform: none;
   box-shadow: none;
 }
@@ -1230,13 +1243,13 @@ select.input {
 }
 
 .course-card.current-semester {
-  border-color: var(--ok-border);
+  border-top-color: var(--ok-border);
   box-shadow: none;
 }
 
 .course-card.over-limit {
-  border-color: var(--danger-border);
-  background: color-mix(in srgb, var(--danger-soft) 55%, var(--card));
+  border-top-color: var(--danger-border);
+  background: var(--danger-soft);
 }
 
 .card-top {
@@ -1440,15 +1453,20 @@ select.input {
 }
 
 .offering {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 9px 11px;
-  background: var(--card);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-2) 0;
+  background: transparent;
   gap: 10px;
 }
 
+.offering:first-child {
+  border-top: 0;
+}
+
 .offering:hover {
-  border-color: var(--input);
+  border-top-color: var(--input);
   transform: none;
   background: var(--secondary);
 }
@@ -1458,13 +1476,13 @@ select.input {
 }
 
 .offering:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-ring);
+  border-top-color: var(--accent);
+  box-shadow: none;
 }
 
 .offering.checked {
   background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-top-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
 .offering.checked:hover,
@@ -1545,11 +1563,32 @@ select.input {
 }
 
 /* --------------------------------------------------------------- skeleton */
-.sk-theme,
 .ui-skeleton {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--card);
+}
+
+.sk-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  margin-bottom: 0;
+  padding: var(--space-4) var(--space-2);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: normal;
+}
+
+.sk-theme:first-child {
+  border-top: 0;
 }
 
 .sk-line,
@@ -1557,6 +1596,29 @@ select.input {
   background: var(--muted);
   border-radius: var(--radius-xs);
   animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.sk-line {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: transparent;
+}
+
+.sk-pill {
+  flex-shrink: 0;
+  height: 16px;
+  width: 30px;
+}
+
+@media (max-width: 720px) {
+  .sk-line {
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.3;
+  }
 }
 
 /* ----------------------------------------------------------- sidebar tabs */
@@ -1567,7 +1629,7 @@ select.input {
   gap: 2px;
   width: fit-content;
   max-width: 100%;
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-4);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   scrollbar-width: none;
@@ -1599,7 +1661,7 @@ select.input {
   opacity: 0;
   background: var(--card);
   border: 1px solid var(--border);
-  box-shadow: var(--shadow);
+  box-shadow: none;
   transform: translateX(var(--pt-x, 0px));
 }
 
@@ -1639,7 +1701,8 @@ select.input {
   font-family: var(--font-sans);
   font-size: var(--text-md);
   font-weight: 500;
-  padding: 10px 14px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
   white-space: nowrap;
   border-radius: var(--radius-pill);
@@ -1700,15 +1763,20 @@ select.input {
 }
 
 .credits-breakdown {
-  gap: 6px;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
 .cb-cell {
-  background: var(--secondary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 6px 9px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-2) 0;
+}
+
+.cb-cell:nth-child(-n + 2) {
+  border-top: 0;
 }
 
 .cb-cell .cb-label {
@@ -1724,8 +1792,8 @@ select.input {
 }
 
 .cb-cell.over {
-  background: var(--danger-soft);
-  border-color: var(--danger-border);
+  background: transparent;
+  border-top-color: var(--danger-border);
 }
 
 /* Usage meter for the 90-credit year: a labelled role="meter" bar that fills
@@ -1733,8 +1801,8 @@ select.input {
    it rather than squeezed into the bar row. */
 .credit-progress {
   display: grid;
-  gap: 6px;
-  margin: 14px 0 var(--space-2);
+  gap: var(--space-1);
+  margin: var(--space-3) 0 var(--space-2);
 }
 
 .cp-head {
@@ -1795,12 +1863,6 @@ select.input {
   }
 }
 
-.cp-meta {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-2);
-}
-
 .level-chart {
   --ac-height: 118px;
   --ac-accent: var(--accent);
@@ -1809,11 +1871,11 @@ select.input {
   --ac-ink: var(--text-2);
   --ac-tip-bg: var(--popover);
   --ac-tip-ink: var(--popover-foreground);
-  margin: var(--space-3) 0 6px;
+  margin: var(--space-3) 0 var(--space-2);
 }
 
 .summary-list {
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
   max-height: 236px;
 }
 
@@ -1852,9 +1914,22 @@ select.input {
 }
 
 .timetable-tools {
-  gap: 9px;
+  gap: var(--space-3);
   border-top: 1px solid var(--border);
-  padding-top: 14px;
+  padding-top: var(--space-3);
+}
+
+.tool-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tool-label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-2);
 }
 
 .sel-empty {
@@ -1871,16 +1946,17 @@ select.input {
 
 .plan-item,
 .bp-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  padding: var(--space-3) 14px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--space-4) 0 0;
 }
 
 .plan-item:hover,
 .bp-card:hover {
-  border-color: var(--input);
-  background: var(--secondary);
+  border-top-color: var(--border-strong);
+  background: transparent;
 }
 
 .plan-item-head {
@@ -1915,7 +1991,7 @@ select.input {
 
 .plan-prefs {
   gap: var(--space-3);
-  margin: 10px 0;
+  margin: var(--space-2) 0;
 }
 
 .pref {
@@ -1946,12 +2022,12 @@ select.input {
 
 /* best plan */
 .best-plan {
-  padding: 30px var(--space-7);
+  padding: var(--space-6) var(--space-7);
   margin-bottom: var(--space-7);
 }
 
 .best-plan .panel-head {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
 }
 
 .best-plan .panel-head h2 {
@@ -1961,7 +2037,7 @@ select.input {
 .best-plan-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
-  gap: 28px 48px;
+  gap: var(--space-6) var(--space-7);
   align-items: start;
 }
 
@@ -1982,16 +2058,16 @@ select.input {
 
 .best-plan .plan-hint {
   max-width: 68ch;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
 }
 
 .best-plan-rules {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 22px;
+  gap: var(--space-1) var(--space-5);
   list-style: none;
   padding: 0;
-  margin: 0 0 14px;
+  margin: 0 0 var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
@@ -2113,15 +2189,16 @@ select.input {
 }
 
 .cmp-row {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) 10px;
-  background: var(--card);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: var(--space-3) 0;
+  background: transparent;
 }
 
 .cmp-row:hover {
-  border-color: var(--input);
-  background: var(--secondary);
+  border-top-color: var(--input);
+  background: transparent;
 }
 
 .cmp-slot {
@@ -2237,7 +2314,15 @@ select.input {
 }
 
 .tt-actions {
-  gap: 6px;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tt-actions-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .timetable-wrap {
@@ -2350,7 +2435,7 @@ select.input {
   border-radius: var(--radius-control);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 18px 44px -22px var(--legacy-rgba-20-24-20-0-42);
+  box-shadow: none;
   padding: var(--space-3) 14px;
 }
 
@@ -2443,13 +2528,13 @@ select.input {
 .guide-grid {
   display: block;
   columns: 3;
-  column-gap: 36px;
+  column-gap: var(--space-7);
   margin-top: var(--space-6);
 }
 
 .guide-block {
   break-inside: avoid;
-  margin-bottom: 28px;
+  margin-bottom: var(--space-6);
 }
 
 .guide-block:last-child {
@@ -2517,16 +2602,16 @@ select.input {
 .toast,
 .ui-toast {
   left: 50%;
-  bottom: 24px;
+  bottom: var(--space-6);
   max-width: min(92vw, 540px);
-  padding: 11px var(--space-4);
+  padding: var(--space-3) var(--space-4);
   background: var(--foreground);
   color: var(--background);
   border: 1px solid var(--foreground);
   border-radius: var(--radius-control);
-  box-shadow: 0 18px 40px -18px var(--legacy-rgba-20-24-20-0-5);
+  box-shadow: none;
   font-size: var(--text-md);
-  gap: 14px;
+  gap: var(--space-3);
 }
 
 .toast-undo {
@@ -2545,7 +2630,7 @@ select.input {
   border-radius: var(--radius-panel);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 28px 70px -28px var(--legacy-rgba-15-18-15-0-55);
+  box-shadow: none;
   opacity: 0;
   transform: translateY(6px) scale(0.985);
   transition: opacity var(--motion-fast) var(--ease-out),
@@ -2566,7 +2651,7 @@ select.input {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 18px 22px;
+  padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border);
 }
 
@@ -2580,8 +2665,8 @@ select.input {
 
 .ui-dialog-close {
   appearance: none;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: transparent;
@@ -2816,7 +2901,7 @@ select.input {
 .doc-facts .fact-label {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   color: var(--text-2);
 }
 
@@ -3165,8 +3250,6 @@ select.input {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .credits-bar-total {
   font-family: var(--font-display);
@@ -3214,7 +3297,7 @@ select.input {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
-    box-shadow: 0 8px 10px -12px var(--shadow-color, var(--legacy-rgba-0-0-0-0-35));
+    box-shadow: none;
   }
   .credits-bar.over .credits-bar-total {
     color: var(--danger);

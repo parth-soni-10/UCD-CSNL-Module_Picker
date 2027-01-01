@@ -209,10 +209,13 @@ test("every page loads the new sheet and the shell caches the new files", async 
   for (const file of ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]) {
     const html = await read(file);
     assert.ok(html.includes("ui.css"), `${file} loads ui.css`);
-    assert.ok(html.includes("ui.js"), `${file} loads ui.js`);
     assert.ok(html.includes("#f3f0e8"), `${file} light theme-color`);
     assert.ok(html.includes("#101512"), `${file} dark theme-color`);
     assert.ok(html.includes("Newsreader-SemiBold.woff2"), `${file} preloads or names the display font`);
+    // ui.js only drives the module picker's tabs, combobox and dialog; the
+    // document pages have none of those, so they do not load it.
+    if (file === "index.html") assert.ok(html.includes("ui.js"), "the picker loads ui.js");
+    else assert.ok(!html.includes("ui.js"), `${file} does not load unused ui.js`);
   }
   for (const asset of ["/ui.css", "/ui.js", "/fonts/Newsreader-SemiBold.woff2"]) {
     assert.ok(site.SHELL_ASSETS.includes(asset), `shell caches ${asset}`);

@@ -107,6 +107,9 @@
         });
         if (focus) tab.focus();
         settle(!!quiet);
+        if (root && root.dispatchEvent && typeof window.CustomEvent === "function") {
+          root.dispatchEvent(new window.CustomEvent("csnl:tabchange", { bubbles: true }));
+        }
       }
 
       function panelFor(tab) {

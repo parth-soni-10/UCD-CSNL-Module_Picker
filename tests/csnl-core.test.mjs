@@ -903,9 +903,8 @@ test("adding a stream's core modules stops at the CSNL caps and says why", async
 test("the semester credit help states the 30-credit rule and the result plainly", async () => {
   const html = await read("index.html");
   const help = /<p class="plan-hint plan-semester-help">([\s\S]*?)<\/p>/.exec(html)?.[1] || "";
-  assert.match(help, /A full-time semester is 30 credits, for example six 5-credit modules\./);
-  assert.match(help, /less than 30 credits, it is not a full-time load\./);
-  assert.match(help, /more than 30 credits, it is an overload\./);
+  assert.match(help, /A full-time semester is 30 credits, e\.g\. six 5-credit modules\./);
+  assert.match(help, /Under 30 is part-time and over 30 is an overload/);
   assert.match(html, /Pick 30 credits for one full-time semester, or 60 for both semesters\./);
 });
 
@@ -1064,7 +1063,7 @@ test("best-plan and credit wording is plain and has no stale yet", async () => {
   assert.match(app, /This plan \$\{esc\(bestPlanWins\(report\)\.join\("\. It "\)\)\}\./);
   assert.match(app, /uses only modules that are running and not full/);
   assert.match(app, /This plan is complete\. It meets every CSNL rule and fits every module you ticked\./);
-  assert.match(app, /The semester is set in Clash-Free Plans\. Change any of these and press the button again\./);
+  assert.match(app, /The semester is set in Clash-free plans\. Change any of these and press the button again\./);
   assert.match(app, /Two plans are equally good\. They have the same clashes and the same class hours\. Pick one:/);
   assert.match(app, /plans found within 5 credits of \$\{target\} credits\./);
   assert.match(app, /A full year is about \$\{TOTAL_YEAR_TARGET\} credits: \$\{taught\} taught plus a \$\{thesis\}-credit thesis\./);
@@ -1380,10 +1379,10 @@ test("G22: add-by-code wording says what it does, what a valid code is and what 
   assert.match(html, /aria-label="Find a module on the CSNL list by code"/);
   assert.match(html, /placeholder="CSNL code, e.g. COMP30960"/);
   assert.match(html, /aria-describedby="add-code-hint add-code-error"/);
-  assert.match(html, /id="add-code-btn"[^>]*title="Open this module's card in the list\. This does not add the module\.">Go to<\/button>/);
-  assert.ok(html.includes("Type a CSNL module code (letters and 5 digits, for example COMP30960) and press Go to."));
-  assert.ok(html.includes("This opens that module's card in the list; it does not add the module."));
-  assert.ok(html.includes("A valid code that is not on UCD's CSNL list shows an error and changes nothing."));
+  assert.match(html, /id="add-code-btn"[^>]*title="Open this module's card in the list\. This does not add the module\.">Open module<\/button>/);
+  assert.ok(html.includes("Enter a CSNL module code (letters and 5 digits, e.g. COMP30960) and press Open module."));
+  assert.ok(html.includes("It opens the module's card; it does not add it to your selection."));
+  assert.ok(html.includes("An off-list code shows an error."));
   const add = functionSource(app, "addModuleByCode");
   assert.ok(add.includes("is not a valid module code. Use letters and 5 digits, for example COMP30960."));
   assert.ok(add.includes("is not on UCD's CSNL module list, so its card is not shown. Check the code or search by title."));
@@ -1629,7 +1628,7 @@ test("audit: doc pages and agent copy use the current reload label and plain wor
   assert.ok(about.includes("from 5 to 120 credits"));
   assert.ok(!about.includes("at any 5–120 credit target"));
   assert.ok(contact.includes("Suggestions</strong> tab in the side panel"));
-  assert.ok(html.includes("It builds the plan for you"));
+  assert.ok(html.includes("Tick modules below and press Find my best plan."));
 });
 
 test("audit: doc page footers keep student links and drop internal files", async () => {

@@ -1,0 +1,201 @@
+/**
+ * AI-pattern strip guards for the live site.
+ *
+ *   node --test tests/ai-pattern-strip.test.mjs
+ *
+ * Pins the concrete fixes from the strip pass: exact action labels and one term
+ * per concept, one filled primary action, grouped controls, token-driven
+ * heights/spacing, flattened nested cards and removed shadows, URL-synced tabs
+ * and status filters, one layout-matched skeleton, and dead CSS/import removal.
+ */
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+const ROOT = new URL("../", import.meta.url);
+const read = (name) => readFile(new URL(name, ROOT), "utf8");
+
+function rule(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+  return match ? match[1] : "";
+}
+
+test("buttons name their exact action and one term is used per concept", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+
+  for (const label of [
+    "Add module", "Add timetable", "Open module", "Clear filters", "Clear selection",
+    "Delete timetable", "Export JSON", "Import JSON", "Find clash-free plans",
+    "Build exam-free plan", "Send suggestion", "Keyboard shortcuts",
+  ]) {
+    assert.ok(html.includes(`>${label}</button>`), `button label: ${label}`);
+  }
+  for (const old of [
+    ">Go to</button>", ">Add</button>", ">Export</button>", ">Import</button>",
+    ">Clear</button>", ">Clear Selection</button>", ">Delete Timetable</button>",
+    ">Send Suggestion</button>", ">Shortcuts</button>", ">Find Clash-Free Plans</button>",
+    ">Build No-Exam Plan</button>", ">Suggest</button>", "Current sem.",
+  ]) {
+    assert.ok(!html.includes(old), `old label removed: ${old}`);
+  }
+  assert.ok(html.includes('aria-controls="side-panel-suggest">Suggestions</button>'));
+  assert.match(html, /<h2>Clash-free plans<\/h2>/);
+  assert.match(html, /<h2>Compare selections<\/h2>/);
+  assert.ok(html.includes("<strong>Clash-free plans</strong>"));
+  assert.ok(html.includes("<strong>Build exam-free plan</strong>"));
+  assert.ok(!html.includes("Compare Plans") && !html.includes("Build No-Exam Plan"));
+
+  // Dynamic labels and slot wording follow the same terms.
+  assert.ok(app.includes('btn btn-secondary btn-compare-go'));
+  assert.ok(app.includes('btn btn-secondary bp-use'));
+  assert.ok(app.includes("Save the current selection in a slot, load it later, or compare slots."));
+  assert.ok(app.includes("Loaded slot ${slot} - offering picks re-solved clash-free."));
+  assert.ok(app.includes("Slot ${slot}"));
+  assert.ok(app.includes('aria-label="Empty slot ${slot}"'));
+  assert.ok(!app.includes("Loaded plan ${slot}"));
+  assert.ok(!app.includes("Compare plans - park"));
+  assert.ok(!app.includes("Clash-Free Plans. Change"));
+});
+
+test("one filled primary action is shipped in the markup and none is added dynamically", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const primaries = html.match(/class="btn btn-primary[^"]*"/g) || [];
+  assert.equal(primaries.length, 2, "only boot-retry and Find my best plan are filled primaries");
+  assert.match(html, /id="boot-retry" class="btn btn-primary hidden"/);
+  assert.match(html, /id="best-plan-btn" class="btn btn-primary grow"[^>]*>Find my best plan<\/button>/);
+  assert.ok(!/id="plan-btn" class="btn btn-primary/.test(html));
+  assert.ok(!/id="suggest-submit" class="btn btn-primary/.test(html));
+  assert.ok(!app.includes("btn-primary"), "no result/action template adds another filled primary");
+});
+
+test("related controls are grouped and heights, spacing and radii use the token layer", async () => {
+  const html = await read("index.html");
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const pages = await read("pages.css");
+
+  for (const label of ["Semester", "Kind", "Credits", "Level", "Code"]) {
+    assert.ok(html.includes(`<span class="filter-label" aria-hidden="true">${label}</span>`), label);
+  }
+  assert.equal((html.match(/class="tool-group"/g) || []).length, 2);
+  assert.ok(html.includes('aria-labelledby="tool-timetable-label"'));
+  assert.ok(html.includes('aria-labelledby="tool-selection-label"'));
+  assert.ok(html.includes('class="tt-actions-group" role="group" aria-label="Export and share"'));
+
+  assert.match(rule(ui, ".btn"), /min-height:\s*40px;/);
+  assert.match(rule(ui, ".btn"), /padding:\s*var\(--space-2\) var\(--space-3\);/);
+  assert.match(rule(ui, ".icon-btn"), /width:\s*40px;[^}]*height:\s*40px;/);
+  assert.match(rule(ui, ".ui-input"), /min-height:\s*40px;/);
+  assert.match(rule(ui, ".ui-dialog-close"), /width:\s*40px;[^}]*height:\s*40px;/);
+  assert.match(rule(ui, ".ui-tab"), /min-height:\s*40px;/);
+  assert.match(ui, /\.panel,\s*\n\.ui-card\s*\{[^}]*padding:\s*var\(--space-6\);/);
+  assert.match(rule(ui, ".panel-head"), /margin-bottom:\s*var\(--space-4\);[^}]*padding-bottom:\s*var\(--space-3\);/);
+  assert.match(rule(ui, ".masthead"), /padding:\s*var\(--space-7\) var\(--space-7\) var\(--space-6\);/);
+  assert.match(rule(ui, ".topbar-inner"), /gap:\s*var\(--space-4\);/);
+  assert.match(rule(ui, ".guide-grid"), /column-gap:\s*var\(--space-7\);/);
+
+  // The old one-off overrides are gone; every select trigger is 40px.
+  assert.ok(!css.includes("#best-plan-btn {"));
+  assert.ok(!css.includes(".plan-presets .btn {"));
+  assert.ok(!css.includes(".btn-compare-go {"));
+  assert.match(rule(css, ".timetable-tools > .glide-select .glide-select__trigger"), /height:\s*40px;/);
+  assert.match(rule(css, ".plan-controls > .glide-select .glide-select__trigger"), /height:\s*40px;/);
+  assert.match(rule(pages, ".doc-card"), /border-radius:\s*var\(--radius-panel\);/);
+  assert.match(rule(pages, ".doc-brand .brand-mark"), /border-radius:\s*var\(--radius-sm\);/);
+});
+
+test("nested cards are flattened and panel/overlay glows are removed", async () => {
+  const app = await read("app.js");
+  const ui = await read("ui.css");
+  assert.ok(app.includes('card.className = "course-card";'));
+  assert.ok(!app.includes('className = "course-card ui-card"'));
+
+  for (const selector of [".theme", ".course-card", ".offering", ".cmp-row", ".cb-cell"]) {
+    const block = rule(ui, selector);
+    assert.match(block, /border:\s*0;/, `${selector} has no box border`);
+    assert.match(block, /border-top:\s*1px solid var\(--border\);/, `${selector} is rule-separated`);
+    assert.match(block, /border-radius:\s*0;/, `${selector} is not a nested card`);
+    assert.match(block, /background:\s*transparent;/, `${selector} has no card fill`);
+  }
+  const planCard = /\.plan-item,\s*\n\.bp-card\s*\{([^}]*)\}/.exec(ui);
+  assert.ok(planCard, "plan results are flat rule-separated rows");
+  for (const [name, re] of [["box border", /border:\s*0;/], ["rule", /border-top:\s*1px solid var\(--border\);/], ["radius", /border-radius:\s*0;/], ["fill", /background:\s*transparent;/]]) {
+    assert.match(planCard[1], re, `plan results: ${name}`);
+  }
+
+  for (const selector of [".ui-dialog", ".ev-tooltip", ".glide-select__menu", ".ui-tabs-pill"]) {
+    assert.match(rule(ui, selector), /box-shadow:\s*none;/, `${selector} has no glow`);
+  }
+  assert.match(ui, /\.toast,\s*\n\.ui-toast\s*\{[^}]*box-shadow:\s*none;/);
+  const creditsBar = ui.slice(ui.indexOf("  .credits-bar {"), ui.indexOf("  .credits-bar.over"));
+  assert.match(creditsBar, /box-shadow:\s*none;/);
+});
+
+test("side-panel tabs and timing filters sync to the URL", async () => {
+  const app = await read("app.js");
+  const ui = await read("ui.js");
+  const pageUrl = app.slice(app.indexOf("function pageUrl()"), app.indexOf("function syncUrl()"));
+  assert.match(pageUrl, /ts:\s*timingFilter !== "all" \? timingFilter : ""/);
+  assert.match(pageUrl, /tab:\s*sideTabParam\(\)/);
+  const readParams = app.slice(app.indexOf("function readUrlParams()"), app.indexOf("CSNL programme credit rules"));
+  assert.match(readParams, /params\.get\("ts"\)/);
+  assert.match(readParams, /timingFilter = ts/);
+  assert.match(readParams, /params\.get\("tab"\)/);
+  assert.match(readParams, /initialSideTab = tab/);
+  assert.match(app, /root\.activateTab\(panelId\)/);
+  assert.match(app, /addEventListener\("csnl:tabchange", syncUrl\)/);
+  const chip = app.slice(app.indexOf('els.timingSummary.addEventListener("click"'), app.indexOf("// The filter row:"));
+  assert.match(chip, /renderTimingSummary\(\);\s*syncUrl\(\);/);
+  assert.match(ui, /new window\.CustomEvent\("csnl:tabchange"/);
+});
+
+test("there is one layout-matched skeleton for the five stream rows", async () => {
+  const html = await read("index.html");
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const raw = JSON.parse(await read("modules.json"));
+  const streams = raw.map((s) => s.theme);
+
+  assert.equal((html.match(/class="course-skeleton"/g) || []).length, 1);
+  const rows = [...html.matchAll(/<div class="sk-theme ui-skeleton"><span class="sk-line">([^<]+)<\/span><span class="sk-pill"><\/span><\/div>/g)].map((m) => m[1]);
+  assert.deepEqual(rows, streams, "skeleton rows name the same five streams so wrapping matches");
+  assert.equal(rows.length, 5);
+  assert.ok(!html.includes('class="course-skeleton ui-skeleton"'), "the wrapper does not add a second border");
+
+  const skTheme = rule(ui, ".sk-theme");
+  assert.match(skTheme, /border:\s*0;[^}]*border-top:\s*1px solid var\(--border\);[^}]*border-radius:\s*0;[^}]*background:\s*transparent;/);
+  assert.match(skTheme, /padding:\s*var\(--space-4\) var\(--space-2\);/);
+  assert.match(skTheme, /font-family:\s*var\(--font-display\);/);
+  assert.match(skTheme, /font-size:\s*19px;/);
+  assert.match(skTheme, /font-weight:\s*600;/);
+  assert.match(skTheme, /gap:\s*var\(--space-2\);/);
+  assert.match(rule(ui, ".sk-line"), /color:\s*transparent;/);
+  assert.match(ui, /@media \(max-width: 720px\)\s*\{\s*\.sk-line\s*\{[^}]*white-space:\s*normal;[^}]*line-height:\s*1\.3;/);
+  assert.ok(!css.includes(".sk-theme"), "skeleton styles live in ui.css only");
+  assert.ok(!css.includes("height: 57px") && !css.includes("height: 50px"), "no fixed skeleton-only heights");
+});
+
+test("dead CSS, decorative eyebrows and unused document-page imports are gone", async () => {
+  const css = await read("styles.css");
+  const ui = await read("ui.css");
+  const pages = await read("pages.css");
+  const html = await read("index.html");
+
+  assert.ok(!css.includes("--ease-standard: var(--ease-standard)"), "no self-referential token");
+  assert.ok(!css.includes("--bg: #f4f5f7"), "old blue light token layer removed");
+  assert.ok(!css.includes("#1d4ed8") && !css.includes("#60a5fa"), "old blue tokens removed");
+  assert.ok(!css.includes(".cp-meta") && !ui.includes(".cp-meta"), "unused cp-meta removed");
+  assert.ok(!rule(ui, ".credits-bar-label").includes("text-transform"));
+  assert.ok(!rule(pages, ".doc-facts .fact-label").includes("text-transform"));
+  assert.ok(!pages.includes("text-transform: uppercase"), "document fact labels are not eyebrows");
+
+  const docs = await Promise.all(["about.html", "contact.html", "privacy.html", "404.html"].map((f) => read(f)));
+  for (const [i, doc] of docs.entries()) {
+    assert.ok(!doc.includes("ui.js"), `document page ${i + 1} does not load unused ui.js`);
+    assert.ok(doc.includes("motion.js"), "document pages keep the motion reveal");
+  }
+  assert.ok(html.includes("ui.js"), "the picker still loads ui.js");
+});
