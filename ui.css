@@ -2775,30 +2775,44 @@ select.input {
 
 .boot-card {
   width: 100%;
-  max-width: 360px;
-  gap: 14px;
+  max-width: 420px;
+  gap: var(--space-3);
   align-items: center;
   text-align: center;
+  padding: var(--space-6);
+  background: var(--card);
+  color: var(--foreground);
+  border: var(--studio-outline-width) solid var(--studio-ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--studio-shadow);
 }
 
 .boot-mark {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: var(--accent-foreground);
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: var(--text-base);
-  box-shadow: none;
+  background: var(--studio-yellow);
+  color: var(--studio-yellow-ink);
+  border: var(--studio-outline-width) solid var(--studio-ink);
+  box-shadow: var(--studio-shadow-sm);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: var(--text-xl);
+  line-height: 1;
+  letter-spacing: 0.02em;
   animation: none;
 }
 
 .boot-title {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: var(--text-stat);
+  font-weight: 700;
+  line-height: 1.15;
   letter-spacing: -0.02em;
+  color: var(--foreground);
 }
 
 .boot-sub {
@@ -2813,7 +2827,8 @@ select.input {
 
 /* The bar, percentage and loading line share one narrow centered column. */
 .boot-meter {
-  width: min(100%, 280px);
+  width: 100%;
+  max-width: 320px;
   margin-top: var(--space-2);
   display: flex;
   flex-direction: column;
@@ -2823,8 +2838,9 @@ select.input {
 
 .boot-track {
   width: 100%;
-  height: 4px;
-  border-radius: var(--radius-xs);
+  height: 20px;
+  border: var(--studio-outline-width) solid var(--studio-ink);
+  border-radius: var(--radius-pill);
   background: var(--muted);
   margin-top: 0;
   overflow: hidden;
@@ -2832,27 +2848,40 @@ select.input {
 }
 
 .boot-fill {
-  border-radius: var(--radius-xs);
-  background: var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--studio-yellow);
+  box-shadow: inset calc(var(--studio-outline-width) * -1) 0 0 var(--studio-yellow-ink);
 }
 
 .boot-percent {
   position: static;
   transform: none;
-  background: transparent;
-  border: 0;
-  color: var(--text-2);
-  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1) var(--space-3);
+  background: var(--studio-yellow);
+  color: var(--studio-yellow-ink);
+  border: var(--studio-outline-width) solid var(--studio-ink);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--studio-shadow-sm);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.4;
-  padding: 0;
   text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .boot-count {
-  margin-top: 0;
+  margin: 0;
+  max-width: 300px;
   font-size: var(--text-xs);
+  line-height: 1.5;
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -4577,7 +4606,8 @@ body {
 [data-theme="dark"] .panel,
 [data-theme="dark"] .ui-card,
 [data-theme="dark"] .studio-side-card,
-[data-theme="dark"] .doc-card {
+[data-theme="dark"] .doc-card,
+[data-theme="dark"] .boot-card {
   box-shadow: var(--card-top-edge), var(--studio-shadow);
 }
 
@@ -4591,7 +4621,8 @@ body {
   :root:not([data-theme]) .panel,
   :root:not([data-theme]) .ui-card,
   :root:not([data-theme]) .studio-side-card,
-  :root:not([data-theme]) .doc-card {
+  :root:not([data-theme]) .doc-card,
+  :root:not([data-theme]) .boot-card {
     box-shadow: var(--card-top-edge), var(--studio-shadow);
   }
 

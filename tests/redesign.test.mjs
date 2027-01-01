@@ -239,6 +239,92 @@ test("the loading screen is one centered column", async () => {
   assert.match(css, /\.boot-count\s*\{[^}]*text-align:\s*center;/);
 });
 
+test("waiting screen: Studio card look, states and composited-only motion stay", async () => {
+  const html = await read("index.html");
+  const ui = await read("ui.css");
+  const css = await read("styles.css");
+  const app = await read("app.js");
+
+  // The waiting screen keeps every element and its copy.
+  for (const token of [
+    'id="boot-screen"', 'class="boot-card"', 'class="boot-mark"', 'class="boot-title"',
+    'id="boot-sub"', 'class="boot-meter"', 'class="boot-track"', 'id="boot-fill"',
+    'id="boot-percent"', 'id="boot-count-text"', 'id="boot-retry"',
+  ]) {
+    assert.ok(html.includes(token), `waiting screen keeps ${token}`);
+  }
+
+  const rule = (name) => {
+    const match = ui.match(new RegExp("\\." + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([\\s\\S]*?)\\n\\}"));
+    assert.ok(match, `.${name} rule exists`);
+    return match[1];
+  };
+
+  // Studio look: paper card, ink outline, hard offset shadow, yellow mark,
+  // heavy sans heading, yellow count pill and a dark-outlined track.
+  const card = rule("boot-card");
+  assert.match(card, /background:\s*var\(--card\);/);
+  assert.match(card, /border:\s*var\(--studio-outline-width\)\s+solid\s+var\(--studio-ink\);/);
+  assert.match(card, /border-radius:\s*var\(--radius-panel\);/);
+  assert.match(card, /box-shadow:\s*var\(--studio-shadow\);/);
+
+  const mark = rule("boot-mark");
+  assert.match(mark, /background:\s*var\(--studio-yellow\);/);
+  assert.match(mark, /color:\s*var\(--studio-yellow-ink\);/);
+  assert.match(mark, /border:\s*var\(--studio-outline-width\)\s+solid\s+var\(--studio-ink\);/);
+  assert.match(mark, /box-shadow:\s*var\(--studio-shadow-sm\);/);
+  assert.match(mark, /animation:\s*none;/);
+
+  const title = rule("boot-title");
+  assert.match(title, /font-family:\s*var\(--font-sans\);/);
+  assert.match(title, /font-weight:\s*700;/);
+  assert.match(title, /color:\s*var\(--foreground\);/);
+
+  const track = rule("boot-track");
+  assert.match(track, /border:\s*var\(--studio-outline-width\)\s+solid\s+var\(--studio-ink\);/);
+  assert.match(track, /background:\s*var\(--muted\);/);
+  assert.match(track, /border-radius:\s*var\(--radius-pill\);/);
+  assert.match(rule("boot-fill"), /background:\s*var\(--studio-yellow\);/);
+
+  const percent = rule("boot-percent");
+  assert.match(percent, /background:\s*var\(--studio-yellow\);/);
+  assert.match(percent, /color:\s*var\(--studio-yellow-ink\);/);
+  assert.match(percent, /border:\s*var\(--studio-outline-width\)\s+solid\s+var\(--studio-ink\);/);
+  assert.match(percent, /box-shadow:\s*var\(--studio-shadow-sm\);/);
+
+  const count = rule("boot-count");
+  assert.match(count, /font-size:\s*var\(--text-xs\);/);
+  assert.match(count, /color:\s*var\(--text-2\);/);
+  assert.ok(ui.includes('[data-theme="dark"] .boot-card {'), "dark theme keeps the Studio top edge on the card");
+  assert.ok(ui.includes(':root:not([data-theme]) .boot-card {'), "OS dark keeps the Studio top edge on the card");
+
+  // The live states still use real progress, real timings text and the retry.
+  assert.ok(app.includes('els.bootFill.style.width = `${pct}%`;'));
+  assert.ok(app.includes('els.bootPercent.textContent = `${done} / ${safeTotal}`;'));
+  assert.ok(app.includes('els.bootCountText.textContent = `Module list: ${safeTotal} module'));
+  assert.ok(app.includes('els.bootCountText.textContent = "Timings unavailable. Retry";'));
+  assert.ok(app.includes('els.bootCountText.classList.add("error");'));
+  assert.ok(app.includes('els.bootRetry.classList.remove("hidden");'));
+  assert.ok(app.includes('els.bootRetry.addEventListener("click", () => location.reload());'));
+
+  // F5 stays fixed: the boot fade is opacity only, the mark has no animation,
+  // and the waiting-screen style block adds no transition or keyframes.
+  const boot = css.match(/\.boot-screen\s*\{([\s\S]*?)\n\}/);
+  assert.ok(boot, "the boot screen rule exists");
+  const transition = boot[1].match(/transition:\s*([^;]+);/);
+  assert.equal(transition && transition[1].replace(/\s+/g, " ").trim(), "opacity 0.35s ease",
+    "the boot screen transitions opacity only");
+  const block = ui.slice(
+    ui.indexOf("/* --------------------------------------------------------- boot screen */"),
+    ui.indexOf("/* -------------------------------------------------------------- pages.css")
+  );
+  assert.ok(block.length > 0, "the Studio waiting-screen block exists");
+  const cleaned = block.replace(/\/\*[\s\S]*?\*\//g, "").replace(/animation:\s*none;/g, "");
+  assert.ok(!/(?:^|[\n;])\s*(?:transition|animation)\s*:/m.test(cleaned),
+    "the waiting-screen style block adds no transition or animation");
+  assert.ok(!/@keyframes/.test(block), "the waiting-screen style block adds no keyframes");
+});
+
 test("every page loads the new sheet and the shell caches the new files", async () => {
   for (const file of ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]) {
     const html = await read(file);
