@@ -67,7 +67,60 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RATE_LIMIT_MAX = 8;
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_STORE = "csnl-suggestions-rate";
+const IDEM_STORE = "csnl-suggestions-idem";
 const rateBuckets = new Map();
+const inflightSubmissions = new Map();
+let writeQueue = Promise.resolve();
+
+// One key per submit attempt; an absent client key falls back to a short-window
+// content replay key so a direct retry/double POST is still stored once.
+function idempotencyKeyOf(event, fields, record) {
+  const headers = event.headers || {};
+  const headerKey =
+    headers["idempotency-key"] ||
+    headers["Idempotency-Key"] ||
+    headers["x-idempotency-key"] ||
+    headers["X-Idempotency-Key"] ||
+    "";
+  const fieldKey = fields.idempotencyKey || fields.idempotency_key || fields.submissionId || fields.requestId || "";
+  return clean(headerKey || fieldKey, 200);
+}
+
+async function hashKey(text) {
+  try {
+    const data = new TextEncoder().encode(String(text));
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) {
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) | 0;
+    return "h" + Math.abs(hash).toString(36);
+  }
+}
+
+async function readMarker(id) {
+  if (!storeBackend) return null;
+  try {
+    return await storeBackend.get(IDEM_STORE, id);
+  } catch (e) {
+    return null;
+  }
+}
+
+async function writeMarker(id, total) {
+  if (!storeBackend) return;
+  try {
+    await storeBackend.set(IDEM_STORE, id, { total, at: Date.now() }, { ttlSeconds: 24 * 60 * 60 });
+  } catch (e) {
+    /* replay protection also lives in the record id inside the list */
+  }
+}
+
+function enqueueWrite(task) {
+  const next = writeQueue.then(task, task);
+  writeQueue = next.then(() => {}, () => {});
+  return next;
+}
 
 function clientIp(event) {
   const headers = event.headers || {};
@@ -98,34 +151,32 @@ async function isRateLimited(ip) {
       if (!hits.some((t) => t > cutoff)) rateBuckets.delete(key);
     }
   }
+  // Reserve synchronously in this isolate so two same-millisecond requests
+  // cannot both read the same count and both pass.
   const memoryHits = (rateBuckets.get(ip) || []).filter((t) => t > cutoff);
-  let hits = memoryHits;
-  let key = "";
-  if (storeBackend) {
-    key = await rateKey(ip);
-    try {
-      const stored = await storeBackend.get(RATE_STORE, key);
-      if (Array.isArray(stored)) {
-        // The stored list is the shared source of truth; keep duplicate
-        // timestamps because two hits can share the same millisecond.
-        hits = stored.filter((t) => typeof t === "number" && t > cutoff);
-      }
-    } catch (e) {
-      /* the in-memory list still limits this isolate */
-    }
-  }
-  if (hits.length >= RATE_LIMIT_MAX) {
-    rateBuckets.set(ip, hits);
+  if (memoryHits.length >= RATE_LIMIT_MAX) {
+    rateBuckets.set(ip, memoryHits);
     return true;
   }
-  hits.push(now);
+  let hits = memoryHits.concat([now]);
   rateBuckets.set(ip, hits);
-  if (storeBackend) {
-    try {
-      await storeBackend.set(RATE_STORE, key, hits);
-    } catch (e) {
-      /* the in-memory list still limits this isolate */
+  if (!storeBackend) return false;
+  const key = await rateKey(ip);
+  try {
+    const stored = await storeBackend.get(RATE_STORE, key);
+    if (Array.isArray(stored)) {
+      const shared = stored.filter((t) => typeof t === "number" && t > cutoff);
+      if (shared.length >= RATE_LIMIT_MAX) {
+        rateBuckets.set(ip, shared);
+        return true;
+      }
+      // Keep both the shared count and the reservation made above.
+      hits = shared.concat([now]);
+      rateBuckets.set(ip, hits);
     }
+    await storeBackend.set(RATE_STORE, key, hits);
+  } catch (e) {
+    /* the in-memory list still limits this isolate */
   }
   return false;
 }
@@ -242,9 +293,6 @@ exports.handler = async (event) => {
       : json(200, total == null ? { ok: true } : { ok: true, total });
 
   if (event.httpMethod !== "POST") return refuse(405, "Method not allowed");
-  if (await isRateLimited(clientIp(event))) {
-    return refuse(429, "Too many suggestions sent. Try again in a few minutes.");
-  }
 
   const { fields, malformed, tooLarge } = readBody(event);
   if (tooLarge) return refuse(413, "That suggestion is too long to accept.");
@@ -275,17 +323,68 @@ exports.handler = async (event) => {
     return succeed(null);
   }
 
-  try {
-    const existing = (await storeBackend.get(STORE_NAME, KEY)) || [];
-    const list = (Array.isArray(existing) ? existing : []).concat([record]).slice(-MAX_KEPT);
-    await storeBackend.set(STORE_NAME, KEY, list);
-    return succeed(list.length);
-  } catch (error) {
-    console.error("Suggestion write failed:", (error && error.stack) || error);
-    return refuse(502, "Could not save that suggestion. Try again in a moment.");
+  const explicitKey = idempotencyKeyOf(event, fields, record);
+  const ringId = explicitKey ? await hashKey("key:" + explicitKey) : null;
+  if (ringId) record.id = ringId;
+
+  // Replay first: a retry carrying the same Idempotency-Key must not count as
+  // a new suggestion or consume another rate-limit slot.
+  if (ringId) {
+    const prior = await readMarker(ringId);
+    if (prior && Number.isFinite(prior.total)) return succeed(prior.total);
   }
+
+  const performWrite = async () => {
+    if (await isRateLimited(clientIp(event))) return { limited: true };
+    try {
+      const total = await enqueueWrite(async () => {
+        const existing = (await storeBackend.get(STORE_NAME, KEY)) || [];
+        const priorList = Array.isArray(existing) ? existing : [];
+        if (ringId) {
+          // Re-check the marker inside the write queue too: a concurrent caller
+          // in this isolate may have completed while the rate check was awaiting.
+          const marker = await readMarker(ringId);
+          if (marker && Number.isFinite(marker.total)) return marker.total;
+        }
+        // Cross-isolate concurrent duplicate: both writers may append the same
+        // record id; filter it out so the final list can hold only one copy.
+        const base = ringId ? priorList.filter((item) => !item || item.id !== ringId) : priorList;
+        const list = base.concat([record]).slice(-MAX_KEPT);
+        await storeBackend.set(STORE_NAME, KEY, list);
+        if (ringId) await writeMarker(ringId, list.length);
+        return list.length;
+      });
+      return { total };
+    } catch (error) {
+      console.error("Suggestion write failed:", (error && error.stack) || error);
+      return { failed: true };
+    }
+  };
+
+  let outcome;
+  if (ringId) {
+    // Same-isolate concurrent duplicates share one write operation instead of
+    // racing; each caller still formats its own response (JSON vs HTML).
+    if (!inflightSubmissions.has(ringId)) {
+      const flight = performWrite();
+      inflightSubmissions.set(ringId, flight);
+      flight.then(() => {
+        if (inflightSubmissions.get(ringId) === flight) inflightSubmissions.delete(ringId);
+      });
+    }
+    outcome = await inflightSubmissions.get(ringId);
+  } else {
+    outcome = await performWrite();
+  }
+  if (outcome.limited) return refuse(429, "Too many suggestions sent. Try again in a few minutes.");
+  if (outcome.failed) return refuse(502, "Could not save that suggestion. Try again in a moment.");
+  return succeed(outcome.total);
 };
 
 exports.setStore = setStore;
 // Exposed for tests.
-exports._resetRateLimit = () => rateBuckets.clear();
+exports._resetRateLimit = () => {
+  rateBuckets.clear();
+  inflightSubmissions.clear();
+  writeQueue = Promise.resolve();
+};

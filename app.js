@@ -4715,8 +4715,15 @@ els.courseList.addEventListener("click", (e) => {
 // It used to be posted to "/" for the platform to intercept; nothing intercepts
 // "/" now, so the same URL is used by the deployed Worker and by
 // `node server.js` locally, and neither needs a form to be "detected" first.
+let suggestSubmitting = false;
+let suggestAttemptKey = null;
+function newSubmissionKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
 els.suggestForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (suggestSubmitting) return;
   if (!els.suggestText.value.trim()) {
     els.suggestError.textContent = "Write a suggestion before sending.";
     els.suggestError.hidden = false;
@@ -4733,18 +4740,26 @@ els.suggestForm.addEventListener("submit", async (e) => {
     return;
   }
   els.suggestError.hidden = true;
+  suggestSubmitting = true;
+  if (!suggestAttemptKey) suggestAttemptKey = newSubmissionKey();
   els.suggestSubmit.disabled = true;
-  els.suggestSubmit.textContent = "Sending…";
+  els.suggestSubmit.textContent = "Sending\u2026";
   try {
     // URL-encoded, which is the shape the endpoint reads (it also accepts JSON).
+    // The same Idempotency-Key travels on retries of this attempt, so a double
+    // submit or a response lost on the wire is stored once.
     const res = await fetch("/api/suggestions", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": suggestAttemptKey,
+      },
       body: new URLSearchParams(new FormData(els.suggestForm)).toString(),
     });
     // The endpoint answers JSON, and says why when it refuses one.
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { reason: payload.error });
+    suggestAttemptKey = null;
     els.suggestForm.reset();
     els.suggestDone.classList.remove("hidden");
   } catch (err) {
@@ -4755,12 +4770,16 @@ els.suggestForm.addEventListener("submit", async (e) => {
     els.suggestError.hidden = false;
     shakeError(els.suggestError);
   } finally {
+    suggestSubmitting = false;
     els.suggestSubmit.disabled = false;
     els.suggestSubmit.textContent = "Send suggestion";
   }
 });
 // hide the success note again once the visitor starts typing a new one
-els.suggestForm.addEventListener("input", () => els.suggestDone.classList.add("hidden"));
+els.suggestForm.addEventListener("input", () => {
+  suggestAttemptKey = null;
+  els.suggestDone.classList.add("hidden");
+});
 
 // The picker only offers modules from the CSNL streams list - drop anything
 // else (codes added before this restriction, stale cache entries, selections)
