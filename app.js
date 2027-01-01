@@ -68,6 +68,9 @@ let timingFilter = "all"; // "all" | "live" | "none" | "failed" | "examfree" - m
 let initialSideTab = ""; // side-panel tab read from ?tab=plans|saved|suggestions
 let listFilters = CSNLCore.defaultListFilters(); // semester, kind, credits, level, non-COMP filter row
 let viewTerm = "all"; // "all" | "1" | "2" - which semester the weekly grid shows
+let ttView = "week"; // "week" | "day" | "list" - Studio timetable view
+let ttDay = "Mon"; // day shown in the Studio Day view
+let clashCount = 0; // number of clashing class pairs in the weekly grid
 let examInfo = {}; // code -> { hasExam, label } - why a module is (not) exam-free
 let lastTimingsAt = null; // when the live timetable payload was generated (freshness stamp)
 let lastAssessAt = null; // when the exam map was generated (freshness stamp)
@@ -97,6 +100,7 @@ const els = {
   snapshotTotal: document.getElementById("snapshot-total"),
   snapshotLive: document.getElementById("snapshot-live"),
   snapshotNone: document.getElementById("snapshot-none"),
+  snapshotClashes: document.getElementById("snapshot-clashes"),
   snapshotSemester: document.getElementById("snapshot-semester"),
   snapshotUpdated: document.getElementById("snapshot-updated"),
   statusText: document.getElementById("status-text"),
@@ -159,6 +163,22 @@ const els = {
   bestPlanPassedNote: document.getElementById("best-plan-passed-note"),
   bestPlanPassedAdd: document.getElementById("best-plan-passed-add"),
   bestPlanPassedList: document.getElementById("best-plan-passed-list"),
+  heroCreditPillText: document.getElementById("hero-credit-pill-text"),
+  heroCreditPillTick: document.getElementById("hero-credit-pill-tick"),
+  heroSummary: document.getElementById("hero-summary"),
+  studioCreditsHeadingTotal: document.getElementById("studio-credits-heading-total"),
+  studioCreditsRing: document.getElementById("studio-credits-ring"),
+  studioCreditsStatus: document.getElementById("studio-credits-status"),
+  studioCreditsLine: document.getElementById("studio-credits-line"),
+  planHealth: document.getElementById("plan-health"),
+  topSearchBtn: document.getElementById("top-search-btn"),
+  topSearchLabel: document.getElementById("top-search-label"),
+  ttViewSelector: document.getElementById("tt-view-selector"),
+  ttDayPickWrap: document.getElementById("tt-day-pick-wrap"),
+  ttDaySelect: document.getElementById("tt-day-select"),
+  ttSemesterLabel: document.getElementById("tt-semester-label"),
+  timetableList: document.getElementById("timetable-list"),
+  mobileBestPlan: document.getElementById("studio-mobile-best-plan"),
   noTimesNotice: document.getElementById("no-times-notice"),
   noTimesNoticeText: document.getElementById("no-times-notice-text"),
   suggestForm: document.getElementById("suggest-form"),
@@ -947,9 +967,12 @@ function updateStatus() {
     els.snapshotTotal.textContent = String(total);
     els.snapshotLive.textContent = String(liveCount);
     els.snapshotNone.textContent = String(noTtCount);
+    if (els.snapshotClashes) els.snapshotClashes.textContent = String(clashCount);
     els.snapshotSemester.textContent = currentSem ? `Semester ${currentSem} now` : "Semester not set";
     els.snapshotUpdated.textContent = time;
   }
+  if (els.search && total) els.search.placeholder = `Search ${total} modules`;
+  if (els.topSearchLabel && total) els.topSearchLabel.textContent = `Search ${total} modules`;
 }
 
 function setLoadingStatus(text) {
@@ -1046,6 +1069,7 @@ function refreshUI() {
   renderCompare();
   renderDataFreshness();
   renderBestPlanSituation();
+  renderStudioCards();
 }
 
 // "How live is this data?" - one quiet line under the timetable footnote:
@@ -2018,12 +2042,14 @@ function renderSummary() {
   const credits = selectedCredits();
   for (const [code, keys] of byCode) {
     const data = live.get(code);
-    const detail = keys
-      .map((k) => {
-        const cls = data && data.classes ? data.classes.find((x) => offeringKey(x) === k) : null;
-        return cls ? `${cls.typeLabel} ${cls.day} ${cls.startTime}` : k ? k.split("|")[0] : "";
-      })
-      .join(", ");
+    const info = moduleInfo(code);
+    const classes = keys
+      .map((k) => (data && data.classes ? data.classes.find((x) => offeringKey(x) === k) : null))
+      .filter(Boolean);
+    const first = classes[0];
+    const detail = first
+      ? `${first.day} ${first.startTime}-${first.endTime}${first.location ? " · " + first.location : ""}${classes.length > 1 ? ` +${classes.length - 1} more` : ""}`
+      : (data && (!data.classes || !data.classes.length) ? "No class times yet" : "No class chosen yet");
     const item = document.createElement("div");
     item.className = "summary-item";
     // Swipe left for the remove action. The button keeps its handler; the
@@ -2031,10 +2057,14 @@ function renderSummary() {
     item.setAttribute("data-swipe-row", "");
     item.setAttribute("data-swipe-label", "Selection actions");
     item.innerHTML = `
-      <div>
-        <div class="s-code">${esc(moduleTitle(code))}</div>
-        <div class="s-detail">${esc(detail || (data && (!data.classes || !data.classes.length) ? "No class times yet" : "No class chosen yet"))}</div>
+      <div class="s-main">
+        <span class="s-code-chip">${esc(code)}</span>
+        <div class="s-text">
+          <div class="s-code">${esc(moduleTitle(code))}</div>
+          <div class="s-detail">${esc(detail)}</div>
+        </div>
       </div>
+      <span class="s-credits">${info && info.credits ? esc(String(info.credits)) + " cr" : ""}</span>
       <button class="s-x" data-code="${esc(code)}" title="Remove from selection" aria-label="Remove ${esc(moduleTitle(code))} from selection" data-swipe-action data-swipe-label="Remove" data-swipe-tone="danger">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -2080,6 +2110,86 @@ function renderSummary() {
   renderCreditsBreakdown();
   renderCreditProgress(credits);
   renderLevelChart();
+  renderStudioCards();
+}
+
+// Studio side cards and hero pill: every value comes from the real selection,
+// the real timetable clash check and the real exam check.
+function renderStudioCards() {
+  const sel = currentSelection();
+  const seen = new Set();
+  const codes = [];
+  let comp = 0;
+  let nonComp = 0;
+  let level3 = 0;
+  let allFive = true;
+  for (const s of sel) {
+    if (seen.has(s.code)) continue;
+    seen.add(s.code);
+    codes.push(s.code);
+    const info = moduleInfo(s.code);
+    if (!info || !info.credits) continue;
+    if (info.credits !== 5) allFive = false;
+    if (String(s.code).startsWith("COMP")) comp += info.credits;
+    else nonComp += info.credits;
+    if (moduleLevel(s.code) <= 3) level3 += info.credits;
+  }
+  const credits = selectedCredits();
+  const limits = CSNLCore.LIMITS;
+  const semNow = getCurrentSemester();
+  const termName = semNow === "1" ? "Autumn" : semNow === "2" ? "Spring" : "this semester";
+  const overCap = level3 > limits.maxLevel3 || nonComp > limits.maxNonComp;
+
+  if (els.snapshotClashes) els.snapshotClashes.textContent = String(clashCount);
+  if (els.heroCreditPillText) els.heroCreditPillText.textContent = `${credits} / 30 credits`;
+  if (els.heroCreditPillTick) els.heroCreditPillTick.hidden = credits < 30;
+  if (els.heroSummary) {
+    const semLabel = semNow ? `Semester ${semNow}` : "Semester";
+    const clashText = clashCount === 0 ? "zero clashes" : `${clashCount} clash${clashCount === 1 ? "" : "es"}`;
+    els.heroSummary.textContent = `${semLabel} · ${credits} credits chosen · ${clashText}. Real UCD classes, ready for your calendar.`;
+  }
+  if (els.studioCreditsHeadingTotal) els.studioCreditsHeadingTotal.textContent = `${credits} / 30 cr`;
+  if (els.studioCreditsRing) els.studioCreditsRing.textContent = String(credits);
+  if (els.studioCreditsStatus) {
+    els.studioCreditsStatus.textContent =
+      credits === 0 ? "No modules chosen"
+        : credits === 30 ? `Full-time ${termName}`
+          : credits > 30 ? `Overload · ${termName}`
+            : `Part-time ${termName}`;
+  }
+  if (els.studioCreditsLine) {
+    if (credits === 0) {
+      els.studioCreditsLine.textContent = "Pick 30 credits for a full-time semester.";
+    } else {
+      const count = codes.length;
+      const modText = allFive
+        ? `All ${count} module${count === 1 ? " is" : "s are"} 5 credits`
+        : `${count} module${count === 1 ? "" : "s"} selected`;
+      els.studioCreditsLine.textContent = `${modText} and ${overCap ? "go over a CSNL cap." : "fit every CSNL cap."}`;
+    }
+  }
+  if (els.planHealth) {
+    const clashOk = clashCount === 0;
+    const examCodes = codes.filter((code) => isExamModule(code, live.get(code)));
+    let examClass = "good";
+    let examText = "None selected";
+    if (!examMapLoaded) {
+      examClass = "neutral";
+      examText = "Checking UCD…";
+    } else if (examCodes.length) {
+      examClass = "bad";
+      examText = `${examCodes.join(", ")} ${examCodes.length === 1 ? "has" : "have"} a final exam`;
+    }
+    const row = (ok, label, value) =>
+      `<li class="studio-rule-row"><span class="studio-rule-icon ${ok === null ? "neutral" : ok ? "good" : "bad"}" aria-hidden="true">${ok === null ? "•" : ok ? "✓" : "!"}</span><span>${label}</span><span class="studio-rule-value">${esc(value)}</span></li>`;
+    els.planHealth.innerHTML = [
+      row(credits <= limits.taught, `${limits.taught} taught credits in the year`, `${credits} / ${limits.taught} cr`),
+      row(level3 <= limits.maxLevel3, "Level 3 or below", `${level3} / ${limits.maxLevel3} cr`),
+      row(nonComp <= limits.maxNonComp, "Non-COMP modules", `${nonComp} / ${limits.maxNonComp} cr`),
+      row(clashOk, "No timetable clashes", clashOk ? "0 clashes" : `${clashCount} clash${clashCount === 1 ? "" : "es"}`),
+      row(examClass === "neutral" ? null : examClass === "good", "Final exams", examText),
+    ].join("");
+  }
 }
 
 /* Credits by module level, in the Selection panel, as the design system's
@@ -2323,6 +2433,9 @@ function semTag(cls) {
 }
 
 function renderSemSelector() {
+  if (els.ttSemesterLabel) {
+    els.ttSemesterLabel.textContent = viewTerm === "all" ? "· All semesters" : viewTerm === "1" ? "· Semester 1" : "· Semester 2";
+  }
   if (!els.semSelector) return;
   for (const chip of els.semSelector.querySelectorAll("[data-sem]")) {
     const active = chip.dataset.sem === viewTerm;
@@ -2334,6 +2447,7 @@ function renderSemSelector() {
 function renderTimetable() {
   els.timetableEvents.innerHTML = "";
   let hasClash = false;
+  clashCount = 0;
   let hiddenBySem = 0;
   const events = [];
 
@@ -2358,13 +2472,18 @@ function renderTimetable() {
 
     const el = document.createElement("div");
     el.className = "timetable-event";
+    const isLecture = /lecture/i.test(cls.typeLabel || "");
+    const altPractical = !isLecture && (parseInt(hueFor(s.code), 10) || 0) % 2 === 0;
+    el.classList.add(isLecture ? "ev-lecture" : altPractical ? "ev-practical-alt" : "ev-practical");
     el.tabIndex = 0;
     el.style.top = `${top}px`;
     el.style.height = `${Math.max(height, 24)}px`;
     el.style.setProperty("--ev-hue", hueFor(s.code));
     el.innerHTML = `
-      <div class="ev-title">${esc(info.title)}</div>
-      <div class="ev-time">${esc(cls.typeLabel)} · ${esc(cls.startTime)}-${esc(cls.endTime)}${semTag(cls)}</div>
+      <div class="ev-time">${esc(cls.startTime)}-${esc(cls.endTime)}${semTag(cls)}</div>
+      <div class="ev-code">${esc(s.code)}</div>
+      <div class="ev-meta">${esc(cls.typeLabel)}${cls.location ? " · " + esc(cls.location) : ""}</div>
+      <span class="sr-only">${esc(info.title)}</span>
       ${evTooltipMarkup(info, data, cls, s.code)}
     `;
     const tip = el.querySelector(".ev-tooltip");
@@ -2498,6 +2617,7 @@ function renderTimetable() {
         continue;
       }
       hasClash = true;
+      clashCount++;
       events[i].el.classList.add("clash");
       events[j].el.classList.add("clash");
     }
@@ -2527,6 +2647,72 @@ function renderTimetable() {
     }
   }
   renderSemSelector();
+  renderTimetableList(events);
+  applyTimetableView();
+  renderStudioCards();
+}
+
+// Studio Day/List view uses the same real class rows as the weekly grid.
+function renderTimetableList(events) {
+  if (!els.timetableList) return;
+  const rows = events
+    .slice()
+    .sort((a, b) => a.dayIndex - b.dayIndex || a.start - b.start || a.order - b.order);
+  els.timetableList.dataset.all = "";
+  els.timetableList.innerHTML = "";
+  for (const ev of rows) {
+    const row = document.createElement("div");
+    row.className = "timetable-list-row";
+    row.setAttribute("role", "listitem");
+    row.dataset.day = DAYS[ev.dayIndex - 1] || "";
+    const info = moduleInfo(ev.code);
+    const room = ev.cls.location ? ` · ${ev.cls.location}` : "";
+    row.innerHTML = `
+      <span class="tt-list-time">${esc(ev.cls.day)} ${esc(ev.cls.startTime)}-${esc(ev.cls.endTime)}</span>
+      <span class="tt-list-code">${esc(ev.code)}</span>
+      <span class="tt-list-title">${esc((info && info.title) || ev.code)}</span>
+      <span class="tt-list-meta">${esc(ev.cls.typeLabel)}${esc(room)}</span>
+    `;
+    els.timetableList.appendChild(row);
+  }
+  if (!rows.length) {
+    const empty = document.createElement("p");
+    empty.className = "timetable-list-empty";
+    empty.textContent = "No selected classes have published timings for this view.";
+    els.timetableList.appendChild(empty);
+  }
+}
+
+function applyTimetableView() {
+  if (els.ttViewSelector) {
+    for (const btn of els.ttViewSelector.querySelectorAll("[data-tt-view]")) {
+      const active = btn.dataset.ttView === ttView;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    }
+  }
+  const isWeek = ttView === "week";
+  if (els.timetableWrap) els.timetableWrap.classList.toggle("hidden", !isWeek);
+  if (els.timetableEmpty) els.timetableEmpty.classList.toggle("hidden", !isWeek || !els.timetableEmpty.textContent);
+  if (els.timetableList) {
+    els.timetableList.classList.toggle("hidden", isWeek);
+    for (const row of els.timetableList.querySelectorAll(".timetable-list-row")) {
+      row.hidden = ttView === "day" && row.dataset.day !== ttDay;
+    }
+    const old = document.getElementById("tt-day-empty");
+    if (old) old.remove();
+    if (ttView === "day") {
+      const shown = els.timetableList.querySelectorAll(".timetable-list-row:not([hidden])").length;
+      if (!shown && !els.timetableList.querySelector(".timetable-list-empty")) {
+        const noDay = document.createElement("p");
+        noDay.className = "timetable-list-empty";
+        noDay.id = "tt-day-empty";
+        noDay.textContent = `No selected classes on ${ttDay} in this view.`;
+        els.timetableList.appendChild(noDay);
+      }
+    }
+  }
+  if (els.ttDayPickWrap) els.ttDayPickWrap.classList.toggle("hidden", ttView !== "day");
 }
 
 // Close any open event tooltip when tapping elsewhere on the page.
@@ -4173,6 +4359,40 @@ els.search.addEventListener("input", () => {
     syncUrl();
   });
 });
+
+// Studio topbar search pill jumps to the real module search and focuses it.
+if (els.topSearchBtn) {
+  els.topSearchBtn.addEventListener("click", () => {
+    const modules = document.getElementById("modules");
+    if (modules) modules.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    if (els.search) els.search.focus({ preventScroll: true });
+  });
+}
+
+// Studio Week / Day / List control for the real timetable events.
+if (els.ttViewSelector) {
+  els.ttViewSelector.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-tt-view]");
+    if (!btn) return;
+    ttView = btn.dataset.ttView;
+    applyTimetableView();
+  });
+}
+if (els.ttDaySelect) {
+  els.ttDaySelect.addEventListener("change", () => {
+    ttDay = els.ttDaySelect.value;
+    applyTimetableView();
+  });
+}
+
+// The sticky phone button runs the same real best-plan action and reveals it.
+if (els.mobileBestPlan) {
+  els.mobileBestPlan.addEventListener("click", () => {
+    const plan = document.getElementById("best-plan");
+    if (plan) plan.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    if (els.bestPlanBtn) els.bestPlanBtn.click();
+  });
+}
 
 els.courseList.addEventListener("change", (e) => {
   if (e.target.type === "checkbox" && e.target.dataset.code) {

@@ -577,8 +577,8 @@ test("the security header set and installable manifest match the live pages", as
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#101512");
-  assert.equal(manifest.background_color, "#101512");
+  assert.equal(manifest.theme_color, "#151410");
+  assert.equal(manifest.background_color, "#151410");
   for (const icon of ["icon.svg", "icon-192.png", "icon-512.png"]) {
     assert.ok(manifest.icons.some((i) => i.src === icon), `manifest lists ${icon}`);
     const bytes = await readFile(new URL(icon, ROOT));

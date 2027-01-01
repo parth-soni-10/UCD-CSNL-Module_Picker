@@ -372,7 +372,8 @@ test("every page carries the links and alternates its page-list entry names", as
 test("the ui.css phone block raises the interactive controls that styles.css cannot reach", async () => {
   const css = await read("ui.css");
   const marker = "@media screen and (max-width: 960px)";
-  const start = css.lastIndexOf(marker);
+  const finding = css.indexOf("/* Finding 35:");
+  const start = css.lastIndexOf(marker, finding);
   assert.ok(start > -1, "ui.css must keep the phone media block");
   const open = css.indexOf("{", start);
   let depth = 0;
@@ -636,12 +637,12 @@ test("UI quality pass: empty combobox is an option, icons share stroke 2 and lon
 test("audit3: the h1 reads as one sentence with a space before the second line", async () => {
   const html = await read("index.html");
   const h1 = html.match(/<h1 id="masthead-title"[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
-  assert.equal(h1.replace(/\s+/g, " ").trim(), "A week that fits, before you register.");
+  assert.equal(h1.replace(/\s+/g, " ").trim(), "Make this week yours.");
 });
 
 test("audit3: the module panel explains the no-JavaScript state", async () => {
   const html = await read("index.html");
-  const panel = html.slice(html.indexOf('<section class="col-modules">'), html.indexOf("<!-- Sidebar -->"));
+  const panel = html.slice(html.indexOf('<section id="modules" class="col-modules">'), html.indexOf("<!-- Sidebar -->"));
   assert.match(panel, /<noscript>\s*<p class="noscript-note">[^<]*JavaScript[^<]*<\/p>\s*<\/noscript>/);
   assert.match(await read("styles.css"), /\n\.noscript-note\s*\{[^}]*border:\s*1px dashed/);
 });

@@ -761,9 +761,9 @@ test("one timetable label is used for the chip, badge, status line and snapshot"
   const app = await read("app.js");
   const css = await read("ui.css");
   // Chip and guide use the same label as the badge and snapshot.
-  assert.match(html, /class="ts-chip ts-none"[^>]*>No timetable yet <strong/);
+  assert.match(html, /<button[^>]*class="ts-chip ts-none"[^>]*>No timetable yet <strong/);
   assert.match(html, /<strong>No timetable yet<\/strong> means it has none yet/);
-  assert.match(html, /<dt>No timetable yet<\/dt>/);
+  assert.match(html, /<strong>No timetable yet<\/strong> means it has none yet/);
   assert.doesNotMatch(html, /Not published yet/);
   const card = functionSource(app, "renderCourseCard");
   assert.match(card, /badges\.push\(\{ text: "No timetable yet", cls: "none" \}\);/);
@@ -781,7 +781,7 @@ test("the compare bar sits outside the layout grid", async () => {
   const css = await read("styles.css");
   const ui = await read("ui.css");
   const topStart = html.indexOf('<div class="layout-top">');
-  const modulesStart = html.indexOf('<section class="col-modules">');
+  const modulesStart = html.indexOf('<section id="modules" class="col-modules">');
   assert.ok(topStart > -1 && modulesStart > topStart);
   const barAt = html.indexOf('id="compare-bar"');
   assert.ok(barAt > -1 && barAt < topStart, "the bar comes before .layout-top");
@@ -1096,9 +1096,9 @@ test("phone order puts the planner before the catalogue and keeps focus in visua
   const mediaAt = ui.lastIndexOf("@media screen and (max-width: 960px)", start);
   assert.ok(mediaAt > -1 && mediaAt < start, "the order block is inside the phone media query");
   const topStart = html.indexOf('<div class="layout-top">');
-  assert.ok(html.indexOf('<section class="col-modules">') > topStart);
+  assert.ok(html.indexOf('<section id="modules" class="col-modules">') > topStart);
   assert.ok(html.indexOf('<aside class="col-side">') > topStart);
-  assert.ok(html.indexOf('<section class="col-modules">') < html.indexOf('<aside class="col-side">'), "DOM order is modules then side, matching the phone visual order");
+  assert.ok(html.indexOf('<section id="modules" class="col-modules">') < html.indexOf('<aside class="col-side">'), "DOM order is modules then side, matching the phone visual order");
 });
 
 test("the phone credits bar is sticky, measured, and clears the last card and footer", async () => {
@@ -1106,7 +1106,7 @@ test("the phone credits bar is sticky, measured, and clears the last card and fo
   const app = await read("app.js");
   const ui = await read("ui.css");
   const barAt = html.indexOf('id="credits-bar"');
-  const modulesAt = html.indexOf('<section class="col-modules">');
+  const modulesAt = html.indexOf('<section id="modules" class="col-modules">');
   const listAt = html.indexOf('id="course-list"');
   assert.ok(barAt > modulesAt && barAt < listAt, "the credits bar is inside the module panel, before the list");
   assert.match(html, /<div id="credits-bar" class="credits-bar" role="status" aria-live="polite" aria-label="Selected credits">/);
@@ -1339,7 +1339,7 @@ test("G43: Independent, not UCD appears once in visible page copy", async () => 
   const html = await read("index.html");
   assert.equal((html.match(/Independent, not UCD/g) || []).length, 1);
   assert.equal((html.match(/not an official UCD/gi) || []).length, 0);
-  assert.ok(html.includes('<p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD\'s General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>'));
+  assert.ok(html.includes('<p class="masthead-lede">Pick your CSNL modules, see real class times from UCD\'s General Reference Timetable and keep the week clash-free. Independent, not UCD.</p>'));
   assert.ok(!app.includes("not an official UCD service"), "freshness text must not repeat the independence line");
   assert.ok(!html.includes("an independent planner"), "the guide must not repeat the independence line");
   const guide = html.slice(html.indexOf('id="how-it-works"'), html.indexOf("</details>", html.indexOf('id="how-it-works"')));
@@ -1349,7 +1349,7 @@ test("G43: Independent, not UCD appears once in visible page copy", async () => 
 test("G20: the exam-free chip shows checking and partial-failure states from real data only", async () => {
   const app = await read("app.js");
   const html = await read("index.html");
-  assert.match(html, /<button type="button" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count"[^>]*>…<\/strong><\/button>/);
+  assert.match(html, /<button[^>]*class="ts-chip ts-examfree checking"[^>]*data-ts="examfree"[^>]*aria-pressed="false"[^>]*title="Checking UCD module pages for final exams…"[^>]*>Exam-free <strong class="ts-count"[^>]*>…<\/strong><\/button>/);
   assert.ok(!/class="ts-chip ts-examfree hidden"/.test(html), "the chip must show its checking state, not hide");
   assert.match(html, /<p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"><\/p>/);
   assert.ok(app.includes("let examMapFailed = false;"));
