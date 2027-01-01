@@ -671,11 +671,6 @@ a {
   text-wrap: balance;
 }
 
-.masthead-title span {
-  display: block;
-  color: var(--text-2);
-}
-
 .masthead-lede {
   margin: var(--space-1) 0 0;
   max-width: 62ch;
@@ -759,18 +754,15 @@ a {
   white-space: nowrap;
 }
 
-.badge.live,
-.badge.core {
+.badge.live {
   background: var(--accent-soft);
   color: var(--accent);
 }
 
-[data-theme="dark"] .badge.live,
-[data-theme="dark"] .badge.core {
+[data-theme="dark"] .badge.live {
   color: var(--accent);
 }
 
-.badge.optional,
 .badge.prereq {
   background: var(--secondary);
   color: var(--text-2);
@@ -807,7 +799,6 @@ a {
   margin-top: var(--space-2);
 }
 
-.ui-label:first-of-type,
 .suggest-label:first-of-type {
   margin-top: 0;
 }
@@ -883,8 +874,7 @@ select.input {
   padding-right: 30px;
 }
 
-.glide-select,
-.glide-select.ui-select {
+.glide-select {
   --gs-surface: var(--card);
   --gs-highlight: var(--secondary);
   --gs-text: var(--foreground);
@@ -2911,12 +2901,6 @@ select.input {
   font-size: 25px;
   font-weight: 600;
   letter-spacing: -0.015em;
-}
-
-.doc-card h3 {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 600;
 }
 
 .doc-card p,

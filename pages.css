@@ -111,11 +111,6 @@
   margin-top: var(--space-7);
 }
 
-.doc-card h3 {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: 14.5px;
-}
-
 .doc-card p,
 .doc-card li {
   color: var(--text-2);
