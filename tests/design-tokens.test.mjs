@@ -136,7 +136,7 @@ test("the design tokens cover the Material 3 roles and DESIGN.md names the token
     assert.ok(design.includes(token), `DESIGN.md names ${token}`);
   }
   assert.match(ui, /:root\s*\{[\s\S]*--radius-xs:\s*4px;[\s\S]*--space-1:\s*4px;[\s\S]*--text-xs:\s*12px;/);
-  assert.match(ui, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#141613;/);
+  assert.match(ui, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#101512;/);
   assert.match(ui, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
 });
 

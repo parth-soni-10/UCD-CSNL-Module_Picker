@@ -33,7 +33,7 @@ test("ui.css defines the semantic tokens in light, explicit dark and OS dark", a
     assert.ok(count >= 3, `${role} must be defined for light, explicit dark and OS dark (found ${count})`);
   }
   assert.match(css, /--radius:\s*0\.625rem/);
-  assert.match(css, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#141613/);
+  assert.match(css, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#101512/);
   assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
   assert.match(css, /--radius:\s*0\.625rem/);
 });
@@ -209,7 +209,7 @@ test("every page loads the new sheet and the shell caches the new files", async 
     assert.ok(html.includes("ui.css"), `${file} loads ui.css`);
     assert.ok(html.includes("ui.js"), `${file} loads ui.js`);
     assert.ok(html.includes("#f3f0e8"), `${file} light theme-color`);
-    assert.ok(html.includes("#141613"), `${file} dark theme-color`);
+    assert.ok(html.includes("#101512"), `${file} dark theme-color`);
     assert.ok(html.includes("Newsreader-SemiBold.woff2"), `${file} preloads or names the display font`);
   }
   for (const asset of ["/ui.css", "/ui.js", "/fonts/Newsreader-SemiBold.woff2"]) {
@@ -221,6 +221,20 @@ test("every page loads the new sheet and the shell caches the new files", async 
   for (const match of fontCss.matchAll(/url\("([^"]+\.woff2)"\)/g)) {
     const path = "/" + match[1].replace(/^\.?\/+/, "");
     assert.ok(site.SHELL_ASSETS.includes(path), `ui.css loads ${path} and the shell caches it`);
+  }
+});
+
+test("the dark finish lifts popovers, dims the nav and adds a light card edge", async () => {
+  const css = await read("ui.css");
+  assert.match(css, /--nav-bg:\s*#0b100d;/);
+  assert.match(css, /--card-edge:\s*#465046;/);
+  assert.match(css, /--popover:\s*#232b24;/);
+  assert.match(css, /--foreground:\s*#e8e5dc;/);
+  assert.match(css, /\.topbar\s*\{\s*background:\s*var\(--nav-bg\);/);
+  assert.match(css, /\.ui-card\s*\{[^}]*border-top-color:\s*var\(--card-edge\);/);
+  assert.match(css, /\.ui-dialog\s*\{[^}]*background:\s*var\(--popover\);/);
+  for (const selector of ['[data-theme="dark"] .im-menu', '[data-theme="dark"] img']) {
+    assert.ok(css.includes(selector), `dark finish styles ${selector}`);
   }
 });
 
