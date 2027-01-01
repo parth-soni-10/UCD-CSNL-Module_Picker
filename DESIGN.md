@@ -19,11 +19,11 @@ values. `styles.css` still carries an older blue-token layer that `ui.css` shado
 | Type scale | `ui.css:99-105` | `--text-xs 12px`, `--text-sm 12.5px`, `--text-md 13px`, `--text-base 14px`, `--text-lg 15px`, `--text-xl 18px`, `--text-2xl 20px` |
 | Motion | `ui.css:107-117` | `--motion-press 100ms`, `--motion-quick 140ms`, `--motion-fast 180ms`, `--motion-base 220ms`, `--motion-slow 280ms`, `--motion-reveal 420ms`, `--motion-count 520ms`, `--ease-out/--ease-standard cubic-bezier(0.23,1,0.32,1)`, `--ease-in-out cubic-bezier(0.77,0,0.175,1)` |
 | Fonts | `ui.css:119-121` | `--font-sans` Geist, `--font-mono` Geist (same stack; tabular numbers), `--font-display` Newsreader |
-| Explicit dark theme | `ui.css:124-176` | `--background #141613`, `--foreground #eeece3`, `--card/--popover #1b1e1a`, `--primary/--accent/--ring #8ac7ad`, `--primary-foreground/--accent-foreground #0e1a14`, `--secondary #242821`, `--muted #2b3028`, `--muted-foreground #b2b8ab`, `--destructive #f09685`, `--destructive-foreground #1c0d0a`, `--border #363c33`, `--input #596052`, `--border-strong #7a8272`, `--warn #e3c57f`, `--ok #8ac7ad`, `--shadow none` |
-| OS dark preference (no-JS/document pages) | `ui.css:178-238` | Mirrors the explicit dark roles above under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
+| Explicit dark theme | `ui.css:126-179` | `--background #101512`, `--foreground #e8e5dc`, `--card #171d19`, `--popover #232b24`, `--primary/--accent/--ring #84bda4`, `--primary-foreground/--accent-foreground #0c1712`, `--secondary #202720`, `--muted #273029`, `--muted-foreground #aeb6aa`, `--destructive #e28f7f`, `--destructive-foreground #1a0d0a`, `--border #333b34`, `--input #535f55`, `--border-strong #747d70`, `--warn #dcc183`, `--ok #84bda4`, `--nav-bg #0b100d`, `--card-edge #465046`, `--shadow none` |
+| OS dark preference (no-JS/document pages) | `ui.css:182-236` | Mirrors the explicit dark roles above under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
 
 The page's `<meta name="theme-color">` values in `index.html:7-8` (`#f3f0e8` light,
-`#141613` dark) match `--background` in both themes.
+`#101512` dark) match `--background` in both themes.
 
 ### Material 3 role mapping
 
