@@ -268,15 +268,6 @@ body {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.brand h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -1020,16 +1011,6 @@ body {
 .badge.live {
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.badge.core {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.badge.optional {
-  background: var(--surface-3);
-  color: var(--text-2);
 }
 
 .card-desc {
@@ -2409,16 +2390,6 @@ body {
   --ss-track-on: var(--accent);
   --ss-thumb-color: var(--card);
 }
-/* Number field: the kit turns it into a text field to keep half-typed values
-   ("1.", "-") alive, so the host styles its class rather than its type. */
-.pref input[type="number"] {
-  width: 46px;
-  padding: 3px 6px;
-  font-size: var(--text-xs);
-  /* inputs do not inherit text colour from their label */
-  color: var(--text);
-}
-
 /* Theme completion meter */
 .theme-meter {
   font-size: var(--text-xs);
@@ -2885,9 +2856,6 @@ body {
   .topbar-inner {
     flex-direction: column;
     align-items: stretch;
-  }
-  .brand h1 {
-    font-size: var(--text-lg);
   }
   .brand-mark {
     width: 34px;
@@ -3615,10 +3583,7 @@ body {
   }
 }
 
-/* Batch E: readable level and non-COMP badges on cards */
-.badge.level {
-  font-variant-numeric: tabular-nums;
-}
+/* Batch E: readable non-COMP badges on cards */
 .badge.nc {
   color: var(--warn, var(--legacy-7c4a03));
   background: var(--warn-soft, var(--legacy-fffbeb));

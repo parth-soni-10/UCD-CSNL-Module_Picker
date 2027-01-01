@@ -201,6 +201,35 @@ test("dead CSS, decorative eyebrows and unused document-page imports are gone", 
   assert.ok(html.includes("ui.js"), "the picker still loads ui.js");
 });
 
+test("audit F4: stale site selectors stay removed", async () => {
+  const css = await read("styles.css");
+  const ui = await read("ui.css");
+  const pages = await read("pages.css");
+  const removed = [
+    ["styles.css", css, [
+      ".brand h1",
+      '.pref input[type="number"]',
+      ".badge.core",
+      ".badge.optional",
+      ".badge.level",
+    ]],
+    ["ui.css", ui, [
+      ".masthead-title span",
+      ".doc-card h3",
+      ".badge.core",
+      ".badge.optional",
+      ".glide-select.ui-select",
+      ".ui-label:first-of-type",
+    ]],
+    ["pages.css", pages, [".doc-card h3"]],
+  ];
+  for (const [name, text, selectors] of removed) {
+    for (const selector of selectors) {
+      assert.ok(!text.includes(selector), `${name} must not bring back unused selector ${selector}`);
+    }
+  }
+});
+
 test("UI icons use one size token and one stroke width", async () => {
   const ui = await read("ui.css");
   const css = await read("styles.css");
