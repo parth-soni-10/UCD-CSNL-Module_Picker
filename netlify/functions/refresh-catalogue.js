@@ -62,9 +62,15 @@ exports.handler = async (event) => {
 
   const now = Date.now();
   const last = await readLast();
-  if (now - last < REFRESH_MIN_INTERVAL_MS) {
-    return guard.tooMany(Math.ceil((REFRESH_MIN_INTERVAL_MS - (now - last)) / 1000));
+  // Another request in this isolate may have reserved the slot while readLast
+  // was awaiting the store. Re-check the in-memory value and reserve `lastRun`
+  // synchronously before the next await so two same-millisecond calls cannot
+  // both start a refresh pass.
+  const latest = Math.max(last, lastRun);
+  if (latest && now - latest < REFRESH_MIN_INTERVAL_MS) {
+    return guard.tooMany(Math.ceil((REFRESH_MIN_INTERVAL_MS - (now - latest)) / 1000));
   }
+  lastRun = now;
   await writeLast(now);
 
   let catalogueOk = true;
