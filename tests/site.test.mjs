@@ -339,6 +339,61 @@ test("the tablet and phone controls keep a 44px minimum tap target", async () =>
   assert.match(rules.find((rule) => rule.selector === '.stp[data-stp-size="sm"]')?.body || "", /--stp-btn:\s*44px/);
 });
 
+test("the eight phone/tablet side-tab and timetable controls keep a 44px hit area", async () => {
+  const html = await read("index.html");
+  const tabs = ["side-tab-selection", "side-tab-plans", "side-tab-compare", "side-tab-suggest"];
+  const buttons = ["shortcuts-btn", "ics-btn", "share-btn", "print-btn"];
+  const sideTabs = html.slice(html.indexOf('class="side-tabs"'), html.indexOf('id="side-panel-selection"'));
+  for (const id of tabs) {
+    const tag = new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(html)?.[0] || "";
+    assert.match(tag, /class="[^"]*\bui-tab\b/, `${id} must keep the ui-tab class`);
+    assert.ok(sideTabs.includes(`id="${id}"`), `${id} must sit inside .side-tabs`);
+  }
+  const ttActions = html.slice(html.indexOf('class="tt-actions"'), html.indexOf('id="sem-selector"'));
+  for (const id of buttons) {
+    const tag = new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(html)?.[0] || "";
+    assert.match(tag, /class="[^"]*\bbtn\b/, `${id} must keep the btn class`);
+    assert.ok(ttActions.includes(`id="${id}"`), `${id} must sit inside .tt-actions`);
+  }
+
+  const css = await read("ui.css");
+  const selectorAt = css.indexOf(".col-side .ui-tab::after");
+  assert.ok(selectorAt > -1, "ui.css must define the side-tab hit area");
+  const mediaAt = css.lastIndexOf("@media screen and (max-width: 960px)", selectorAt);
+  assert.ok(mediaAt > -1, "the hit-area rules must sit in the <=960px media query");
+  const bodyStart = css.indexOf("{", mediaAt);
+  let depth = 0;
+  let end = -1;
+  for (let i = bodyStart; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  assert.ok(end > bodyStart, "the hit-area media query must close");
+  const clean = css.slice(bodyStart + 1, end).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [];
+  for (const match of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const selector of match[1].split(",")) rules.push({ selector: selector.trim(), body: match[2] });
+  }
+  const bodyFor = (selector) => rules.filter((rule) => rule.selector === selector).map((rule) => rule.body).join(";");
+  for (const selector of [".col-side .ui-tab", ".tt-actions .btn"]) {
+    assert.match(bodyFor(selector), /position:\s*relative/, `${selector} must anchor its hit area`);
+  }
+  for (const selector of [".col-side .ui-tab::after", ".tt-actions .btn::after"]) {
+    const body = bodyFor(selector);
+    assert.match(body, /content:\s*""/, `${selector} must generate an invisible hit area`);
+    assert.match(body, /position:\s*absolute/, `${selector} must be positioned`);
+    assert.match(body, /left:\s*0/, `${selector} must cover the full width from the left`);
+    assert.match(body, /right:\s*0/, `${selector} must cover the full width from the right`);
+    assert.match(body, /top:\s*50%/, `${selector} must be centered vertically`);
+    assert.match(body, /transform:\s*translateY\(-50%\)/, `${selector} must be centered vertically`);
+    const height = Number((/height:\s*([0-9.]+)px/.exec(body) || [])[1] || 0);
+    assert.ok(height >= 44, `${selector} must give at least a 44px tall hit area, got ${height}px`);
+  }
+});
+
 test("every page carries the links and alternates its page-list entry names", async () => {
   const routed = site.PAGES.filter((page) => page.path !== null);
   for (const page of routed) {

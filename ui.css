@@ -4617,3 +4617,23 @@ body {
     box-shadow: var(--card-top-edge), var(--studio-shadow-sm);
   }
 }
+
+/* Finding 3: these eight phone/tablet controls keep their visible 36px box,
+   and gain a transparent 44px-tall hit area centered on it (4px above and
+   below). This block sits last so it wins over the later base rules. */
+@media screen and (max-width: 960px) {
+  .col-side .ui-tab,
+  .tt-actions .btn {
+    position: relative;
+  }
+  .col-side .ui-tab::after,
+  .tt-actions .btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
