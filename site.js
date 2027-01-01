@@ -86,7 +86,7 @@
   // script, icon, manifest and font the shell page loads. The pages come from
   // PAGES above; app.js is added with the page's version stamp by sw.js.
   var SHELL_ASSETS = [
-    "/glide-select.css?v=8b209fc4a4",
+    "/glide-select.css?v=de6587b719",
     "/jelly-radio.css?v=048a6647f1",
     "/analytics-chart.css?v=f6482bc813",
     "/rubber-segment.css?v=35aaa820c9",
@@ -98,7 +98,7 @@
     "/stepper.css?v=19605c2be2",
     "/inline-menu.css?v=6db27ccfcd",
     "/switch-mode.css?v=cbe936680b",
-    "/styles.css?v=0b49ab3784",
+    "/styles.css?v=d0d9d5357b",
     "/pages.css?v=06087650dc",
     "/ui.css?v=0793af169f",
     "/glide-select.js?v=4251602ddd",

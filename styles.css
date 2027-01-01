@@ -1938,7 +1938,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: var(--space-5);
-  transition: opacity 0.35s ease, visibility 0.35s ease;
+  transition: opacity 0.35s ease, visibility 0s linear 0.35s;
 }
 
 .boot-screen.done {
@@ -2775,6 +2775,11 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  /* The delayed visibility switch is only for the 350ms fade; with reduced
+     motion the loader still hides at once instead of waiting 350ms. */
+  .boot-screen {
+    transition-delay: 0s !important;
   }
   .status-text.scroll {
     -webkit-mask-image: none;

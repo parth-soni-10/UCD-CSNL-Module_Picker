@@ -79,6 +79,9 @@
   pointer-events: none !important;
   clip-path: inset(50%) !important;
   overflow: hidden !important;
+  /* The native select is visually hidden; do not run .input's border-colour
+     transition when GlideSelect adds this class. */
+  transition: none !important;
 }
 
 .glide-select__trigger {
