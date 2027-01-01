@@ -2146,7 +2146,7 @@ function renderStudioCards() {
   if (els.heroSummary) {
     const semLabel = semNow ? `Semester ${semNow}` : "Semester";
     const clashText = clashCount === 0 ? "zero clashes" : `${clashCount} clash${clashCount === 1 ? "" : "es"}`;
-    els.heroSummary.textContent = `${semLabel} · ${credits} credits chosen · ${clashText}. Real UCD classes, ready for your calendar.`;
+    els.heroSummary.textContent = `${semLabel} · ${credits} credits chosen · ${clashText}`;
   }
   if (els.studioCreditsHeadingTotal) els.studioCreditsHeadingTotal.textContent = `${credits} / 30 cr`;
   if (els.studioCreditsRing) els.studioCreditsRing.textContent = String(credits);
@@ -2181,7 +2181,7 @@ function renderStudioCards() {
       examText = `${examCodes.join(", ")} ${examCodes.length === 1 ? "has" : "have"} a final exam`;
     }
     const row = (ok, label, value) =>
-      `<li class="studio-rule-row"><span class="studio-rule-icon ${ok === null ? "neutral" : ok ? "good" : "bad"}" aria-hidden="true">${ok === null ? "•" : ok ? "✓" : "!"}</span><span>${label}</span><span class="studio-rule-value">${esc(value)}</span></li>`;
+      `<li class="studio-rule-row"><span class="studio-rule-label">${ok === false ? '<span class="studio-rule-icon bad" aria-hidden="true">!</span>' : ""}${label}</span><span class="studio-rule-value">${esc(value)}</span></li>`;
     els.planHealth.innerHTML = [
       row(credits <= limits.taught, `${limits.taught} taught credits in the year`, `${credits} / ${limits.taught} cr`),
       row(level3 <= limits.maxLevel3, "Level 3 or below", `${level3} / ${limits.maxLevel3} cr`),

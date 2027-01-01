@@ -1656,13 +1656,6 @@ body {
   border: 2px solid var(--danger-bright) !important;
 }
 
-.timetable-event .ev-title {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .timetable-event .ev-time {
   opacity: 0.85;
   font-family: var(--font-mono);

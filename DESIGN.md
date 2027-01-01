@@ -81,9 +81,6 @@ manifest uses `#151410` for `background_color` and `theme_color`.
 
 ## Known gaps (allowlisted in `tests/design-token-allowlist.json`)
 
-- **Shadowed legacy token layer** — `styles.css` still defines an older blue token
-  set that `ui.css` overrides because it loads later. No live page loses the
-  effective Studio values; the duplicate layer should be deleted in a later cleanup.
 - **Raw colours outside the token layer** — colour declarations are guarded to
   zero allowlist entries; if a legacy component file still has a raw colour it is
   fixed with a token. The colour allowlist must stay empty.
