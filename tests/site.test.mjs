@@ -698,7 +698,7 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
     assert.doesNotMatch(text, /border-left-(?:width|color)/, `${name} has a left-border accent override`);
   }
   assert.match(ui, /\.card-note\s*\{[^}]*border:\s*1px solid var\(--border\)/);
-  assert.match(ui, /\.timetable-event\s*\{[^}]*border:\s*1px solid hsl/);
+  assert.match(ui, /\.timetable-event\s*\{[^}]*--ev-lt-line:\s*hsl\(var\(--ev-hue\) 28% 82%\);[^}]*border:\s*1px solid var\(--ev-lt-line\)/);
   assert.match(ui, /\.doc-card \.doc-note\s*\{[^}]*border:\s*1px solid var\(--border\)/);
 
   // 2 and 4. Extra text and plain copy.
@@ -738,9 +738,9 @@ test("audit5: 10-point UI check holds: no coloured left borders, plain copy, exc
   assert.doesNotMatch(ui, /\.plan-badge\s*\{[^}]*background:/);
   assert.doesNotMatch(css, /\.plan-badge\s*\{[^}]*background:/);
 
-  // 7. No layout shift: the desktop status box has a fixed width, and the
-  // best-plan situation line reserves its height before JavaScript fills it.
-  assert.match(ui, /@media \(min-width:\s*961px\)\s*\{[\s\S]*?\.topbar-actions \.status-pill\s*\{[^}]*width:\s*380px;/);
+  // 7. No layout shift: the desktop status box has a fixed width and reserved
+  // height, and the best-plan situation line reserves its height before JS fills it.
+  assert.match(ui, /@media \(min-width:\s*961px\)\s*\{[\s\S]*?\.topbar-actions \.status-pill\s*\{[^}]*width:\s*380px;[^}]*min-height:\s*35px;/);
   assert.match(ui, /\.best-plan-situation\s*\{[^}]*min-height:\s*20px;/);
   assert.match(ui, /@media \(max-width:\s*640px\)\s*\{[^}]*\.best-plan-situation\s*\{[^}]*min-height:\s*41px;/);
 

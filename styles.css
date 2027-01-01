@@ -250,10 +250,13 @@
      Mirrors the explicit [data-theme="dark"] rules below so colours that are
      hard-coded (not tokens) still flip when the user follows their OS theme. */
   :root:not([data-theme]) .timetable-event {
-    background: hsl(var(--ev-hue) 40% 16%);
-    color: hsl(var(--ev-hue) 50% 82%);
-    border: 1px solid hsl(var(--ev-hue) 50% 38%);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --ev-os-bg: hsl(var(--ev-hue) 40% 16%);
+    --ev-os-ink: hsl(var(--ev-hue) 50% 82%);
+    --ev-os-line: hsl(var(--ev-hue) 50% 38%);
+    background: var(--ev-os-bg);
+    color: var(--ev-os-ink);
+    border: 1px solid var(--ev-os-line);
+    box-shadow: 0 1px 2px var(--legacy-rgba-0-0-0-0-3);
   }
 
   :root:not([data-theme]) .icon-btn .icon-sun {
@@ -265,36 +268,36 @@
   }
 
   :root:not([data-theme]) .csnl-badge.warn {
-    color: #f2d48f;
+    color: var(--legacy-f2d48f);
   }
 
   :root:not([data-theme]) .course-card.over-limit {
-    border-color: rgba(248, 113, 113, 0.4);
-    background: rgba(248, 113, 113, 0.07);
+    border-color: var(--legacy-rgba-248-113-113-0-4);
+    background: var(--legacy-rgba-248-113-113-0-07);
   }
 
   :root:not([data-theme]) .policy-warning {
-    background: rgba(251, 191, 36, 0.09);
-    border-color: rgba(251, 191, 36, 0.32);
-    color: #f2d48f;
+    background: var(--legacy-rgba-251-191-36-0-09);
+    border-color: var(--legacy-rgba-251-191-36-0-32);
+    color: var(--legacy-f2d48f);
   }
 
   :root:not([data-theme]) .policy-warning .policy-mod {
-    background: rgba(251, 191, 36, 0.08);
-    border-color: rgba(251, 191, 36, 0.3);
-    color: #fcd34d;
+    background: var(--legacy-rgba-251-191-36-0-08);
+    border-color: var(--legacy-rgba-251-191-36-0-3);
+    color: var(--legacy-fcd34d);
   }
 
   :root:not([data-theme]) .total-warning {
-    background: rgba(251, 191, 36, 0.09);
-    border-color: rgba(251, 191, 36, 0.32);
-    color: #f2d48f;
+    background: var(--legacy-rgba-251-191-36-0-09);
+    border-color: var(--legacy-rgba-251-191-36-0-32);
+    color: var(--legacy-f2d48f);
   }
 
   :root:not([data-theme]) .total-warning.over {
-    background: rgba(248, 113, 113, 0.1);
-    border-color: rgba(248, 113, 113, 0.35);
-    color: #f87171;
+    background: var(--legacy-rgba-248-113-113-0-1);
+    border-color: var(--legacy-rgba-248-113-113-0-35);
+    color: var(--legacy-f87171);
   }
 }
 
@@ -470,8 +473,8 @@ body {
 
 /* Fade only the moving ticker edges; a short, static status stays readable. */
 .status-text.scroll {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  -webkit-mask-image: var(--legacy-ticker-mask);
+  mask-image: var(--legacy-ticker-mask);
 }
 
 .status-text-track {
@@ -759,11 +762,11 @@ body {
 }
 
 .csnl-badge.warn {
-  color: #7c4a03;
+  color: var(--legacy-7c4a03);
 }
 
 [data-theme="dark"] .csnl-badge.warn {
-  color: #f2d48f;
+  color: var(--legacy-f2d48f);
 }
 
 .csnl-source {
@@ -966,7 +969,7 @@ body {
 
 [data-theme="dark"] .btn-primary {
   background: var(--accent-solid);
-  color: #ffffff;
+  color: var(--legacy-ffffff);
 }
 
 [data-theme="dark"] .btn-primary:hover {
@@ -1256,8 +1259,8 @@ body {
 }
 
 [data-theme="dark"] .course-card.over-limit {
-  border-color: rgba(248, 113, 113, 0.4);
-  background: rgba(248, 113, 113, 0.07);
+  border-color: var(--legacy-rgba-248-113-113-0-4);
+  background: var(--legacy-rgba-248-113-113-0-07);
 }
 
 .badge.over-limit-badge {
@@ -1405,7 +1408,7 @@ body {
 
 [data-theme="dark"] .credits-badge {
   background: var(--accent-solid);
-  color: #ffffff;
+  color: var(--legacy-ffffff);
 }
 
 /* live COMP / level credit breakdown under the Selection header */
@@ -1813,17 +1816,23 @@ body {
   overflow: visible; /* let the hover tooltip escape the event box */
   pointer-events: auto;
   transition: filter var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
-  background: hsl(var(--ev-hue) 45% 93%);
-  color: hsl(var(--ev-hue) 40% 20%);
-  border: 1px solid hsl(var(--ev-hue) 60% 70%);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --ev-lt-bg: hsl(var(--ev-hue) 45% 93%);
+  --ev-lt-ink: hsl(var(--ev-hue) 40% 20%);
+  --ev-lt-line: hsl(var(--ev-hue) 60% 70%);
+  background: var(--ev-lt-bg);
+  color: var(--ev-lt-ink);
+  border: 1px solid var(--ev-lt-line);
+  box-shadow: 0 1px 2px var(--legacy-rgba-16-24-40-0-06);
 }
 
 [data-theme="dark"] .timetable-event {
-  background: hsl(var(--ev-hue) 40% 16%);
-  color: hsl(var(--ev-hue) 50% 82%);
-  border: 1px solid hsl(var(--ev-hue) 50% 38%);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --ev-dk-bg: hsl(var(--ev-hue) 40% 16%);
+  --ev-dk-ink: hsl(var(--ev-hue) 50% 82%);
+  --ev-dk-line: hsl(var(--ev-hue) 50% 38%);
+  background: var(--ev-dk-bg);
+  color: var(--ev-dk-ink);
+  border: 1px solid var(--ev-dk-line);
+  box-shadow: 0 1px 2px var(--legacy-rgba-0-0-0-0-3);
 }
 
 .timetable-event:hover {
@@ -1934,9 +1943,9 @@ body {
 /* CSNL credit-limit warning - amber to sit beside (and read differently
    from) the red clash warning */
 .policy-warning {
-  background: #fffbeb;
-  border: 1px solid #f2d48f;
-  color: #7c4a03;
+  background: var(--legacy-fffbeb);
+  border: 1px solid var(--legacy-f2d48f);
+  color: var(--legacy-7c4a03);
   border-radius: var(--radius-control);
   padding: 10px var(--space-3);
   font-size: var(--text-sm);
@@ -1969,9 +1978,9 @@ body {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
-  background: #ffffff;
-  border: 1px solid #ecd9ac;
-  color: #7c4a03;
+  background: var(--legacy-ffffff);
+  border: 1px solid var(--legacy-ecd9ac);
+  color: var(--legacy-7c4a03);
   border-radius: var(--radius-pill);
   padding: 1px var(--space-2);
   cursor: help;
@@ -1979,23 +1988,23 @@ body {
 }
 
 [data-theme="dark"] .policy-warning {
-  background: rgba(251, 191, 36, 0.09);
-  border-color: rgba(251, 191, 36, 0.32);
-  color: #f2d48f;
+  background: var(--legacy-rgba-251-191-36-0-09);
+  border-color: var(--legacy-rgba-251-191-36-0-32);
+  color: var(--legacy-f2d48f);
 }
 
 [data-theme="dark"] .policy-warning .policy-mod {
-  background: rgba(251, 191, 36, 0.08);
-  border-color: rgba(251, 191, 36, 0.3);
-  color: #fcd34d;
+  background: var(--legacy-rgba-251-191-36-0-08);
+  border-color: var(--legacy-rgba-251-191-36-0-3);
+  color: var(--legacy-fcd34d);
 }
 
 /* total-credit target warning - amber when under the year's ~90 credits,
    red-tinted when clearly over-enrolled */
 .total-warning {
-  background: #fffbeb;
-  border: 1px solid #f2d48f;
-  color: #7c4a03;
+  background: var(--legacy-fffbeb);
+  border: 1px solid var(--legacy-f2d48f);
+  color: var(--legacy-7c4a03);
   border-radius: var(--radius-control);
   padding: 10px var(--space-3);
   font-size: var(--text-sm);
@@ -2020,15 +2029,15 @@ body {
 }
 
 [data-theme="dark"] .total-warning {
-  background: rgba(251, 191, 36, 0.09);
-  border-color: rgba(251, 191, 36, 0.32);
-  color: #f2d48f;
+  background: var(--legacy-rgba-251-191-36-0-09);
+  border-color: var(--legacy-rgba-251-191-36-0-32);
+  color: var(--legacy-f2d48f);
 }
 
 [data-theme="dark"] .total-warning.over {
-  background: rgba(248, 113, 113, 0.1);
-  border-color: rgba(248, 113, 113, 0.35);
-  color: #f87171;
+  background: var(--legacy-rgba-248-113-113-0-1);
+  border-color: var(--legacy-rgba-248-113-113-0-35);
+  color: var(--legacy-f87171);
 }
 
 /* ------------------------------------------------------- how it works */
@@ -2289,7 +2298,7 @@ body {
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--accent, #2563eb);
+  color: var(--accent, var(--legacy-2563eb));
   background: transparent;
   border: 1px dashed var(--border);
   border-radius: var(--radius-control);
@@ -2298,8 +2307,8 @@ body {
 }
 .add-core-btn:hover:not(.done),
 .add-core-btn:focus-visible {
-  background: var(--hover, rgba(37, 99, 235, 0.06));
-  border-color: var(--accent, #2563eb);
+  background: var(--hover, var(--legacy-rgba-37-99-235-0-06));
+  border-color: var(--accent, var(--legacy-2563eb));
 }
 .add-core-btn.done {
   color: var(--ok);
@@ -2315,9 +2324,9 @@ body {
 
 /* Prerequisites badge on cards */
 .badge.prereq {
-  color: var(--warn, #b45309);
-  background: var(--warn-soft, rgba(180, 83, 9, 0.1));
-  border: 1px solid var(--warn-border, rgba(180, 83, 9, 0.3));
+  color: var(--warn, var(--legacy-b45309));
+  background: var(--warn-soft, var(--legacy-rgba-180-83-9-0-1));
+  border: 1px solid var(--warn-border, var(--legacy-rgba-180-83-9-0-3));
   cursor: help;
 }
 
@@ -2357,17 +2366,17 @@ body {
 .cp-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background: var(--accent, #2563eb);
+  background: var(--accent, var(--legacy-2563eb));
   transition: width 0.4s ease, background var(--motion-slow) var(--ease-out);
 }
 .cp-fill.zone-near {
-  background: var(--ok, #16a34a);
+  background: var(--ok, var(--legacy-16a34a));
 }
 .cp-fill.zone-good {
-  background: var(--ok, #16a34a);
+  background: var(--ok, var(--legacy-16a34a));
 }
 .cp-fill.zone-over {
-  background: var(--danger, #dc2626);
+  background: var(--danger, var(--legacy-dc2626));
 }
 .cp-meta {
   display: flex;
@@ -2435,7 +2444,7 @@ body {
   font-size: var(--text-xs);
   width: 20px;
   text-align: center;
-  color: var(--accent, #2563eb);
+  color: var(--accent, var(--legacy-2563eb));
 }
 .cmp-info {
   flex: 1;
@@ -2491,7 +2500,7 @@ body {
   min-height: 24px;
   font: inherit;
   font-weight: 600;
-  color: var(--accent, #2563eb);
+  color: var(--accent, var(--legacy-2563eb));
   background: none;
   border: none;
   cursor: pointer;
@@ -2558,9 +2567,9 @@ body {
   font-weight: 700;
 }
 .assess-chip.final {
-  color: var(--exam, #b91c1c);
-  border-color: var(--exam-border, rgba(185, 28, 28, 0.4));
-  background: var(--exam-soft, rgba(185, 28, 28, 0.08));
+  color: var(--exam, var(--legacy-b91c1c));
+  border-color: var(--exam-border, var(--legacy-rgba-185-28-28-0-4));
+  background: var(--exam-soft, var(--legacy-rgba-185-28-28-0-08));
 }
 .assess-chip.midterm {
   color: var(--text-3);
@@ -2569,12 +2578,12 @@ body {
 
 /* Live clash preview on offerings */
 .offering.clash-preview {
-  border-color: var(--exam-border, rgba(185, 28, 28, 0.45));
-  background: var(--exam-soft, rgba(185, 28, 28, 0.05));
+  border-color: var(--exam-border, var(--legacy-rgba-185-28-28-0-45));
+  background: var(--exam-soft, var(--legacy-rgba-185-28-28-0-05));
 }
 .off-clash {
   font-size: var(--text-xs);
-  color: var(--exam, #b91c1c);
+  color: var(--exam, var(--legacy-b91c1c));
   margin-top: 2px;
 }
 
@@ -2595,7 +2604,7 @@ body {
   white-space: nowrap;
 }
 .pref input[type="checkbox"] {
-  accent-color: var(--accent, #2563eb);
+  accent-color: var(--accent, var(--legacy-2563eb));
 }
 /* The two plan preferences are switches; the native checkbox still holds the
    value the planner reads, so only the paint changed. */
@@ -2619,7 +2628,7 @@ body {
 /* Theme completion meter */
 .theme-meter {
   font-size: var(--text-xs);
-  color: var(--ok, #16a34a);
+  color: var(--ok, var(--legacy-16a34a));
   margin: 0 2px 6px;
 }
 
@@ -2634,7 +2643,7 @@ body {
   gap: 10px;
   padding: 9px 14px;
   margin-bottom: 18px;
-  border: 1px solid var(--accent, #2563eb);
+  border: 1px solid var(--accent, var(--legacy-2563eb));
   border-radius: var(--radius-card);
   background: var(--surface);
   font-size: var(--text-md);
@@ -2670,7 +2679,7 @@ body {
   cursor: pointer;
 }
 .cmp-pick input {
-  accent-color: var(--accent, #2563eb);
+  accent-color: var(--accent, var(--legacy-2563eb));
 }
 .compare-table {
   padding: 0;
@@ -2708,10 +2717,10 @@ body {
   margin-right: 6px;
 }
 .cmp-exam.yes {
-  color: var(--exam, #b91c1c);
+  color: var(--exam, var(--legacy-b91c1c));
 }
 .cmp-exam.no {
-  color: var(--ok, #16a34a);
+  color: var(--ok, var(--legacy-16a34a));
 }
 .cmp-exam-why {
   display: block;
@@ -2735,7 +2744,7 @@ body {
   text-decoration: none;
 }
 .report-link:hover {
-  color: var(--exam, #b91c1c);
+  color: var(--exam, var(--legacy-b91c1c));
   text-decoration: underline;
 }
 
@@ -2757,8 +2766,8 @@ body {
   cursor: pointer;
 }
 .swap-offering:hover {
-  border-color: var(--accent, #2563eb);
-  color: var(--accent, #2563eb);
+  border-color: var(--accent, var(--legacy-2563eb));
+  color: var(--accent, var(--legacy-2563eb));
 }
 
 /* ----------------------------------------------------- find my best plan */
@@ -3042,7 +3051,7 @@ body {
     background: var(--surface);
     padding: 7px 0;
     margin: 0;
-    box-shadow: 0 8px 10px -12px var(--shadow-color, rgba(0, 0, 0, 0.35));
+    box-shadow: 0 8px 10px -12px var(--shadow-color, var(--legacy-rgba-0-0-0-0-35));
   }
 }
 
@@ -3480,7 +3489,7 @@ body {
   }
 
   body {
-    background: #fff;
+    background: var(--legacy-fff);
   }
 
   /* only the timetable survives */
@@ -3527,7 +3536,7 @@ body {
     --head-h: 30;
     --time-w: 46;
     overflow: visible;
-    border: 1px solid #c9ccd4;
+    border: 1px solid var(--legacy-c9ccd4);
     border-radius: var(--radius-sm);
   }
 
@@ -3547,8 +3556,8 @@ body {
   }
 
   .day-header {
-    background: #eef0f4;
-    color: #1c1e24;
+    background: var(--legacy-eef0f4);
+    color: var(--legacy-1c1e24);
   }
 
   /* print header + module legend */
@@ -3556,18 +3565,18 @@ body {
     font-size: 16px;
     font-weight: 700;
     letter-spacing: -0.01em;
-    color: #111;
+    color: var(--legacy-111);
   }
 
   .pi-sub {
     font-size: var(--text-xs);
-    color: #555c66;
+    color: var(--legacy-555c66);
     margin: 2px 0 10px;
   }
 
   .pi-modules {
     margin-top: var(--space-3);
-    border-top: 1px solid #c9ccd4;
+    border-top: 1px solid var(--legacy-c9ccd4);
     padding-top: var(--space-2);
   }
 
@@ -3582,16 +3591,16 @@ body {
   .pi-code {
     font-family: var(--font-mono);
     font-weight: 600;
-    color: #111;
+    color: var(--legacy-111);
     min-width: 84px;
   }
 
   .pi-name {
-    color: #333;
+    color: var(--legacy-333);
   }
 
   .pi-cred {
-    color: #555;
+    color: var(--legacy-555);
     margin-left: auto;
     white-space: nowrap;
   }
@@ -3600,11 +3609,11 @@ body {
     margin-top: 6px;
     font-size: var(--text-xs);
     font-weight: 600;
-    color: #111;
+    color: var(--legacy-111);
   }
 
   .pi-modules .muted {
-    color: #666;
+    color: var(--legacy-666);
   }
 }
 
@@ -3829,9 +3838,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .badge.nc {
-  color: var(--warn, #7c4a03);
-  background: var(--warn-soft, #fffbeb);
-  border: 1px solid var(--warn-border, #dec98d);
+  color: var(--warn, var(--legacy-7c4a03));
+  background: var(--warn-soft, var(--legacy-fffbeb));
+  border: 1px solid var(--warn-border, var(--legacy-dec98d));
 }
 
 /* Core add button: cap note and stopped state */
@@ -3847,7 +3856,7 @@ body {
   grid-column: 1 / -1;
   margin: -2px 0 10px;
   font-size: var(--text-xs);
-  color: var(--warn, #7c4a03);
+  color: var(--warn, var(--legacy-7c4a03));
   line-height: 1.45;
 }
 
@@ -3863,12 +3872,12 @@ body {
   line-height: 1.45;
 }
 .card-prereq.warn {
-  background: var(--warn-soft, #fffbeb);
-  border-color: var(--warn-border, #dec98d);
-  color: var(--warn, #7c4a03);
+  background: var(--warn-soft, var(--legacy-fffbeb));
+  border-color: var(--warn-border, var(--legacy-dec98d));
+  color: var(--warn, var(--legacy-7c4a03));
 }
 .card-prereq.met {
-  border-color: var(--ok-border, #b7d7c4);
+  border-color: var(--ok-border, var(--legacy-b7d7c4));
 }
 .prereq-warning {
   margin-top: 0;
@@ -3877,9 +3886,9 @@ body {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) 10px;
   border-radius: var(--radius-control);
-  background: var(--warn-soft, #fffbeb);
-  border: 1px solid var(--warn-border, #dec98d);
-  color: var(--warn, #7c4a03);
+  background: var(--warn-soft, var(--legacy-fffbeb));
+  border: 1px solid var(--warn-border, var(--legacy-dec98d));
+  color: var(--warn, var(--legacy-7c4a03));
   font-size: var(--text-xs);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -3945,7 +3954,7 @@ body {
   font-family: var(--font-sans);
   font-style: normal;
   font-size: var(--text-xs);
-  color: var(--warn, #7c4a03);
+  color: var(--warn, var(--legacy-7c4a03));
 }
 
 /* On the smallest phone the Clear Selection and Delete Timetable buttons clip

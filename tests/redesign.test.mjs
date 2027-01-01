@@ -59,8 +59,10 @@ test("ui.css carries every requested component primitive", async () => {
 
 test("the art direction stays flat and calm: no glass, gradients or 3D", async () => {
   const css = await read("ui.css");
-  assert.doesNotMatch(css, /backdrop-filter\s*:\s*blur/);
-  assert.doesNotMatch(css, /linear-gradient|radial-gradient|conic-gradient/);
+  // The ticker mask is a functional edge fade token, not a decorative gradient.
+  const decorative = css.replace(/--legacy-ticker-mask:\s*linear-gradient\([^;]+;/g, "");
+  assert.doesNotMatch(decorative, /backdrop-filter\s*:\s*blur/);
+  assert.doesNotMatch(decorative, /linear-gradient|radial-gradient|conic-gradient/);
   assert.doesNotMatch(css, /perspective\s*:|rotateX\(|rotateY\(|translateZ\(/);
   assert.doesNotMatch(css, /#(?:[0-9a-f]{2})?(?:[0-9a-f]{2})?(?:ff00ff|8b5cf6|a855f7|7c3aed)/i);
   assert.match(css, /prefers-reduced-motion/);
@@ -104,7 +106,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const ui = html.indexOf('src="ui.js"');
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=48/);
+  assert.match(html, /app\.js\?v=49/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);

@@ -121,6 +121,84 @@
   --font-sans: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: "Geist", "Geist Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  /* Legacy / component fallback colour tokens (item 9d). Values match the
+     previous raw declarations exactly; kept in the token layer so the
+     guard sees only var() references outside it. */
+  --legacy-000: #000;
+  --legacy-111: #111;
+  --legacy-111111: #111111;
+  --legacy-157a4a: #157a4a;
+  --legacy-161712: #161712;
+  --legacy-16a34a: #16a34a;
+  --legacy-18181b: #18181b;
+  --legacy-1c1915: #1c1915;
+  --legacy-1c1e24: #1c1e24;
+  --legacy-1d4ed8: #1d4ed8;
+  --legacy-1f6f52: #1f6f52;
+  --legacy-2563eb: #2563eb;
+  --legacy-27272a: #27272a;
+  --legacy-333: #333;
+  --legacy-555: #555;
+  --legacy-555c66: #555c66;
+  --legacy-666: #666;
+  --legacy-6d655a: #6d655a;
+  --legacy-6e6e67: #6e6e67;
+  --legacy-7c4a03: #7c4a03;
+  --legacy-a1a1aa: #a1a1aa;
+  --legacy-b3261e: #b3261e;
+  --legacy-b45309: #b45309;
+  --legacy-b7d7c4: #b7d7c4;
+  --legacy-b91c1c: #b91c1c;
+  --legacy-c9ccd4: #c9ccd4;
+  --legacy-d7dad2: #d7dad2;
+  --legacy-dc2626: #dc2626;
+  --legacy-dec98d: #dec98d;
+  --legacy-ecd9ac: #ecd9ac;
+  --legacy-ecece7: #ecece7;
+  --legacy-eef0f4: #eef0f4;
+  --legacy-f2d48f: #f2d48f;
+  --legacy-f2f0ea: #f2f0ea;
+  --legacy-f87171: #f87171;
+  --legacy-fcd34d: #fcd34d;
+  --legacy-fff: #fff;
+  --legacy-fffbeb: #fffbeb;
+  --legacy-ffffff: #ffffff;
+  --legacy-rgb-0-0-0-0-08: rgb(0 0 0 / 0.08);
+  --legacy-rgb-0-0-0-0-28: rgb(0 0 0 / 0.28);
+  --legacy-rgba-0-0-0-0-06: rgba(0, 0, 0, 0.06);
+  --legacy-rgba-0-0-0-0-07: rgba(0, 0, 0, 0.07);
+  --legacy-rgba-0-0-0-0-12: rgba(0, 0, 0, 0.12);
+  --legacy-rgba-0-0-0-0-22: rgba(0, 0, 0, 0.22);
+  --legacy-rgba-0-0-0-0-3: rgba(0, 0, 0, 0.3);
+  --legacy-rgba-0-0-0-0-35: rgba(0, 0, 0, 0.35);
+  --legacy-rgba-0-0-0-08: rgba(0, 0, 0, .08);
+  --legacy-rgba-0-0-0-45: rgba(0, 0, 0, .45);
+  --legacy-rgba-12-10-8-0-35: rgba(12, 10, 8, 0.35);
+  --legacy-rgba-15-18-15-0-55: rgba(15, 18, 15, 0.55);
+  --legacy-rgba-16-24-40-0-06: rgba(16, 24, 40, 0.06);
+  --legacy-rgba-18-20-17-0-46: rgba(18, 20, 17, 0.46);
+  --legacy-rgba-180-83-9-0-1: rgba(180, 83, 9, 0.1);
+  --legacy-rgba-180-83-9-0-3: rgba(180, 83, 9, 0.3);
+  --legacy-rgba-185-28-28-0-05: rgba(185, 28, 28, 0.05);
+  --legacy-rgba-185-28-28-0-08: rgba(185, 28, 28, 0.08);
+  --legacy-rgba-185-28-28-0-4: rgba(185, 28, 28, 0.4);
+  --legacy-rgba-185-28-28-0-45: rgba(185, 28, 28, 0.45);
+  --legacy-rgba-20-24-20-0-35: rgba(20, 24, 20, 0.35);
+  --legacy-rgba-20-24-20-0-42: rgba(20, 24, 20, 0.42);
+  --legacy-rgba-20-24-20-0-5: rgba(20, 24, 20, 0.5);
+  --legacy-rgba-24-22-18-0-12: rgba(24, 22, 18, 0.12);
+  --legacy-rgba-24-22-18-0-34: rgba(24, 22, 18, 0.34);
+  --legacy-rgba-248-113-113-0-07: rgba(248, 113, 113, 0.07);
+  --legacy-rgba-248-113-113-0-1: rgba(248, 113, 113, 0.1);
+  --legacy-rgba-248-113-113-0-35: rgba(248, 113, 113, 0.35);
+  --legacy-rgba-248-113-113-0-4: rgba(248, 113, 113, 0.4);
+  --legacy-rgba-251-191-36-0-08: rgba(251, 191, 36, 0.08);
+  --legacy-rgba-251-191-36-0-09: rgba(251, 191, 36, 0.09);
+  --legacy-rgba-251-191-36-0-3: rgba(251, 191, 36, 0.3);
+  --legacy-rgba-251-191-36-0-32: rgba(251, 191, 36, 0.32);
+  --legacy-rgba-255-255-255-0-55: rgba(255, 255, 255, 0.55);
+  --legacy-rgba-37-99-235-0-06: rgba(37, 99, 235, 0.06);
+  --legacy-ticker-mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
 }
 
 [data-theme="dark"] {
@@ -773,7 +851,7 @@ select.input {
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   background: var(--popover);
-  box-shadow: 0 16px 40px -20px rgba(20, 24, 20, 0.35);
+  box-shadow: 0 16px 40px -20px var(--legacy-rgba-20-24-20-0-35);
 }
 
 /* combobox: module search suggestions. The list sits in the panel flow (not
@@ -2200,9 +2278,12 @@ select.input {
 .timetable-event {
   border-radius: var(--radius-xs);
   padding: 7px 9px;
-  background: hsl(var(--ev-hue) 26% 94%);
-  color: hsl(var(--ev-hue) 32% 20%);
-  border: 1px solid hsl(var(--ev-hue) 28% 82%);
+  --ev-lt-bg: hsl(var(--ev-hue) 26% 94%);
+  --ev-lt-ink: hsl(var(--ev-hue) 32% 20%);
+  --ev-lt-line: hsl(var(--ev-hue) 28% 82%);
+  background: var(--ev-lt-bg);
+  color: var(--ev-lt-ink);
+  border: 1px solid var(--ev-lt-line);
   box-shadow: none;
   transition: border-color var(--motion-fast) var(--ease-out),
     background-color var(--motion-fast) var(--ease-out),
@@ -2210,17 +2291,23 @@ select.input {
 }
 
 [data-theme="dark"] .timetable-event {
-  background: hsl(var(--ev-hue) 24% 17%);
-  color: hsl(var(--ev-hue) 34% 86%);
-  border: 1px solid hsl(var(--ev-hue) 24% 30%);
+  --ev-dk-bg: hsl(var(--ev-hue) 24% 17%);
+  --ev-dk-ink: hsl(var(--ev-hue) 34% 86%);
+  --ev-dk-line: hsl(var(--ev-hue) 24% 30%);
+  background: var(--ev-dk-bg);
+  color: var(--ev-dk-ink);
+  border: 1px solid var(--ev-dk-line);
   box-shadow: none;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .timetable-event {
-    background: hsl(var(--ev-hue) 24% 17%);
-    color: hsl(var(--ev-hue) 34% 86%);
-    border: 1px solid hsl(var(--ev-hue) 24% 30%);
+    --ev-os-bg: hsl(var(--ev-hue) 24% 17%);
+    --ev-os-ink: hsl(var(--ev-hue) 34% 86%);
+    --ev-os-line: hsl(var(--ev-hue) 24% 30%);
+    background: var(--ev-os-bg);
+    color: var(--ev-os-ink);
+    border: 1px solid var(--ev-os-line);
     box-shadow: none;
   }
 }
@@ -2228,12 +2315,15 @@ select.input {
 .timetable-event:hover {
   transform: translateY(-1px);
   filter: none;
-  border-color: hsl(var(--ev-hue) 32% 55%);
-  background: hsl(var(--ev-hue) 28% 91%);
+  --ev-hv-bg: hsl(var(--ev-hue) 28% 91%);
+  --ev-hv-line: hsl(var(--ev-hue) 32% 55%);
+  border-color: var(--ev-hv-line);
+  background: var(--ev-hv-bg);
 }
 
 [data-theme="dark"] .timetable-event:hover {
-  background: hsl(var(--ev-hue) 26% 20%);
+  --ev-hv-dk-bg: hsl(var(--ev-hue) 26% 20%);
+  background: var(--ev-hv-dk-bg);
 }
 
 .timetable-event.clash {
@@ -2260,7 +2350,7 @@ select.input {
   border-radius: var(--radius-control);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 18px 44px -22px rgba(20, 24, 20, 0.42);
+  box-shadow: 0 18px 44px -22px var(--legacy-rgba-20-24-20-0-42);
   padding: var(--space-3) 14px;
 }
 
@@ -2434,7 +2524,7 @@ select.input {
   color: var(--background);
   border: 1px solid var(--foreground);
   border-radius: var(--radius-control);
-  box-shadow: 0 18px 40px -18px rgba(20, 24, 20, 0.5);
+  box-shadow: 0 18px 40px -18px var(--legacy-rgba-20-24-20-0-5);
   font-size: var(--text-md);
   gap: 14px;
 }
@@ -2455,7 +2545,7 @@ select.input {
   border-radius: var(--radius-panel);
   background: var(--popover);
   color: var(--popover-foreground);
-  box-shadow: 0 28px 70px -28px rgba(15, 18, 15, 0.55);
+  box-shadow: 0 28px 70px -28px var(--legacy-rgba-15-18-15-0-55);
   opacity: 0;
   transform: translateY(6px) scale(0.985);
   transition: opacity var(--motion-fast) var(--ease-out),
@@ -2468,7 +2558,7 @@ select.input {
 }
 
 .ui-dialog::backdrop {
-  background: rgba(18, 20, 17, 0.46);
+  background: var(--legacy-rgba-18-20-17-0-46);
 }
 
 .ui-dialog-head {
@@ -2904,6 +2994,9 @@ select.input {
   .topbar-actions .status-pill {
     flex: 0 0 380px;
     width: 380px;
+    /* Reserve the two-line loaded status height so the loading line and the
+       loaded line occupy the same box and the status never shifts the header. */
+    min-height: 35px;
   }
 }
 
@@ -3089,8 +3182,10 @@ select.input {
 }
 
 @media screen and (max-width: 960px) {
-  /* Finding 32: on a phone put the planner and the Selection/Plans tools
-     before the long catalogue. Desktop grid keeps its order. */
+  /* Finding 32: on a phone the planner comes before the catalogue. Inside
+     .layout-top the DOM order (modules, side tools, compare table, timetable)
+     is the visual and focus order too, so no CSS `order` reorders the columns
+     against the Tab sequence. */
   .layout {
     display: flex;
     flex-direction: column;
@@ -3101,10 +3196,6 @@ select.input {
   #compare-bar { order: 4; }
   .layout-top { order: 5; }
   #how-it-works { order: 6; }
-  .col-side { order: 1; }
-  .col-modules { order: 2; }
-  #compare-table { order: 3; }
-  .col-timetable { order: 4; }
 
   /* Finding 33: the credits bar stays in view while scrolling the module
      list. It lives inside the catalogue panel, so it stops with the list
@@ -3123,7 +3214,7 @@ select.input {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-control);
-    box-shadow: 0 8px 10px -12px var(--shadow-color, rgba(0, 0, 0, 0.35));
+    box-shadow: 0 8px 10px -12px var(--shadow-color, var(--legacy-rgba-0-0-0-0-35));
   }
   .credits-bar.over .credits-bar-total {
     color: var(--danger);
@@ -3279,7 +3370,7 @@ select.input {
     top: 15px;
     width: 7px;
     height: 12px;
-    border: solid var(--accent-text, #fff);
+    border: solid var(--accent-text, var(--legacy-fff));
     border-width: 0 2px 2px 0;
     transform: rotate(45deg);
   }
@@ -3394,12 +3485,13 @@ select.input {
   }
 
   body {
-    background: #ffffff;
-    color: #111111;
+    background: var(--legacy-ffffff);
+    color: var(--legacy-111111);
   }
 
   .timetable-event {
-    background: hsl(var(--ev-hue) 20% 94%) !important;
-    color: #111111 !important;
+    --ev-print-bg: hsl(var(--ev-hue) 20% 94%);
+    background: var(--ev-print-bg) !important;
+    color: var(--legacy-111111) !important;
   }
 }

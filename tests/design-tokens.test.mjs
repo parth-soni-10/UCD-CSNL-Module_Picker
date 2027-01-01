@@ -140,6 +140,12 @@ test("the design tokens cover the Material 3 roles and DESIGN.md names the token
   assert.match(ui, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
 });
 
+test("no raw colour values remain outside the token layer", async () => {
+  const allow = JSON.parse(await read("tests/design-token-allowlist.json"));
+  const colours = Object.entries(allow).filter(([, kind]) => kind === "color");
+  assert.deepEqual(colours, [], "colour declarations must use tokens; no colour allowlist entries may return");
+});
+
 test("no new raw colour, spacing, radius or font-size values outside the token layer", async () => {
   const cssFiles = (await readdir(ROOT)).filter((name) => name.endsWith(".css")).sort();
   const allow = JSON.parse(await read("tests/design-token-allowlist.json"));

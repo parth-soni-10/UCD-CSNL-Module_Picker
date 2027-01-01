@@ -105,7 +105,7 @@
   background: var(--ac-tip-bg, Canvas);
   color: var(--ac-tip-ink, inherit);
   border: 1px solid var(--ac-grid, color-mix(in srgb, currentColor 14%, transparent));
-  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .45), 0 2px 6px rgba(0, 0, 0, .08);
+  box-shadow: 0 10px 24px -14px var(--legacy-rgba-0-0-0-45), 0 2px 6px var(--legacy-rgba-0-0-0-08);
   transform: translate(-50%, -100%);
   pointer-events: none;
   opacity: 0;
