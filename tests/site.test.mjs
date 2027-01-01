@@ -890,18 +890,33 @@ test("UI details 21 and 22: tab slide and staggered entrance stay within 120-250
 test("F5: boot screen and hidden native select do not animate non-composited properties", async () => {
   const css = await read("styles.css");
   const glide = await read("glide-select.css");
+  const app = await read("app.js");
 
   const boot = css.match(/\.boot-screen\s*\{([\s\S]*?)\n\}/);
   assert.ok(boot, "the boot screen rule exists");
   const bootTransition = boot[1].match(/transition:\s*([^;]+);/);
   assert.ok(bootTransition, "the boot screen has a transition");
-  assert.equal(bootTransition[1].replace(/\s+/g, " ").trim(),
-    "opacity 0.35s ease, visibility 0s linear 0.35s",
-    "boot screen fades opacity and hovers visibility; it never animates visibility");
+  assert.equal(bootTransition[1].replace(/\s+/g, " ").trim(), "opacity 0.35s ease",
+    "boot screen fades opacity only; visibility is not transitioned");
+
+  const done = css.match(/\.boot-screen\.done\s*\{([\s\S]*?)\n\}/);
+  assert.ok(done, "the boot screen done rule exists");
+  assert.match(done[1], /opacity:\s*0;/);
+  assert.match(done[1], /pointer-events:\s*none;/);
+  assert.ok(!/visibility/.test(done[1]), "the loader stays visible for the fade until .gone is added");
+  assert.match(css, /\.boot-screen\.done\.gone\s*\{[^}]*visibility:\s*hidden;/,
+    "the faded loader becomes hidden without a visibility transition");
+
+  const finish = app.slice(app.indexOf("function finishBoot()"), app.indexOf("function failBoot("));
+  assert.ok(finish.includes('els.bootScreen.classList.add("done");'));
+  assert.ok(finish.includes('els.bootScreen.classList.add("gone");'),
+    "finishBoot hides the loader once the opacity fade ends");
+  assert.match(finish, /e\.target !== els\.bootScreen \|\| e\.propertyName !== "opacity"/,
+    "only the boot screen's own opacity transition triggers the hidden state");
+  assert.match(finish, /setTimeout\(/, "a timer fallback still hides the loader");
 
   const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(reduced, /\.boot-screen\s*\{\s*transition-delay:\s*0s !important;/,
-    "reduced motion hides the boot screen without the 350ms delay");
+  assert.match(reduced, /transition-duration:\s*0\.01ms !important;/, "reduced motion keeps the near-instant transition");
 
   const native = glide.match(/\.glide-select-native\s*\{([\s\S]*?)\n\}/);
   assert.ok(native, "the hidden native select rule exists");

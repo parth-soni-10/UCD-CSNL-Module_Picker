@@ -265,6 +265,26 @@ function finishBoot() {
   els.bootScreen.classList.add("done");
   setAppInert(false);
   loadDeferredAnalytics();
+  // visibility is not a compositor transition (Lighthouse flags it), so the
+  // loader fades on opacity alone and becomes hidden once that fade ends.
+  let hidden = false;
+  let fallback = 0;
+  const hideBoot = () => {
+    if (hidden) return;
+    hidden = true;
+    els.bootScreen.classList.add("gone");
+  };
+  const onTransitionEnd = (e) => {
+    if (e.target !== els.bootScreen || e.propertyName !== "opacity") return;
+    els.bootScreen.removeEventListener("transitionend", onTransitionEnd);
+    clearTimeout(fallback);
+    hideBoot();
+  };
+  els.bootScreen.addEventListener("transitionend", onTransitionEnd);
+  fallback = setTimeout(() => {
+    els.bootScreen.removeEventListener("transitionend", onTransitionEnd);
+    hideBoot();
+  }, 400);
 }
 
 function failBoot(message) {
