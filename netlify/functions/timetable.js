@@ -51,7 +51,7 @@ const TYPE_LABELS = {
 // published schedule is older is reported as "not timetabled" rather than
 // showing stale times.
 const { currentCatalogueYear, reserveUcdSlot } = require("./_ucd.js");
-const { yearLabel } = require("../../csnl-core.js");
+const { yearLabel, normDate, classTerms } = require("../../csnl-core.js");
 
 function targetYearString() {
   return yearLabel(currentCatalogueYear());
@@ -68,11 +68,10 @@ const FALLBACK_CSNL_CODES = new Set(
     .filter(Boolean)
 );
 
-// The code in "Title (CODE)", upper-cased for the allowlist. The catalogue has
-// its own copy that keeps the case as written - see `parenCodeAsWritten` there.
+// The code in "Title (CODE)", upper-cased for the allowlist, derived from the
+// catalogue's single code parser (which keeps the case as written).
 function parenCodeUpper(name) {
-  const m = String(name).match(/\(([^)]+)\)\s*$/);
-  return m ? m[1].trim().toUpperCase() : String(name).toUpperCase();
+  return String(parenCodeAsWritten(name)).toUpperCase();
 }
 
 // The only modules this proxy will fetch: those on UCD's official CSNL
@@ -83,7 +82,7 @@ function parenCodeUpper(name) {
 // just added appears on the site AND becomes fetchable without any code
 // change. Defense in depth: the frontend already restricts; this closes the
 // API for direct callers.
-const { getCatalogue } = require("./catalogue.js");
+const { getCatalogue, parenCodeAsWritten } = require("./catalogue.js");
 
 let csnlCache = null; // { at, codes }
 async function csnlCodes() {
@@ -231,14 +230,6 @@ function parseSearchResults(html) {
   );
   if (single) titlesByCode[single[1].toUpperCase()] = stripTags(single[2]);
   return { years, rows, titlesByCode, notTimetabled };
-}
-
-// "29 Sep 2026" -> "2026-09-29" for chronological comparison
-const MONTHS = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06", Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
-function normDate(s) {
-  const m = String(s).match(/^(\d{2}) (\w{3}) (\d{4})$/);
-  if (!m) return String(s);
-  return m[3] + "-" + (MONTHS[m[2]] || "00") + "-" + m[1];
 }
 
 function timePlusMinutes(start, length) {
@@ -448,14 +439,8 @@ async function fetchModuleTimetable(code) {
 // the same time, so consumers use this to keep cross-semester schedules from
 // ever being reported as a clash.
 function classTerm(weeks, trimesters) {
-  if (weeks && weeks.length) {
-    const hasAutumn = weeks.some((w) => w <= 12);
-    const hasSpring = weeks.some((w) => w >= 13);
-    if (hasAutumn && hasSpring) return "1, 2";
-    if (hasAutumn) return "1";
-    if (hasSpring) return "2";
-  }
-  return deriveSemester(trimesters);
+  const terms = classTerms({ weeks });
+  return terms.length ? terms.join(", ") : deriveSemester(trimesters);
 }
 
 // "Autumn" -> 1, "Spring" -> 2, both -> "1, 2", unknown -> null
@@ -499,6 +484,16 @@ async function withConcurrency(items, limit, fn) {
 // part of the body is serialised and parsed back again. The job keeps its
 // partial maps available so a slow cold pass can answer with what has arrived
 // and finish writing the full batch in the background.
+function batchPayload(results, errors) {
+  return {
+    generatedAt: new Date().toISOString(),
+    source: "https://hub.ucd.ie/usis/ (UCD Hub)",
+    cacheTTLMinutes: CACHE_TTL_MS / 60000,
+    results: { ...results },
+    errors,
+  };
+}
+
 function createBatchJob(codes, fresh) {
   const results = {};
   const errors = {};
@@ -510,13 +505,7 @@ function createBatchJob(codes, fresh) {
     } catch (e) {
       errors[c] = e && e.message ? e.message : String(e);
     }
-  }).then(() => ({
-    generatedAt: new Date().toISOString(),
-    source: "https://hub.ucd.ie/usis/ (UCD Hub)",
-    cacheTTLMinutes: CACHE_TTL_MS / 60000,
-    results: { ...results },
-    errors: { ...errors },
-  }));
+  }).then(() => batchPayload(results, { ...errors }));
   return {
     done,
     snapshot() {
@@ -526,13 +515,7 @@ function createBatchJob(codes, fresh) {
         if (!c || c in results || c in pending) continue;
         pending[c] = "Timed out waiting for UCD";
       }
-      return {
-        generatedAt: new Date().toISOString(),
-        source: "https://hub.ucd.ie/usis/ (UCD Hub)",
-        cacheTTLMinutes: CACHE_TTL_MS / 60000,
-        results: { ...results },
-        errors: pending,
-      };
+      return batchPayload(results, pending);
     },
   };
 }

@@ -397,6 +397,12 @@
     return { sem: "all", kind: "all", credits: "all", level: "all", nonComp: false };
   }
 
+  // The plan-builder preference shape, shared by the page and the timetable
+  // harness so both start from the same three fields.
+  function defaultPlanPrefs() {
+    return { noEarly: false, noFriday: false, maxPerDay: 0 };
+  }
+
   function filtersToParam(f) {
     if (!f) return "";
     var tokens = [];
@@ -455,8 +461,7 @@
     if ((f.kind === "core" || f.kind === "optional") && course.kind !== f.kind) return false;
     if ((f.credits === "5" || f.credits === "10") && Number(course.credits) !== Number(f.credits)) return false;
     if (f.level === "4" || f.level === "low") {
-      var digits = code.match(/\d+/);
-      var lvl = digits ? parseInt(digits[0].charAt(0), 10) : 9;
+      var lvl = moduleLevel(code);
       if (f.level === "4" ? lvl < 4 : lvl > 3) return false;
     }
     if (f.nonComp && code.indexOf("COMP") === 0) return false;
@@ -815,6 +820,7 @@
     migrateSelection: migrateSelection,
     classTerms: classTerms,
     timeToMinutes: timeToMinutes,
+    normDate: normDate,
     offeringKey: offeringKey,
     normalizeTimetable: normalizeTimetable,
     isExamSitting: isExamSitting,
@@ -827,6 +833,7 @@
     searchMatches: searchMatches,
     isExamFreeSearch: isExamFreeSearch,
     defaultListFilters: defaultListFilters,
+    defaultPlanPrefs: defaultPlanPrefs,
     filtersToParam: filtersToParam,
     filtersFromParam: filtersFromParam,
     listFiltersActive: listFiltersActive,

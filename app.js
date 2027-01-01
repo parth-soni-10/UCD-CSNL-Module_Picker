@@ -75,7 +75,7 @@ let examInfo = {}; // code -> { hasExam, label } - why a module is (not) exam-fr
 let lastTimingsAt = null; // when the live timetable payload was generated (freshness stamp)
 let lastAssessAt = null; // when the exam map was generated (freshness stamp)
 // Plan-builder preference filters ("avoid 9am", "no Friday", max modules/day)
-let planPrefs = { noEarly: false, noFriday: false, maxPerDay: 0 };
+let planPrefs = CSNLCore.defaultPlanPrefs();
 let serviceHealth = null; // catalogue ?action=health payload (data-health line)
 let comparePick = new Set(); // codes staged for the module comparison table
 let assessRows = {}; // code -> assessment components from the module page scrape
