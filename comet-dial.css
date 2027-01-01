@@ -38,28 +38,28 @@
 }
 
 .cd-track {
-  stroke: var(--cd-track, rgba(24, 22, 18, 0.12));
+  stroke: var(--cd-track, var(--legacy-rgba-24-22-18-0-12));
   stroke-width: 6;
   stroke-linecap: round;
 }
 
 .cd-tick {
-  stroke: var(--cd-tick, rgba(24, 22, 18, 0.34));
+  stroke: var(--cd-tick, var(--legacy-rgba-24-22-18-0-34));
   stroke-width: 2;
   stroke-linecap: round;
   transition: stroke-opacity 140ms linear;
 }
 
 .cd-trail {
-  stroke: var(--cd-trail, #1f6f52);
+  stroke: var(--cd-trail, var(--legacy-1f6f52));
   stroke-width: 6;
   stroke-linecap: round;
 }
 
-.cd-glow { fill: var(--cd-head, #1f6f52); }
+.cd-glow { fill: var(--cd-head, var(--legacy-1f6f52)); }
 
 .cd-head {
-  fill: var(--cd-head, #1f6f52);
+  fill: var(--cd-head, var(--legacy-1f6f52));
   transition: r 160ms ease;
 }
 
@@ -79,7 +79,7 @@
   background: transparent;
   box-shadow: none;
   text-align: center;
-  color: var(--cd-ink, #1c1915);
+  color: var(--cd-ink, var(--legacy-1c1915));
   font: 650 25px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   letter-spacing: -0.02em;
   -moz-appearance: textfield;
@@ -93,7 +93,7 @@
 }
 
 .cd-field input.cd-input:focus-visible {
-  outline: 2px solid var(--cd-accent, #1f6f52);
+  outline: 2px solid var(--cd-accent, var(--legacy-1f6f52));
   outline-offset: 3px;
 }
 
@@ -105,7 +105,7 @@
   text-align: center;
   font-size: var(--text-xs);
   letter-spacing: 0.02em;
-  color: var(--cd-muted, #6d655a);
+  color: var(--cd-muted, var(--legacy-6d655a));
   pointer-events: none;
 }
 

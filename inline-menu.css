@@ -29,7 +29,7 @@
   color: var(--im-ink);
   border: 1px solid var(--im-line);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.07), 0 12px 32px rgba(0, 0, 0, 0.06));
+  box-shadow: var(--shadow-md, 0 4px 12px var(--legacy-rgba-0-0-0-0-07), 0 12px 32px var(--legacy-rgba-0-0-0-0-06));
   transform-origin: top right;
   animation: im-in 120ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
@@ -107,7 +107,7 @@
 
 .im-item.is-armed {
   background: var(--im-danger);
-  color: #ffffff;
+  color: var(--legacy-ffffff);
   font-weight: 600;
 }
 
@@ -116,7 +116,7 @@
 }
 
 .im-item.is-armed:focus-visible {
-  outline-color: #ffffff;
+  outline-color: var(--legacy-ffffff);
 }
 
 .im-hint {
@@ -162,7 +162,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: var(--muted, #6e6e67);
+  color: var(--muted, var(--legacy-6e6e67));
   font: inherit;
   font-size: 16px;
   line-height: 1;
@@ -174,12 +174,12 @@
 
 .im-trigger:hover,
 .im-trigger[aria-expanded="true"] {
-  background: var(--bg-deep, #ecece7);
-  color: var(--ink, #161712);
+  background: var(--bg-deep, var(--legacy-ecece7));
+  color: var(--ink, var(--legacy-161712));
 }
 
 .im-trigger:focus-visible {
-  outline: 2px solid var(--accent, #157a4a);
+  outline: 2px solid var(--accent, var(--legacy-157a4a));
   outline-offset: 1px;
 }
 

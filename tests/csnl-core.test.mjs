@@ -1076,26 +1076,30 @@ test("best-plan and credit wording is plain and has no stale yet", async () => {
 // Batch F: layout and phone use
 // ---------------------------------------------------------------------------
 
-test("phone order puts the planner and selection before the catalogue", async () => {
+test("phone order puts the planner before the catalogue and keeps focus in visual order", async () => {
   const html = await read("index.html");
   const ui = await read("ui.css");
   assert.ok(html.indexOf('href="styles.css"') < html.indexOf('href="ui.css"'), "ui.css loads after styles.css");
-  // DOM order stays the desktop order; the phone order is CSS only.
+  // DOM order stays the desktop order; the phone order is CSS only, and the
+  // two layout-top columns are not reordered against the DOM.
   const start = ui.indexOf("/* Finding 32:");
   assert.ok(start > -1, "ui.css has the phone order block");
   const block = ui.slice(start, ui.indexOf("/* Finding 33:", start));
   assert.match(block, /\.layout\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;/);
   for (const [selector, order] of [
     [".masthead", "1"], ["#best-plan", "3"], [".layout-top", "5"], ["#how-it-works", "6"],
-    [".col-side", "1"], [".col-modules", "2"], [".col-timetable", "4"],
   ]) {
     const re = new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{[^}]*order:\\s*${order};`);
     assert.match(block, re, `${selector} sits at phone order ${order}`);
   }
+  assert.ok(!/\.col-(?:side|modules)\s*\{[^}]*order:/.test(block), "no CSS order swaps the side panel against the modules");
   // Phone order is inside a screen-only <=960 block, so desktop keeps its grid.
   const mediaAt = ui.lastIndexOf("@media screen and (max-width: 960px)", start);
   assert.ok(mediaAt > -1 && mediaAt < start, "the order block is inside the phone media query");
-  assert.match(html, /<section id="best-plan"[\s\S]*<div class="layout-top">[\s\S]*<section class="col-modules">/);
+  const topStart = html.indexOf('<div class="layout-top">');
+  assert.ok(html.indexOf('<section class="col-modules">') > topStart);
+  assert.ok(html.indexOf('<aside class="col-side">') > topStart);
+  assert.ok(html.indexOf('<section class="col-modules">') < html.indexOf('<aside class="col-side">'), "DOM order is modules then side, matching the phone visual order");
 });
 
 test("the phone credits bar is sticky, measured, and clears the last card and footer", async () => {

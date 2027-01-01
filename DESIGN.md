@@ -19,8 +19,8 @@ values. `styles.css` still carries an older blue-token layer that `ui.css` shado
 | Type scale | `ui.css:99-105` | `--text-xs 12px`, `--text-sm 12.5px`, `--text-md 13px`, `--text-base 14px`, `--text-lg 15px`, `--text-xl 18px`, `--text-2xl 20px` |
 | Motion | `ui.css:107-117` | `--motion-press 100ms`, `--motion-quick 140ms`, `--motion-fast 180ms`, `--motion-base 220ms`, `--motion-slow 280ms`, `--motion-reveal 420ms`, `--motion-count 520ms`, `--ease-out/--ease-standard cubic-bezier(0.23,1,0.32,1)`, `--ease-in-out cubic-bezier(0.77,0,0.175,1)` |
 | Fonts | `ui.css:119-121` | `--font-sans` Geist, `--font-mono` Geist (same stack; tabular numbers), `--font-display` Newsreader |
-| Explicit dark theme | `ui.css:126-179` | `--background #101512`, `--foreground #e8e5dc`, `--card #171d19`, `--popover #232b24`, `--primary/--accent/--ring #84bda4`, `--primary-foreground/--accent-foreground #0c1712`, `--secondary #202720`, `--muted #273029`, `--muted-foreground #aeb6aa`, `--destructive #e28f7f`, `--destructive-foreground #1a0d0a`, `--border #333b34`, `--input #535f55`, `--border-strong #747d70`, `--warn #dcc183`, `--ok #84bda4`, `--nav-bg #0b100d`, `--card-edge #465046`, `--shadow none` |
-| OS dark preference (no-JS/document pages) | `ui.css:182-236` | Mirrors the explicit dark roles above under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
+| Explicit dark theme | `ui.css:204-257` | `--background #101512`, `--foreground #e8e5dc`, `--card #171d19`, `--popover #232b24`, `--primary/--accent/--ring #84bda4`, `--primary-foreground/--accent-foreground #0c1712`, `--secondary #202720`, `--muted #273029`, `--muted-foreground #aeb6aa`, `--destructive #e28f7f`, `--destructive-foreground #1a0d0a`, `--border #333b34`, `--input #535f55`, `--border-strong #747d70`, `--warn #dcc183`, `--ok #84bda4`, `--nav-bg #0b100d`, `--card-edge #465046`, `--shadow none` |
+| OS dark preference (no-JS/document pages) | `ui.css:260-314` | Mirrors the explicit dark roles above under `@media (prefers-color-scheme: dark) :root:not([data-theme])` |
 
 The page's `<meta name="theme-color">` values in `index.html:7-8` (`#f3f0e8` light,
 `#101512` dark) match `--background` in both themes.
@@ -68,21 +68,20 @@ The page's `<meta name="theme-color">` values in `index.html:7-8` (`#f3f0e8` lig
   because it loads later. It also contains a self-referential
   `--ease-standard: var(--ease-standard)` at `styles.css:127`. No live page loses the
   effective values, but the duplicate layer should be deleted in a later cleanup.
-- **Raw colours outside the token layer** — 172 declarations remain in the allowlist:
-  component fallback variables (`comet-dial.css:41-59`, `glide-select.css:18-31`,
-  `inline-menu.css:10-16`, `squish-switch.css:21-24`, `rubber-segment.css:19-33`,
-  `swipe-row.css:13-57`), legacy component/dark overrides in `styles.css:753-757`,
-  `styles.css:960`, `styles.css:1250-1251`, `styles.css:1399`, print rules in
-  `ui.css:3416-3424` (`#ffffff`, `#111111`) and `styles.css:3467+`, and document-page
-  raw colours in `pages.css:322-352`.
-- **One-off spacing values** — 375 declarations in the allowlist do not match the
+- **Raw colours outside the token layer** — none remain. Legacy component, print and
+  fallback colour literals were moved onto `--legacy-*` tokens in the `ui.css` root token
+  layer (and hue-based timetable-event shades onto local `--ev-*` custom properties in
+  `ui.css`/`styles.css`), with the rendered values unchanged. The guard test fails if a
+  colour allowlist entry returns.
+- **One-off spacing values** — 229 declarations in the allowlist do not match the
   4/8/16/24 spacing scale (e.g. `ui.css` `.topbar-inner` `gap: 18px`, `.masthead`
   `padding: 40px 32px 28px`, `pages.css` nav padding `7px 11px`). Matching values were
-  already replaced with `--space-*`; the rest stay as known gaps until the spacing pass.
-- **One-off type sizes** — 44 declarations use sizes outside `--text-*` (e.g. `16px`,
+  already replaced with `--space-*`; the rest are flagged known gaps for a later spacing
+  pass.
+- **One-off type sizes** — 28 declarations use sizes outside `--text-*` (e.g. `16px`,
   `14.5px`, `13.5px`, `clamp(...)` headings in `ui.css`, `pages.css`). Values matching
   `--text-*` were tokenised; the rest are allowlisted so a new raw size fails the guard.
-- **One-off radii** — 13 declarations use `7px`, `9px`, `16px`, `50%` (e.g.
+- **One-off radii** — 9 declarations use values outside the radius tokens (e.g.
   `pages.css:31` `.doc-card` `border-radius: 16px`, `pages.css:52` `.doc-brand .brand-mark`
   `9px`, `inline-menu.css` `7px`). Matching 4/6/8/10/12px radii are tokenised.
 - **Component stylesheet defaults** — the 12 component stylesheets load with

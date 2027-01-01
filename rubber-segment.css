@@ -40,7 +40,7 @@
   height: var(--rs-h);
   padding: var(--rs-inset);
   border-radius: var(--rs-radius, 10px);
-  background: var(--rs-track, #27272a);
+  background: var(--rs-track, var(--legacy-27272a));
 }
 
 /* The thumb never receives the pointer: the chips above it stay clickable. */
@@ -100,11 +100,11 @@
 /* A track carries the inverted text itself; bare adoption leaves the host's
  * chips alone unless it opts into the tone. */
 .rubber-segment[data-rs-track] .rubber-segment__chip {
-  color: var(--rs-text, #a1a1aa);
+  color: var(--rs-text, var(--legacy-a1a1aa));
 }
 
 .rubber-segment[data-rs-track] .rubber-segment__chip[data-on='true'] {
-  color: var(--rs-active-text, #18181b);
+  color: var(--rs-active-text, var(--legacy-18181b));
 }
 
 @media (prefers-reduced-motion: reduce) {
