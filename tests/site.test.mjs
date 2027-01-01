@@ -835,3 +835,51 @@ test("SwipeRow leaves presses on row controls alone so their click still fires",
   const guard = down.slice(down.indexOf("closest(INTERACTIVE)"));
   assert.match(guard, /^[^;]*\)\s*return;/, "a press on a control returns before capture");
 });
+
+// ---------------------------------------------------------------------------
+// Console silence: PSI Best Practices fails when browser errors are logged.
+// ---------------------------------------------------------------------------
+
+test("home runtime stays console-silent and third-party analytics stays deferred", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+  const executableInline = scripts.filter(([, attrs, body]) =>
+    !/\bsrc\s*=/.test(attrs) &&
+    !/type="(?:application\/ld\+json|text\/plain)"/.test(attrs) &&
+    body.trim()
+  );
+  assert.equal(executableInline.length, 0, "no executable inline script can log a CSP or syntax error");
+
+  const analytics = scripts.find(([, attrs]) => /data-defer-analytics/.test(attrs));
+  assert.ok(analytics, "the Cloudflare Web Analytics tag stays in the page");
+  assert.match(analytics[1], /type="text\/plain"/, "analytics does not execute during first paint");
+  assert.match(analytics[1], /static\.cloudflareinsights\.com\/beacon\.min\.js/, "analytics keeps its existing beacon URL");
+  assert.ok(app.includes("function loadDeferredAnalytics()"), "app.js loads analytics once the loader clears");
+  assert.ok(app.includes('script.type = "module";'), "the beacon is injected as a module, not an inline script");
+
+  const files = [
+    "app.js", "ui.js", "site.js", "csnl-core.js", "best-plan.js", "sw.js", "motion.js",
+    "glide-select.js", "jelly-radio.js", "rubber-segment.js", "squish-switch.js", "swipe-row.js",
+    "animated-counter.js", "comet-dial.js", "analytics-chart.js", "time-undo.js", "stepper.js",
+    "inline-menu.js", "switch-mode.js",
+  ];
+  // Only these caught-handler logs may exist; normal loads and feature paths stay silent.
+  const allowed = new Map([
+    ['app.js|console.error("Suggestion submit failed:", err)', 1],
+    ["time-undo.js|console.error('TimeUndo onCommit failed', err)", 1],
+    ["time-undo.js|console.error('TimeUndo onCancel failed', err)", 1],
+    ["time-undo.js|console.error('TimeUndo onStart failed', err)", 2],
+    ["stepper.js|console.error('Stepper onChange failed', err)", 1],
+  ]);
+  const found = new Map();
+  for (const file of files) {
+    const source = await read(file);
+    for (const match of source.matchAll(/console\.(?:log|info|warn|error|debug|trace)\s*\([^\n;]*\)/g)) {
+      const key = `${file}|${match[0].replace(/\s+/g, " ")}`;
+      found.set(key, (found.get(key) || 0) + 1);
+    }
+  }
+  assert.deepEqual(Object.fromEntries([...found].sort()), Object.fromEntries([...allowed].sort()),
+    "no new console output calls in runtime scripts");
+});
