@@ -64,8 +64,9 @@ test("the staged home page loads minified bundles with content-versioned URLs", 
       raw += bytes.length;
       gzip += gzipSync(bytes).length;
     }
-    assert.ok(raw <= 400_000, `home CSS+JS raw ${raw} B is over the 400,000 B budget`);
-    assert.ok(gzip <= 105_000, `home CSS+JS gzip ${gzip} B is over the 105,000 B budget`);
+    // Studio redesign adds the hero, plan-health/credits cards and Week/Day/List views.
+    assert.ok(raw <= 415_000, `home CSS+JS raw ${raw} B is over the 415,000 B budget`);
+    assert.ok(gzip <= 107_000, `home CSS+JS gzip ${gzip} B is over the 107,000 B budget`);
 
     const headers = readFileSync(path.join(out, "_headers"), "utf8");
     assert.match(headers, /\/\*\.css\s*\n\s+Cache-Control: public, max-age=31536000, immutable/);

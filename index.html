@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f3f0e8" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101512" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f1e3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151410" />
     <meta
       name="description"
       content="Plan your UCD Computer Science (NL) master's year: browse every CSNL module, see clash-free timetables and build a no-exam plan."
@@ -181,49 +181,21 @@
 
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">CS</div>
+        <a class="brand" href="/" title="CSNL Module Picker home">
+          <span class="brand-mark" aria-hidden="true">CS</span>
           <span class="brand-name">CSNL Module Picker</span>
-        </div>
-        <div class="topbar-actions">
-          <div id="status-pill" class="status-pill">
-            <span id="status-dot" class="dot"></span>
-            <span id="status-text" class="status-text" aria-live="polite">
-              <span class="status-text-track">
-                <span class="status-text-copy">Loading timetables</span>
-                <span class="status-text-copy status-text-ghost" aria-hidden="true">Loading timetables</span>
-              </span>
-            </span>
-          </div>
-          <button
-            id="theme-toggle"
-            class="icon-btn"
-            type="button"
-            title="Toggle light and dark mode"
-            aria-label="Toggle light and dark mode"
-            aria-pressed="false"
-            data-switch-mode
-          >
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-            </svg>
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-            </svg>
-          </button>
-          <button id="refresh-btn" class="btn btn-secondary" title="Reload the module list and class timings from UCD for this page" aria-label="Reload list + timings from UCD for this page">
-            <span class="refresh-btn-glyph" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
-                <path d="M21 3v5h-5"></path>
-                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
-                <path d="M8 16H3v5"></path>
-              </svg>
-            </span>
-            Reload list + timings
-          </button>
-        </div>
+        </a>
+        <nav class="studio-nav" aria-label="Page sections">
+          <a class="studio-nav-link active" href="#weekly-timetable">My week</a>
+          <a class="studio-nav-link" href="#modules">Modules</a>
+          <a class="studio-nav-link" href="#best-plan">Plans</a>
+          <a class="studio-nav-link" href="#exam-free">Exams</a>
+        </nav>
+        <button type="button" id="top-search-btn" class="studio-top-search">
+          <span id="top-search-label">Search modules</span>
+          <kbd aria-hidden="true">/</kbd>
+        </button>
+        <a class="btn studio-build-btn" href="#best-plan">Build plan</a>
       </div>
     </header>
 
@@ -233,27 +205,72 @@
     </div>
 
     <main class="layout" id="main-content">
+      <div class="studio-utility-bar">
+        <div class="studio-utility-inner">
+          <div id="status-pill" class="status-pill">
+            <span id="status-dot" class="dot"></span>
+            <span id="status-text" class="status-text" aria-live="polite">
+              <span class="status-text-track">
+                <span class="status-text-copy">Loading timetables</span>
+                <span class="status-text-copy status-text-ghost" aria-hidden="true">Loading timetables</span>
+              </span>
+            </span>
+          </div>
+          <div class="topbar-actions">
+            <button
+              id="theme-toggle"
+              class="icon-btn"
+              type="button"
+              title="Toggle light and dark mode"
+              aria-label="Toggle light and dark mode"
+              aria-pressed="false"
+              data-switch-mode
+            >
+              <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+              <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+            </button>
+            <button id="refresh-btn" class="btn btn-secondary" title="Reload the module list and class timings from UCD for this page" aria-label="Reload list + timings from UCD for this page">
+              <span class="refresh-btn-glyph" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+                  <path d="M21 3v5h-5"></path>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+                  <path d="M8 16H3v5"></path>
+                </svg>
+              </span>
+              Reload list + timings
+            </button>
+          </div>
+        </div>
+      </div>
       <section class="masthead" aria-labelledby="masthead-title">
         <div class="masthead-copy">
-          <h1 id="masthead-title" class="masthead-title">A week that fits, <span>before you register.</span></h1>
-          <p class="masthead-lede">Pick your CSNL modules, see the real class times from UCD's General Reference Timetable, and keep the week clash-free. Independent, not UCD.</p>
+          <h1 id="masthead-title" class="masthead-title">Make this week yours.</h1>
+          <p class="masthead-lede">Pick your CSNL modules, see real class times from UCD's General Reference Timetable and keep the week clash-free. Independent, not UCD.</p>
+          <p class="studio-hero-summary" id="hero-summary">Real UCD classes, ready for your calendar.</p>
+          <p class="studio-hero-pill"><span id="hero-credit-pill-text">0 / 30 credits</span> <span id="hero-credit-pill-tick" class="studio-pill-tick" hidden aria-hidden="true">&#10003;</span></p>
         </div>
         <aside class="masthead-snapshot" aria-label="Live UCD timetable snapshot">
           <dl class="snapshot-stats">
             <div class="snapshot-stat">
-              <dt>CSNL modules</dt>
+              <dt>modules</dt>
               <dd id="snapshot-total">&mdash;</dd>
             </div>
             <div class="snapshot-stat">
-              <dt>With timetable</dt>
+              <dt>live</dt>
               <dd id="snapshot-live">&mdash;</dd>
             </div>
             <div class="snapshot-stat">
-              <dt>No timetable yet</dt>
-              <dd id="snapshot-none">&mdash;</dd>
+              <dt>clashes</dt>
+              <dd id="snapshot-clashes">&mdash;</dd>
             </div>
           </dl>
-          <p class="snapshot-note"><span id="snapshot-semester">Semester &mdash;</span> &middot; Updated <span id="snapshot-updated">&mdash;</span></p>
+          <p class="snapshot-note"><span id="snapshot-semester">Semester &mdash;</span> &middot; Updated <span id="snapshot-updated">&mdash;</span> &middot; <span id="snapshot-none">&mdash;</span> no timetable yet</p>
         </aside>
       </section>
 
@@ -332,7 +349,7 @@
       <div id="compare-bar" class="compare-bar hidden" role="status"></div>
       <div class="layout-top">
       <!-- Module catalogue -->
-      <section class="col-modules">
+      <section id="modules" class="col-modules">
         <div class="panel ui-card">
           <div class="panel-head">
             <h2>Available Modules</h2>
@@ -412,7 +429,7 @@
             <button type="button" class="ts-chip ts-live" data-ts="live" aria-pressed="false" title="Modules with a published timetable (click to show only these)">With timetable <strong class="ts-count" data-countup data-countup-key="ts-live">0</strong></button>
             <button type="button" class="ts-chip ts-none" data-ts="none" aria-pressed="false" title="Modules UCD hasn't published a timetable for yet (click to show only these)">No timetable yet <strong class="ts-count" data-countup data-countup-key="ts-none">0</strong></button>
             <button type="button" class="ts-chip ts-failed hidden" data-ts="failed" aria-pressed="false" title="Modules that failed to load from UCD (click to show only these)">Load failed <strong class="ts-count" data-countup data-countup-key="ts-failed">0</strong></button>
-            <button type="button" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">…</strong></button>
+            <button type="button" id="exam-free" class="ts-chip ts-examfree checking" data-ts="examfree" aria-pressed="false" title="Checking UCD module pages for final exams…">Exam-free <strong class="ts-count" data-countup data-countup-key="ts-examfree">…</strong></button>
             <button type="button" class="ts-chip ts-all active" data-ts="all" aria-pressed="true" title="All modules">All <strong class="ts-count" data-countup data-countup-key="ts-all">0</strong></button>
           </div>
           <p id="exam-free-note" class="exam-free-note hidden" role="status" aria-live="polite"></p>
@@ -472,6 +489,39 @@
 
       <!-- Sidebar -->
       <aside class="col-side">
+        <section class="studio-side-card studio-credits-card" aria-labelledby="studio-credits-title">
+          <div class="studio-card-head">
+            <h2 id="studio-credits-title">Credits</h2>
+            <span id="studio-credits-heading-total" class="studio-card-meta">0 / 30 cr</span>
+          </div>
+          <div class="studio-credits-body">
+            <div class="studio-credits-ring" aria-hidden="true"><span id="studio-credits-ring">0</span><small>cr</small></div>
+            <div class="studio-credits-copy">
+              <strong id="studio-credits-status">No modules chosen</strong>
+              <p id="studio-credits-line">Select modules to see your semester status.</p>
+            </div>
+          </div>
+          <details class="studio-credit-more">
+            <summary>Credit details</summary>
+            <div id="credits-breakdown" class="credits-breakdown" aria-live="polite"></div>
+            <div id="credit-progress" class="credit-progress" aria-live="polite"></div>
+            <div id="level-chart" class="level-chart" data-ac-label="credits by level"></div>
+          </details>
+        </section>
+
+        <section class="studio-side-card studio-plan-card" aria-labelledby="studio-plan-card-title">
+          <div class="studio-card-head">
+            <h2 id="studio-plan-card-title">Your plan</h2>
+          </div>
+          <ul id="plan-health" class="studio-rule-list" aria-live="polite">
+            <li class="studio-rule-row"><span class="studio-rule-icon neutral" aria-hidden="true">&#8226;</span><span>Taught credits in the year</span><span class="studio-rule-value">&mdash;</span></li>
+            <li class="studio-rule-row"><span class="studio-rule-icon neutral" aria-hidden="true">&#8226;</span><span>Level 3 or below</span><span class="studio-rule-value">&mdash;</span></li>
+            <li class="studio-rule-row"><span class="studio-rule-icon neutral" aria-hidden="true">&#8226;</span><span>Non-COMP modules</span><span class="studio-rule-value">&mdash;</span></li>
+            <li class="studio-rule-row"><span class="studio-rule-icon neutral" aria-hidden="true">&#8226;</span><span>No timetable clashes</span><span class="studio-rule-value">&mdash;</span></li>
+            <li class="studio-rule-row"><span class="studio-rule-icon neutral" aria-hidden="true">&#8226;</span><span>Final exams</span><span class="studio-rule-value">&mdash;</span></li>
+          </ul>
+        </section>
+
         <div class="side-tabs" data-ui-tabs>
           <div class="ui-tabs" role="tablist" aria-label="Plan tools">
             <button type="button" class="ui-tab" id="side-tab-selection" role="tab" aria-selected="true" aria-controls="side-panel-selection">Selection</button>
@@ -482,14 +532,11 @@
         <!-- Selection summary -->
         <div class="panel ui-card side-panel" id="side-panel-selection" role="tabpanel" aria-labelledby="side-tab-selection">
           <div class="panel-head">
-            <h2>Selection</h2>
+            <h2>Selected modules</h2>
             <!-- The badge is the odometer: app.js still writes the number where it
                  always wrote it, and the counter rolls the digits to meet it. -->
             <span id="total-credits" class="credits-badge" role="status" aria-live="polite" data-animated-counter>0 credits</span>
           </div>
-          <div id="credits-breakdown" class="credits-breakdown" aria-live="polite"></div>
-          <div id="credit-progress" class="credit-progress" aria-live="polite"></div>
-          <div id="level-chart" class="level-chart" data-ac-label="credits by level"></div>
           <div id="summary-list" class="summary-list" aria-live="polite"></div>
           <div id="prereq-warning" class="policy-warning prereq-warning hidden" aria-live="polite"></div>
           <div class="timetable-tools">
@@ -648,11 +695,26 @@
       <section id="compare-table" class="compare-table hidden" tabindex="-1" aria-label="Compare modules"></section>
 
       <!-- Weekly timetable -->
-      <section class="col-timetable">
+      <section id="weekly-timetable" class="col-timetable">
         <div class="panel ui-card">
           <div class="panel-head">
-            <h2>Weekly Timetable</h2>
-            <div class="tt-actions">
+            <h2 id="timetable-title">My week <span id="tt-semester-label" class="studio-tt-sem">&middot; All semesters</span></h2>
+            <div class="tt-head-tools">
+              <div id="tt-view-selector" class="tt-view-selector" role="group" aria-label="Timetable view">
+                <button type="button" class="tt-view-btn active" data-tt-view="week" aria-pressed="true">Week</button>
+                <button type="button" class="tt-view-btn" data-tt-view="day" aria-pressed="false">Day</button>
+                <button type="button" class="tt-view-btn" data-tt-view="list" aria-pressed="false">List</button>
+              </div>
+              <label class="tt-day-pick hidden" id="tt-day-pick-wrap" for="tt-day-select">Day
+                <select id="tt-day-select" class="input">
+                  <option value="Mon">Mon</option>
+                  <option value="Tue">Tue</option>
+                  <option value="Wed">Wed</option>
+                  <option value="Thu">Thu</option>
+                  <option value="Fri">Fri</option>
+                </select>
+              </label>
+              <div class="tt-actions">
               <button
                 id="shortcuts-btn"
                 class="btn btn-ghost"
@@ -689,6 +751,7 @@
               </button>
               </div>
             </div>
+            </div>
           </div>
           <div id="print-header" class="print-only"></div>
           <div id="sem-selector" class="sem-selector" role="group" aria-label="Which semester the timetable shows"
@@ -711,6 +774,7 @@
             </div>
             <div id="timetable-empty" class="timetable-empty hidden" role="status"></div>
           </div>
+          <div id="timetable-list" class="timetable-list hidden" role="list" aria-label="Classes list"></div>
           <div id="print-modules" class="print-only pi-modules"></div>
         </div>
 
@@ -782,6 +846,9 @@
       </section>
     </main>
 
+    <div class="studio-mobile-cta">
+      <button type="button" id="studio-mobile-best-plan" class="btn studio-mobile-btn">Find my best plan <span aria-hidden="true">&rarr;</span></button>
+    </div>
     <div id="toast" class="toast ui-toast" role="status" aria-live="polite"></div>
     <dialog id="shortcuts-dialog" class="ui-dialog" aria-labelledby="shortcuts-title">
       <div class="ui-dialog-head">
@@ -821,6 +888,6 @@
     <script src="ui.js" defer></script>
     <script src="csnl-core.js" defer></script>
     <script src="best-plan.js" defer></script>
-    <script src="app.js?v=49" defer></script>
+    <script src="app.js?v=50" defer></script>
   </body>
 </html>

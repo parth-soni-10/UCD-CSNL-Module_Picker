@@ -33,9 +33,43 @@ test("ui.css defines the semantic tokens in light, explicit dark and OS dark", a
     assert.ok(count >= 3, `${role} must be defined for light, explicit dark and OS dark (found ${count})`);
   }
   assert.match(css, /--radius:\s*0\.625rem/);
-  assert.match(css, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#101512/);
+  assert.match(css, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#151410/);
   assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
   assert.match(css, /--radius:\s*0\.625rem/);
+});
+
+test("Studio: approved palette, outlines and hard shadows are tokens, not raw page values", async () => {
+  const css = await read("ui.css");
+  const design = await read("DESIGN.md");
+  const start = css.indexOf("STUDIO REDESIGN");
+  assert.ok(start > 0, "ui.css carries the Studio layer");
+  const studio = css.slice(start);
+  assert.match(studio, /var\(--studio-outline-width\)/);
+  assert.match(studio, /var\(--studio-shadow\)/);
+  assert.match(studio, /var\(--studio-shadow-sm\)/);
+  assert.doesNotMatch(studio, /#[0-9a-f]{3,8}\b/i, "no raw hex colours in the Studio layer");
+  for (const token of ["--studio-outline-width", "--studio-shadow", "--studio-shadow-sm", "--studio-yellow", "--studio-blue", "--studio-mint", "--studio-peach"]) {
+    assert.ok(design.includes(token), `DESIGN.md documents ${token}`);
+  }
+});
+
+test("Studio: home markup has the hero, stat cards, week/side cards and phone CTA", async () => {
+  const html = await read("index.html");
+  assert.match(html, /<h1 id="masthead-title"[^>]*>Make this week yours\.<\/h1>/);
+  assert.ok(html.includes("CSNL Module Picker"));
+  assert.equal((html.match(/class="studio-nav-link/g) || []).length, 4, "four topbar nav links");
+  for (const id of ["hero-credit-pill-text", "hero-summary", "snapshot-total", "snapshot-live", "snapshot-clashes", "snapshot-none"]) {
+    assert.ok(html.includes(`id="${id}"`), `hero has ${id}`);
+  }
+  for (const id of ["studio-credits-ring", "studio-credits-status", "studio-credits-line", "plan-health"]) {
+    assert.ok(html.includes(`id="${id}"`), `sidebar cards have ${id}`);
+  }
+  for (const view of ["week", "day", "list"]) {
+    assert.ok(html.includes(`data-tt-view="${view}"`), `view control has ${view}`);
+  }
+  for (const id of ["tt-view-selector", "timetable-list", "studio-mobile-best-plan"]) {
+    assert.ok(html.includes(`id="${id}"`), `Studio timetable/phone hook ${id} exists`);
+  }
 });
 
 test("ui.css carries every requested component primitive", async () => {
@@ -106,7 +140,7 @@ test("ui.js loads before app.js and keeps its progressive hooks", async () => {
   const ui = html.indexOf('src="ui.js"');
   const app = html.indexOf('src="app.js?v=');
   assert.ok(ui > 0 && app > ui, "ui.js runs before app.js");
-  assert.match(html, /app\.js\?v=49/);
+  assert.match(html, /app\.js\?v=50/);
 
   const js = await read("ui.js");
   assert.match(js, /prefers-reduced-motion/);
@@ -209,8 +243,8 @@ test("every page loads the new sheet and the shell caches the new files", async 
   for (const file of ["index.html", "about.html", "contact.html", "privacy.html", "404.html"]) {
     const html = await read(file);
     assert.ok(html.includes("ui.css"), `${file} loads ui.css`);
-    assert.ok(html.includes("#f3f0e8"), `${file} light theme-color`);
-    assert.ok(html.includes("#101512"), `${file} dark theme-color`);
+    assert.ok(html.includes("#f7f1e3"), `${file} light theme-color`);
+    assert.ok(html.includes("#151410"), `${file} dark theme-color`);
     assert.ok(html.includes("Newsreader-SemiBold.woff2"), `${file} preloads or names the display font`);
     // ui.js only drives the module picker's tabs, combobox and dialog; the
     // document pages have none of those, so they do not load it.
@@ -231,10 +265,10 @@ test("every page loads the new sheet and the shell caches the new files", async 
 
 test("the dark finish lifts popovers, dims the nav and adds a light card edge", async () => {
   const css = await read("ui.css");
-  assert.match(css, /--nav-bg:\s*#0b100d;/);
-  assert.match(css, /--card-edge:\s*#465046;/);
-  assert.match(css, /--popover:\s*#232b24;/);
-  assert.match(css, /--foreground:\s*#e8e5dc;/);
+  assert.match(css, /--nav-bg:\s*#151410;/);
+  assert.match(css, /--card-edge:\s*#f6efdf;/);
+  assert.match(css, /--popover:\s*#29261f;/);
+  assert.match(css, /--foreground:\s*#f6efdf;/);
   assert.match(css, /\.topbar\s*\{\s*background:\s*var\(--nav-bg\);/);
   assert.match(css, /\.ui-card\s*\{[^}]*border-top-color:\s*var\(--card-edge\);/);
   assert.match(css, /\.ui-dialog\s*\{[^}]*background:\s*var\(--popover\);/);

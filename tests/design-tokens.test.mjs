@@ -135,8 +135,19 @@ test("the design tokens cover the Material 3 roles and DESIGN.md names the token
     assert.ok(ui.includes(token + ":"), `ui.css defines ${token}`);
     assert.ok(design.includes(token), `DESIGN.md names ${token}`);
   }
+  for (const token of [
+    "--studio-cream", "--studio-paper", "--studio-ink", "--studio-yellow", "--studio-blue",
+    "--studio-blue-soft", "--studio-mint", "--studio-peach", "--studio-outline-width",
+    "--studio-shadow", "--studio-shadow-sm", "--studio-green", "--studio-red",
+  ]) {
+    assert.ok(ui.includes(token + ":"), `ui.css defines the Studio token ${token}`);
+    assert.ok(design.includes(token), `DESIGN.md names the Studio token ${token}`);
+  }
   assert.match(ui, /:root\s*\{[\s\S]*--radius-xs:\s*4px;[\s\S]*--space-1:\s*4px;[\s\S]*--text-xs:\s*12px;/);
-  assert.match(ui, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#101512;/);
+  assert.match(ui, /\[data-theme="dark"\]\s*\{[\s\S]*--background:\s*#151410;/);
+  assert.match(ui, /--studio-outline-width:\s*2px;/);
+  assert.match(ui, /--studio-shadow:\s*5px 5px 0 var\(--studio-ink\);/);
+  assert.match(ui, /--studio-shadow-sm:\s*3px 3px 0 var\(--studio-ink\);/);
   assert.match(ui, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme\]\)\s*\{/);
 });
 
