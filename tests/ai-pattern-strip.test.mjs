@@ -188,6 +188,7 @@ test("dead CSS, decorative eyebrows and unused document-page imports are gone", 
   assert.ok(!css.includes("--bg: #f4f5f7"), "old blue light token layer removed");
   assert.ok(!css.includes("#1d4ed8") && !css.includes("#60a5fa"), "old blue tokens removed");
   assert.ok(!css.includes(".cp-meta") && !ui.includes(".cp-meta"), "unused cp-meta removed");
+  assert.ok(!css.includes(".ev-title") && !ui.includes(".ev-title"), "unused ev-title removed");
   assert.ok(!rule(ui, ".credits-bar-label").includes("text-transform"));
   assert.ok(!rule(pages, ".doc-facts .fact-label").includes("text-transform"));
   assert.ok(!pages.includes("text-transform: uppercase"), "document fact labels are not eyebrows");
@@ -259,4 +260,43 @@ test("timetable empty state clears when classes are shown", async () => {
   const start = app.indexOf("if (els.timetableEmpty) {");
   const block = app.slice(start, app.indexOf("renderSemSelector();", start));
   assert.match(block, /els\.timetableEmpty\.textContent = "";/);
+});
+
+test("hero status is plain status and plan rules show icons only for exceptions", async () => {
+  const html = await read("index.html");
+  const app = await read("app.js");
+  const ui = await read("ui.css");
+
+  assert.ok(!html.includes("Real UCD classes, ready for your calendar."), "no marketing tail in the static hero status");
+  assert.ok(!app.includes("ready for your calendar"), "no marketing tail in the live hero status");
+  assert.ok(!html.includes("studio-rule-icon"), "no default-state plan icons in the initial markup");
+  const plan = app.slice(app.indexOf("if (els.planHealth) {"), app.indexOf("/* Credits by module level", app.indexOf("if (els.planHealth) {")));
+  assert.ok(plan.includes('studio-rule-icon bad'), "a broken plan rule shows an exception icon");
+  assert.ok(!plan.includes("✓"), "a plan rule does not show a success check");
+  assert.ok(!plan.includes("studio-rule-icon good") && !plan.includes("studio-rule-icon neutral"), "plan rules have no default or success badge");
+  assert.ok(!ui.includes(".studio-rule-icon.good") && !ui.includes(".studio-rule-icon.neutral"), "unused good/neutral rule icon styles removed");
+  assert.match(rule(ui, ".studio-rule-icon.bad"), /background:\s*var\(--studio-red-soft\);/);
+});
+
+test("phone view keeps one filled primary and document pages have a header primary", async () => {
+  const ui = await read("ui.css");
+  const pages = await read("pages.css");
+  const docs = await Promise.all(["about.html", "contact.html", "privacy.html", "404.html"].map((f) => read(f)));
+
+  const phoneStart = ui.indexOf("@media screen and (max-width: 960px)");
+  const phone = ui.slice(phoneStart, ui.indexOf("@media screen and (max-width: 640px)", phoneStart));
+  assert.match(phone, /\.studio-build-btn\s*\{\s*display:\s*none;\s*\}/, "the phone header drops the duplicate Build plan primary");
+  assert.match(phone, /\.studio-mobile-btn\s*\{[^}]*background:\s*var\(--primary\);/, "the sticky phone button is the one filled primary");
+
+  for (const [i, doc] of docs.entries()) {
+    assert.match(doc, /<a class="doc-nav-cta" href="\/" title="Open the timetable builder">Picker<\/a>/, `document page ${i + 1} has a header picker action`);
+  }
+  const navCta = rule(pages, ".doc-nav a.doc-nav-cta");
+  assert.match(navCta, /background:\s*var\(--primary\);/);
+  assert.match(navCta, /color:\s*var\(--primary-foreground\);/);
+  const bodyCta = rule(pages, ".doc-card a.doc-cta");
+  assert.match(bodyCta, /background:\s*var\(--card\);/);
+  assert.match(bodyCta, /min-height:\s*44px;/);
+  assert.ok(!bodyCta.includes("var(--primary)"), "the document body CTA is secondary to the header primary");
+  assert.ok(!ui.includes(".doc-card a.doc-cta {\n  border-radius"), "ui.css does not override the document body CTA after pages.css");
 });

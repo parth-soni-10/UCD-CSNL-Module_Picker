@@ -304,53 +304,6 @@
   text-decoration-color: var(--accent);
 }
 
-/* Specific enough to beat `.doc-card a`, which colours every link in the card
-   with the accent - without this the button label is blue on blue. */
-.doc-card a.doc-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding: 10px var(--space-4);
-  border-radius: var(--radius-card);
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--legacy-000));
-}
-
-.doc-card a.doc-cta:hover {
-  background: var(--accent-hover);
-  color: var(--accent-text);
-  text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .doc-card a.doc-cta {
-    background: var(--accent-solid);
-    color: var(--legacy-fff);
-    border-color: color-mix(in srgb, var(--accent-solid) 70%, var(--legacy-000));
-  }
-
-  :root:not([data-theme]) .doc-card a.doc-cta:hover {
-    background: var(--accent-solid-hover);
-    color: var(--legacy-fff);
-  }
-}
-
-[data-theme="dark"] .doc-card a.doc-cta {
-  background: var(--accent-solid);
-  color: var(--legacy-fff);
-  border-color: color-mix(in srgb, var(--accent-solid) 70%, var(--legacy-000));
-}
-
-[data-theme="dark"] .doc-card a.doc-cta:hover {
-  background: var(--accent-solid-hover);
-  color: var(--legacy-fff);
-}
-
 .doc-footnote {
   max-width: 860px;
   margin: 0 auto;
@@ -414,6 +367,22 @@
   background: var(--studio-blue-soft);
   border-color: var(--studio-ink);
   color: var(--foreground);
+}
+
+.doc-nav a.doc-nav-cta {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: var(--studio-outline-width) solid var(--studio-ink);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--studio-shadow-sm);
+  font-weight: 700;
+}
+
+.doc-nav a.doc-nav-cta:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 var(--studio-ink);
 }
 
 .doc-main {
@@ -511,35 +480,27 @@
 }
 
 .doc-card a.doc-cta {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-5);
+  background: var(--card);
+  color: var(--foreground);
   border: var(--studio-outline-width) solid var(--studio-ink);
   border-radius: var(--radius-pill);
   box-shadow: var(--studio-shadow-sm);
   font-family: var(--font-sans);
-  font-weight: 700;
-  padding: var(--space-2) var(--space-5);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .doc-card a.doc-cta:hover {
-  background: var(--studio-blue-hover);
-  color: var(--primary-foreground);
-}
-
-[data-theme="dark"] .doc-card a.doc-cta,
-[data-theme="dark"] .doc-card a.doc-cta:hover {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: var(--studio-ink);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .doc-card a.doc-cta,
-  :root:not([data-theme]) .doc-card a.doc-cta:hover {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: var(--studio-ink);
-  }
+  background: var(--studio-blue-soft);
+  color: var(--foreground);
+  text-decoration: none;
 }
 
 .doc-footnote .footnote {
