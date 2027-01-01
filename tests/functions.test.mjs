@@ -741,7 +741,7 @@ test("the timetable handler reuses a clean batch from the KV-backed store and by
     },
     async set(name, key, value, options) {
       stored.set(`${name}/${key}`, value);
-      assert.equal(options.ttlSeconds, 1800);
+      assert.equal(options.ttlSeconds, 86400);
     },
   };
   timetable.setStore(store);
@@ -781,6 +781,132 @@ test("the timetable handler reuses a clean batch from the KV-backed store and by
   } finally {
     timetable.setStore(null);
     timetable.cache.clear();
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("a timetable batch past its freshness window is served stale at once and refreshed in the background", async () => {
+  const savedFetch = globalThis.fetch;
+  const searchHtml = await fixture("timetable-search.html");
+  const pageHtml = await fixture("timetable-page.html");
+  timetable.cache.clear();
+  const map = new Map();
+  const store = {
+    async get(name, key) {
+      return map.has(`${name}/${key}`) ? map.get(`${name}/${key}`) : null;
+    },
+    async set(name, key, value, options) {
+      map.set(`${name}/${key}`, value);
+      assert.equal(options.ttlSeconds, 86400);
+    },
+  };
+  timetable.setStore(store);
+  const key = "csnl-timetable/batch:COMP41760";
+  const savedAt = Date.now() - timetable.CACHE_TTL_MS - 5 * 60 * 1000;
+  map.set(key, {
+    savedAt,
+    payload: {
+      generatedAt: new Date(savedAt).toISOString(),
+      source: "stale fixture",
+      results: { COMP41760: { found: true, title: "Stale batch", classes: [] } },
+      errors: {},
+    },
+  });
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const u = String(url);
+    if (u.includes("p_report=CM802")) return new Response(searchHtml, { status: 200, headers: { "content-type": "text/html" } });
+    if (u.includes("p_report=CM801")) return new Response(pageHtml, { status: 200, headers: { "content-type": "text/html" } });
+    return new Response("unavailable", { status: 500 });
+  };
+  try {
+    const res = await timetable.handler({ queryStringParameters: { codes: "COMP41760" }, headers: {}, env: {} });
+    assert.equal(res.statusCode, 200);
+    const body = JSON.parse(res.body);
+    assert.equal(body.results.COMP41760.title, "Stale batch", "the cached batch answers immediately");
+    assert.equal(body.refreshing, true);
+    assert.equal(res.headers["Cache-Control"], "no-store", "the stale response is not edge-cached");
+    assert.equal(calls, 0, "no UCD request blocks the response");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.ok(calls >= 2, "the background pass starts after the response");
+    const updated = map.get(key);
+    assert.ok(updated.savedAt > savedAt, "the background pass replaces the stale KV copy");
+    assert.equal(updated.payload.results.COMP41760.title, "Artificial/Human Intelligence", "the refreshed batch is stored");
+  } finally {
+    timetable.setStore(null);
+    timetable.cache.clear();
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("a cold timetable batch answers within its budget and finishes in the background", async () => {
+  const savedFetch = globalThis.fetch;
+  const searchHtml = await fixture("timetable-search.html");
+  const pageHtml = await fixture("timetable-page.html");
+  timetable.cache.clear();
+  const map = new Map();
+  const store = {
+    async get(name, key) {
+      return map.has(`${name}/${key}`) ? map.get(`${name}/${key}`) : null;
+    },
+    async set(name, key, value) {
+      map.set(`${name}/${key}`, value);
+    },
+  };
+  timetable.setStore(store);
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const u = String(url);
+    if (u.includes("p_report=CM802")) return new Response(searchHtml, { status: 200, headers: { "content-type": "text/html" } });
+    if (u.includes("p_report=CM801")) return new Response(pageHtml, { status: 200, headers: { "content-type": "text/html" } });
+    return new Response("unavailable", { status: 500 });
+  };
+  try {
+    const res = await timetable.handler({
+      queryStringParameters: { codes: "COMP41760" },
+      headers: {},
+      env: {},
+      __budgetMs: 10,
+    });
+    assert.equal(res.statusCode, 200);
+    const body = JSON.parse(res.body);
+    assert.match(body.errors.COMP41760, /Timed out waiting for UCD/);
+    assert.equal(res.headers["Cache-Control"], "no-store");
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    assert.ok(calls >= 2);
+    assert.ok(map.has("csnl-timetable/batch:COMP41760"), "the background pass still warms the KV cache");
+    const warmed = map.get("csnl-timetable/batch:COMP41760").payload;
+    assert.equal(warmed.results.COMP41760.found, true);
+  } finally {
+    timetable.setStore(null);
+    timetable.cache.clear();
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("the cold assessments handler answers a fast warming payload instead of blocking past its budget", async () => {
+  const savedFetch = globalThis.fetch;
+  assessments.setStore(null);
+  globalThis.fetch = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    return new Response("<html><body>slow</body></html>", { status: 500 });
+  };
+  try {
+    const before = Date.now();
+    const res = await assessments.handler({ queryStringParameters: {}, headers: {}, env: {}, __budgetMs: 10 });
+    const elapsed = Date.now() - before;
+    assert.equal(res.statusCode, 200);
+    const body = JSON.parse(res.body);
+    assert.equal(body.error, "warming");
+    assert.equal(body.results && Object.keys(body.results).length, 0);
+    assert.ok(elapsed < 100, `the handler returned in ${elapsed}ms instead of waiting for the scrape`);
+    assert.ok(assessments.COLD_RESPONSE_BUDGET_MS <= 5000, "cold budget stays race-safe");
+  } finally {
+    assessments.setStore(null);
     globalThis.fetch = savedFetch;
   }
 });

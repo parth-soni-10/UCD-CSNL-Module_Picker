@@ -67,6 +67,11 @@ const KEY = "map";
 const VERSION = 3; // bump invalidates the stored blob when the exam rule changes
 const TTL_MS = 24 * 60 * 60 * 1000; // a visitor triggers at most one refresh pass a day
 const CONCURRENCY = 6; // parallel module-page fetches
+// A cold assessments build scrapes every module page (15-30s). The handler
+// answers from the stored map whenever one exists; on a truly cold store it
+// returns this fast "warming" payload while the scrape finishes in the
+// background, so a browser request never hangs long enough to time out.
+const COLD_RESPONSE_BUDGET_MS = 4000;
 
 const { fetchText } = require("./_ucd.js");
 const guard = require("./_guard.js");
@@ -422,7 +427,33 @@ exports.handler = async (event) => {
       const slot = forceInterval.check();
       if (!slot.ok) return guard.tooMany(slot.retryAfter);
     }
-    const data = await getAssessments({ force });
+    const budgetMs =
+      event && Number.isFinite(event.__budgetMs) ? event.__budgetMs : COLD_RESPONSE_BUDGET_MS;
+    const work = getAssessments({ force });
+    keepAlive(Promise.resolve(work).catch(() => {}));
+    let timer;
+    const deadline = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), budgetMs);
+    });
+    const data = await Promise.race([work, deadline]);
+    clearTimeout(timer);
+    if (!data) {
+      return {
+        statusCode: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+        body: JSON.stringify({
+          v: VERSION,
+          generatedAt: new Date().toISOString(),
+          total: 0,
+          okCount: 0,
+          results: {},
+          error: "warming",
+        }),
+      };
+    }
     const body = JSON.stringify(data);
     return {
       statusCode: 200,
@@ -453,3 +484,4 @@ exports.parseDescription = parseDescription;
 exports.peekStored = readStored;
 exports.setStore = setStore; // used by functions/_router.js to inject the KV-backed store
 exports._resetForceInterval = () => forceInterval.reset();
+exports.COLD_RESPONSE_BUDGET_MS = COLD_RESPONSE_BUDGET_MS;

@@ -16,6 +16,13 @@ const BASE = "https://hub.ucd.ie/usis/";
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36";
 const CACHE_TTL_MS = 30 * 60 * 1000; // keep UCD happy between refreshes
+// Keep a served batch in KV for a day; once it is past the 30-minute freshness
+// window it is served immediately while a background pass revalidates it. This
+// keeps a cache-expiry visitor off the cold scrape path, where four 20-module
+// batches in parallel could take long enough to time out on a slow mobile
+// connection and log net::ERR_TIMED_OUT.
+const STALE_TTL_MS = 24 * 60 * 60 * 1000;
+const COLD_RESPONSE_BUDGET_MS = 8000; // a cold batch answers within this budget
 const MAX_CONCURRENCY = 6;
 // Each code costs two UCD subrequests (search + launch) and a Pages Function
 // invocation has a ceiling of 44 (see functions/_router.js). Twenty codes use
@@ -104,8 +111,10 @@ const cache = new Map(); // code -> { fetchedAt, data }
 const STORE_NAME = "csnl-timetable";
 const BATCH_KEY_PREFIX = "batch:";
 let storeBackend = null;
+let keepAlive = (promise) => promise;
 function setStore(backend) {
   storeBackend = backend || null;
+  keepAlive = (backend && backend.waitUntil) || ((promise) => promise);
 }
 
 async function readBatchCache(key) {
@@ -113,8 +122,9 @@ async function readBatchCache(key) {
   try {
     const hit = await storeBackend.get(STORE_NAME, BATCH_KEY_PREFIX + key);
     if (!hit || !hit.payload || !Number.isFinite(hit.savedAt)) return null;
-    if (Date.now() - hit.savedAt >= CACHE_TTL_MS) return null;
-    return hit.payload;
+    const age = Date.now() - hit.savedAt;
+    if (age >= STALE_TTL_MS) return null;
+    return { payload: hit.payload, stale: age >= CACHE_TTL_MS };
   } catch (e) {
     return null;
   }
@@ -127,7 +137,7 @@ async function writeBatchCache(key, payload) {
       STORE_NAME,
       BATCH_KEY_PREFIX + key,
       { savedAt: Date.now(), payload },
-      { ttlSeconds: Math.floor(CACHE_TTL_MS / 1000) }
+      { ttlSeconds: Math.floor(STALE_TTL_MS / 1000) }
     );
   } catch (e) {
     /* cache is best-effort */
@@ -486,11 +496,13 @@ async function withConcurrency(items, limit, fn) {
 // --- Handler --------------------------------------------------------------
 
 // Returns the payload only - the handler wraps it in a response once, so no
-// part of the body is serialised and parsed back again.
-async function buildPayload(codes, fresh) {
+// part of the body is serialised and parsed back again. The job keeps its
+// partial maps available so a slow cold pass can answer with what has arrived
+// and finish writing the full batch in the background.
+function createBatchJob(codes, fresh) {
   const results = {};
   const errors = {};
-  await withConcurrency(codes, MAX_CONCURRENCY, async (code) => {
+  const done = withConcurrency(codes, MAX_CONCURRENCY, async (code) => {
     const c = code.trim().toUpperCase();
     if (!c) return;
     try {
@@ -498,14 +510,35 @@ async function buildPayload(codes, fresh) {
     } catch (e) {
       errors[c] = e && e.message ? e.message : String(e);
     }
-  });
-  return {
+  }).then(() => ({
     generatedAt: new Date().toISOString(),
     source: "https://hub.ucd.ie/usis/ (UCD Hub)",
     cacheTTLMinutes: CACHE_TTL_MS / 60000,
-    results,
-    errors,
+    results: { ...results },
+    errors: { ...errors },
+  }));
+  return {
+    done,
+    snapshot() {
+      const pending = { ...errors };
+      for (const code of codes) {
+        const c = code.trim().toUpperCase();
+        if (!c || c in results || c in pending) continue;
+        pending[c] = "Timed out waiting for UCD";
+      }
+      return {
+        generatedAt: new Date().toISOString(),
+        source: "https://hub.ucd.ie/usis/ (UCD Hub)",
+        cacheTTLMinutes: CACHE_TTL_MS / 60000,
+        results: { ...results },
+        errors: pending,
+      };
+    },
   };
+}
+
+async function buildPayload(codes, fresh) {
+  return createBatchJob(codes, fresh).done;
 }
 
 async function handler(event) {
@@ -548,14 +581,52 @@ async function handler(event) {
   }
   const cacheKey = [...codes].sort().join(",");
   let payload = null;
+  let servedStale = false;
   if (!fresh) {
     const hit = await readBatchCache(cacheKey);
-    if (hit) payload = { ...hit, results: { ...(hit.results || {}) } };
+    if (hit && !hit.stale) {
+      payload = { ...hit.payload, results: { ...(hit.payload.results || {}) } };
+    } else if (hit) {
+      // Serve the stale batch at once and refresh it in the background, the
+      // same pattern as the assessments map: a cache-expiry visitor never
+      // waits on a cold UCD scrape.
+      servedStale = true;
+      payload = { ...hit.payload, stale: true, refreshing: true, results: { ...(hit.payload.results || {}) } };
+      const job = createBatchJob(codes, false);
+      keepAlive(
+        job.done
+          .then(async (full) => {
+            if (Object.keys(full.errors || {}).length === 0) await writeBatchCache(cacheKey, full);
+          })
+          .catch(() => {})
+      );
+    }
   }
   if (!payload) {
-    payload = await buildPayload(codes, fresh);
-    const clean = Object.keys(payload.errors || {}).length === 0;
-    if (!fresh && clean) await writeBatchCache(cacheKey, payload);
+    const job = createBatchJob(codes, fresh);
+    const budgetMs =
+      event && Number.isFinite(event.__budgetMs) ? event.__budgetMs : COLD_RESPONSE_BUDGET_MS;
+    let timer;
+    const deadline = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(true), budgetMs);
+    });
+    const timedOut = await Promise.race([job.done.then(() => false), deadline]);
+    clearTimeout(timer);
+    if (timedOut) {
+      payload = job.snapshot();
+      keepAlive(
+        job.done
+          .then(async (full) => {
+            if (!fresh && Object.keys(full.errors || {}).length === 0) await writeBatchCache(cacheKey, full);
+          })
+          .catch(() => {})
+      );
+    } else {
+      payload = await job.done;
+      if (!fresh && Object.keys(payload.errors || {}).length === 0) {
+        await writeBatchCache(cacheKey, payload);
+      }
+    }
   }
   payload.results = { ...rejectedResults, ...payload.results };
   // A response with per-module fetch errors must not sit in the edge cache:
@@ -568,7 +639,8 @@ async function handler(event) {
       "Content-Type": "application/json; charset=utf-8",
       // s-maxage lets the router's Cache API edge cache keep the exact batch
       // for 30 min without making browsers hold it longer than a minute.
-      "Cache-Control": fresh || hasErrors ? "no-store" : "public, max-age=60, s-maxage=1800",
+      "Cache-Control":
+        fresh || hasErrors || servedStale ? "no-store" : "public, max-age=60, s-maxage=1800",
     },
     body: JSON.stringify(payload),
   };
@@ -586,4 +658,7 @@ module.exports = {
   MAX_CODES,
   FRESH_COOLDOWN_MS,
   UCD_TIMEOUT_MS,
+  CACHE_TTL_MS,
+  STALE_TTL_MS,
+  COLD_RESPONSE_BUDGET_MS,
 };
