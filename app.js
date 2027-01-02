@@ -2509,15 +2509,44 @@ function renderTimetable() {
     const tip = el.querySelector(".ev-tooltip");
     if (tip) {
       const placeTip = () => {
-        // flip above/below so the tooltip isn't clipped at the grid edges
-        const wrap = els.timetableWrap.getBoundingClientRect();
+        // Keep the whole tooltip inside the timetable's scroll viewport so it
+        // is never clipped by the event card or by the horizontal scroller.
+        const wrapEl = els.timetableWrap;
+        const wrapRect = wrapEl.getBoundingClientRect();
         const rect = el.getBoundingClientRect();
-        tip.style.top = "";
-        tip.style.bottom = "";
-        if (rect.top - wrap.top < 160) {
-          tip.style.top = "calc(100% + 8px)";
-        } else {
-          tip.style.bottom = "calc(100% + 8px)";
+        const left = wrapRect.left + wrapEl.clientLeft;
+        const top = wrapRect.top + wrapEl.clientTop;
+        const right = left + wrapEl.clientWidth;
+        const bottom = top + wrapEl.clientHeight;
+        const gap = 8;
+        const pad = 2;
+        // Pin the width to its content so changing left cannot resize the
+        // shrink-to-fit tooltip while it is being clamped.
+        tip.style.width = "max-content";
+        tip.style.maxWidth = Math.max(120, Math.min(300, wrapEl.clientWidth - 4)) + "px";
+        // Two passes: re-measure after setting the box so the clamp holds.
+        for (let pass = 0; pass < 2; pass += 1) {
+          const w = tip.offsetWidth;
+          const h = tip.offsetHeight;
+          const minLeft = left + pad;
+          const maxLeft = Math.max(minLeft, right - pad - w);
+          const minTop = top + pad;
+          const maxTop = Math.max(minTop, bottom - pad - h);
+          let x = rect.left + rect.width / 2 - w / 2;
+          x = Math.min(Math.max(x, minLeft), maxLeft);
+          const below = rect.bottom + gap;
+          const above = rect.top - gap - h;
+          let y;
+          if (below + h <= bottom - pad) y = below;
+          else if (above >= top + pad) y = above;
+          else if (bottom - rect.bottom >= rect.top - top) y = below;
+          else y = above;
+          y = Math.min(Math.max(y, minTop), maxTop);
+          tip.style.left = Math.round(x - (rect.left + el.clientLeft)) + "px";
+          tip.style.top = Math.round(y - (rect.top + el.clientTop)) + "px";
+          tip.style.bottom = "auto";
+          tip.style.transform = "none";
+          tip.setAttribute("data-side", y >= rect.bottom ? "below" : "above");
         }
       };
       const showTip = () => {
