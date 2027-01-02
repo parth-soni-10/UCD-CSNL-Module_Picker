@@ -307,6 +307,14 @@ test("hero status is plain status and plan rules show icons only for exceptions"
   assert.match(rule(ui, ".studio-rule-icon.bad"), /background:\s*var\(--studio-red-soft\);/);
 });
 
+test("Studio: plan rule labels keep their column and long exam lists wrap", async () => {
+  const ui = await read("ui.css");
+  assert.match(rule(ui, ".studio-rule-row"), /grid-template-columns:\s*auto minmax\(0,\s*1fr\);/);
+  const value = rule(ui, ".studio-rule-value");
+  assert.match(value, /white-space:\s*normal;/);
+  assert.match(value, /overflow-wrap:\s*anywhere;/);
+});
+
 test("phone view keeps one filled primary and document pages have a header primary", async () => {
   const ui = await read("ui.css");
   const pages = await read("pages.css");
