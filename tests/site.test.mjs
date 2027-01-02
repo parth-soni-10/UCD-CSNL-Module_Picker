@@ -966,6 +966,8 @@ test("Studio timetable events let the class-details tooltip escape the card", as
   assert.match(placeTip, /wrapEl\.clientWidth/, "placeTip keeps the tooltip inside the wrap width");
   assert.match(placeTip, /tip\.offsetHeight/, "placeTip measures the real tooltip height");
   assert.match(placeTip, /Math\.min\(Math\.max\(y, minTop\), maxTop\)/, "placeTip clamps the tooltip inside the wrap vertically");
+  assert.match(placeTip, /querySelector\("\.studio-mobile-cta"\)/, "placeTip checks the sticky phone button");
+  assert.match(placeTip, /Math\.min\(bottom, viewBottom\)/, "placeTip stops above the sticky phone button");
 });
 
 // ---------------------------------------------------------------------------
