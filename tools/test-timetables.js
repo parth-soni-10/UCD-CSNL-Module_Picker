@@ -26,6 +26,9 @@ const CSNLCore = require("../csnl-core.js");
 const {
   retryDelayMs,
   isRetryableMessage,
+  isHandlerTimeoutMessage,
+  assessmentMapReady,
+  assessmentMapState,
   classifyErrors,
   upstreamSummary,
 } = require("./harness-upstream.js");
@@ -171,10 +174,12 @@ async function fetchTimetables(codes, q) {
     if (attempt > 0) {
       const classified = classifyErrors(errors);
       const wait = retryDelayMs(attempt - 1);
+      const parts = Object.entries(classified.statusCounts).map(
+        ([label, count]) => `${label}: ${count}`
+      );
+      if (classified.incomplete.length) parts.push(`cold-budget timeout: ${classified.incomplete.length}`);
       console.log(
-        `  Retry ${attempt}/${TIMETABLE_RETRIES}: ${pending.length} timetable fetch error(s) (${Object.entries(classified.statusCounts)
-          .map(([label, count]) => `${label}: ${count}`)
-          .join(", ")}) after ${wait}ms`
+        `  Retry ${attempt}/${TIMETABLE_RETRIES}: ${pending.length} timetable fetch error(s) (${parts.join(", ")}) after ${wait}ms`
       );
       await new Promise((r) => setTimeout(r, wait));
     }
@@ -183,7 +188,9 @@ async function fetchTimetables(codes, q) {
     for (const [code, message] of Object.entries(batch.errors)) errors[code] = message;
     for (const code of Object.keys(batch.results)) delete errors[code];
     if (attempt === TIMETABLE_RETRIES) break;
-    pending = Object.keys(errors).filter((code) => isRetryableMessage(errors[code]));
+    pending = Object.keys(errors).filter(
+      (code) => isRetryableMessage(errors[code]) || isHandlerTimeoutMessage(errors[code])
+    );
   }
   return { results, errors };
 }
@@ -246,9 +253,15 @@ async function main() {
     for (const [code, r] of Object.entries(assess.results || {})) {
       if (r && r.status === "ok" && r.hasFinalExam) assessmentExamMap.set(code, true);
     }
-    console.log(
-      `Assessments: ${Object.keys(assess.results || {}).length} pages read, ${assessmentExamMap.size} with a final exam${assess.stale ? " (STALE)" : ""}`
-    );
+    if (assessmentMapReady(assess)) {
+      console.log(
+        `Assessments: ${Object.keys(assess.results || {}).length} pages read, ${assessmentExamMap.size} with a final exam${assess.stale ? " (STALE)" : ""}`
+      );
+    } else {
+      console.log(
+        `Assessments: ${assessmentMapState(assess)} — the served map is not ready yet; section [7] will report this as a cold-start timing failure, not data drift`
+      );
+    }
   } catch (e) {
     console.log(`Assessments: unavailable (${e.message}) — falling back to EXAM/EXM rows only`);
   }
@@ -259,12 +272,20 @@ async function main() {
   const bad = Object.keys(errors);
   let upstreamErrorCount = 0;
   let fetchFails = 0;
+  let incompleteErrorCount = 0;
   if (bad.length) {
     const classified = classifyErrors(errors);
     if (classified.upstream.length) {
       upstreamErrorCount += classified.upstream.length;
       console.log(`  UPSTREAM FAILURE — ${upstreamSummary(classified)}`);
       console.log(`    affected: ${classified.upstream.map((x) => x.code).sort().join(", ")}`);
+    }
+    if (classified.incomplete.length) {
+      incompleteErrorCount += classified.incomplete.length;
+      console.log(
+        `  INCOMPLETE RESPONSE — ${classified.incomplete.length} timetable module(s) hit the local server's cold-response budget before UCD finished ("Timed out waiting for UCD"); the endpoint returned a snapshot, not a UCD data error or app defect.`
+      );
+      console.log(`    affected: ${classified.incomplete.map((x) => x.code).sort().join(", ")}`);
     }
     if (classified.other.length) {
       fetchFails += classified.other.length;
@@ -749,8 +770,19 @@ async function main() {
         // served map is still verified against a fresh scrape in [7].
         console.log("  note — catalogue export not checked: the re-read failed; the served map is verified in [7]");
       } else {
-        prefFails++;
-        console.log("  FAIL — catalogue carries no assessment rows (assessment export broken)");
+        // No rows can also mean the assessments map never finished its cold
+        // build. Check the map before blaming the catalogue export.
+        let assessNow = null;
+        try { assessNow = await getJson(`${BASE}/.netlify/functions/assessments`); } catch (e) { /* offline */ }
+        if (!assessmentMapReady(assessNow)) {
+          incompleteErrorCount++;
+          console.log(
+            `  FAIL — catalogue has no assessment rows because the served assessment map is not ready (${assessmentMapState(assessNow)}); this is a cold-start timing failure, not an export defect.`
+          );
+        } else {
+          prefFails++;
+          console.log("  FAIL — catalogue carries no assessment rows (assessment export broken)");
+        }
       }
     } else {
       const mism = [];
@@ -783,7 +815,7 @@ async function main() {
       // With all timetable fetches failed, planPool returns nothing. An empty
       // pool cannot prove or disprove either filter; report the real upstream
       // failure instead of two false "filter removed nothing" findings.
-      if (bad.length > 0 || upstreamErrorCount > 0) {
+      if (bad.length > 0 || upstreamErrorCount > 0 || incompleteErrorCount > 0) {
         console.log("  SKIP — preference filters not checked: the semester 1 timetable pool is empty because timetable data is unavailable (upstream failure)");
       } else {
         prefFails++;
@@ -902,10 +934,13 @@ async function main() {
       auditFails += audit.nodata.length;
       console.log(`  FAIL — ${audit.nodata.length} module page(s) have no Assessment Strategy table: ${audit.nodata.sort().join(", ")}`);
     }
-    // (a) served map must equal the fresh independent scrape
+    // (a) served map must equal the fresh independent scrape. A cold-start
+    // warming payload has zero results; counting that as "served=no-data" for
+    // every module would report a server timing failure as 69 data drift finds.
     let assessServed = null;
     try { assessServed = await getJson(`${BASE}/.netlify/functions/assessments`); } catch (e) { /* offline */ }
-    if (assessServed && assessServed.results) {
+    const servedReady = assessmentMapReady(assessServed);
+    if (servedReady) {
       const fresh = audit.verdicts;
       const freshErrors = new Set(audit.errors);
       const mism = [];
@@ -931,6 +966,11 @@ async function main() {
       } else {
         console.log(`  OK — served assessments map matches the fresh scrape for all ${fresh.size} modules (v${assessServed.v}).`);
       }
+    } else if (assessServed) {
+      incompleteErrorCount++;
+      console.log(
+        `  FAIL — served assessment map is not ready (${assessmentMapState(assessServed)}); the endpoint answered before the cold scrape finished. This is a cold-start timing failure of the local harness server, not data drift; give it more time (FUNCTION_BUDGET_MS) instead of treating the empty map as module data.`
+      );
     } else {
       console.log("  WARN — assessments endpoint unavailable; served-map cross-check skipped");
     }
@@ -950,7 +990,7 @@ async function main() {
         `  SKIP — verdict coverage not checked: ${audit.errors.length} module page(s) could not be fetched (upstream failure); the catalogue has ${audit.codes.length} modules.`
       );
     }
-    if (assessServed && assessServed.results) {
+    if (servedReady) {
       if (!freshComplete) {
         console.log("  SKIP — served assessment counts not compared: the fresh scrape is incomplete (upstream failure).");
       } else {
@@ -974,6 +1014,8 @@ async function main() {
           );
         }
       }
+    } else if (assessServed) {
+      console.log("  SKIP — served assessment counts not compared: the served map is not ready (cold-start timing failure, reported above).");
     } else {
       console.log("  WARN — served baseline map unavailable; count check skipped");
     }
@@ -994,15 +1036,18 @@ async function main() {
   console.log(`Data-quality problems: ${problems.length}`);
   if (bad.length) console.log(`Timetable fetch errors: ${bad.join(", ")}`);
   if (upstreamErrorCount) console.log(`Upstream UCD source errors: ${upstreamErrorCount} (not an app defect)`);
+  if (incompleteErrorCount) console.log(`Incomplete cold-response result(s): ${incompleteErrorCount} (local server answered before UCD finished; not data drift)`);
   const appFailed = Boolean(
     problems.length || planFails || noExamFails || crossSem || showMoreFails || wlFails || prefFails || auditFails || sittingFails || fetchFails
   );
-  const failed = appFailed || upstreamErrorCount > 0;
+  const failed = appFailed || upstreamErrorCount > 0 || incompleteErrorCount > 0;
   console.log(
     failed
       ? upstreamErrorCount > 0 && !appFailed
         ? "RESULT: UPSTREAM FAILURE — UCD source failed; no app defect found"
-        : "RESULT: FAILURES FOUND"
+        : incompleteErrorCount > 0 && !appFailed
+          ? "RESULT: INCOMPLETE — local server answered before UCD finished; not data drift"
+          : "RESULT: FAILURES FOUND"
       : "RESULT: ALL CHECKS PASSED"
   );
   // The nightly workflow runs this script as its job step, so the exit status is

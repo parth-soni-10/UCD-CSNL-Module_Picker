@@ -306,6 +306,59 @@ test("the timetable harness retries transient errors and does not blame the app 
   assert.match(harness, /RESULT: UPSTREAM FAILURE/);
 });
 
+test("harness helpers keep the cold-response snapshot apart from UCD failures and data drift", () => {
+  const upstream = require("../tools/harness-upstream.js");
+  assert.equal(upstream.isHandlerTimeoutMessage("Timed out waiting for UCD"), true);
+  assert.equal(upstream.isHandlerTimeoutMessage("UCD did not answer within 15s"), false);
+  const classified = upstream.classifyErrors({
+    A: "Timed out waiting for UCD",
+    B: "UCD search failed (HTTP 500)",
+    C: "HTTP 404",
+  });
+  assert.deepEqual(classified.incomplete.map((x) => x.code), ["A"]);
+  assert.deepEqual(classified.upstream.map((x) => x.code), ["B"]);
+  assert.deepEqual(classified.other.map((x) => x.code), ["C"]);
+  assert.deepEqual(classified.statusCounts, { "HTTP 500": 1 });
+
+  const warming = { v: 3, error: "warming", results: {}, total: 0, okCount: 0 };
+  const ready = { v: 3, results: { COMP41760: { status: "ok", hasFinalExam: true } } };
+  assert.equal(upstream.assessmentMapReady(warming), false);
+  assert.equal(upstream.assessmentMapReady({ v: 3, results: {} }), false);
+  assert.equal(upstream.assessmentMapReady(ready), true);
+  assert.equal(upstream.assessmentMapState(warming), "cold-build warming (empty results)");
+  assert.equal(upstream.assessmentMapState({} ), "empty results");
+  assert.equal(upstream.assessmentMapState(null), "unavailable");
+  assert.equal(upstream.assessmentMapState(ready), "ready");
+});
+
+test("the harness reports a cold snapshot clearly and still fails real served-map drift", async () => {
+  const harness = await readFile(new URL("../tools/test-timetables.js", import.meta.url), "utf8");
+  assert.match(harness, /isHandlerTimeoutMessage/);
+  assert.match(harness, /INCOMPLETE RESPONSE/);
+  assert.match(harness, /cold-start timing failure of the local harness server, not data drift/);
+  assert.match(harness, /not an export defect/);
+  assert.match(harness, /RESULT: INCOMPLETE — local server answered before UCD finished; not data drift/);
+  assert.match(harness, /if \(servedReady\) \{[\s\S]*?served map disagrees with the fresh scrape/);
+  assert.match(harness, /if \(servedReady\) \{[\s\S]*?verdict counts disagree with the served assessment map/);
+});
+
+test("the dev server gives cold scrapes time to finish, and the nightly harness sets that budget", async () => {
+  const { functionBudgetMs, LOCAL_FUNCTION_BUDGET_MS } = require("../server.js");
+  assert.ok(LOCAL_FUNCTION_BUDGET_MS >= 300000, "local cold scrapes are not cut off by the production budget");
+  assert.equal(functionBudgetMs({}), LOCAL_FUNCTION_BUDGET_MS);
+  assert.equal(functionBudgetMs({ FUNCTION_BUDGET_MS: "600000" }), 600000);
+  assert.equal(functionBudgetMs({ FUNCTION_BUDGET_MS: "not-a-number" }), LOCAL_FUNCTION_BUDGET_MS);
+  assert.equal(functionBudgetMs({ FUNCTION_BUDGET_MS: "0" }), LOCAL_FUNCTION_BUDGET_MS);
+
+  const server = await readFile(new URL("../server.js", import.meta.url), "utf8");
+  assert.match(server, /__budgetMs: FUNCTION_BUDGET_MS/);
+  const workflow = await readFile(new URL("../.github/workflows/nightly-harness.yml", import.meta.url), "utf8");
+  assert.match(workflow, /UCD_MIN_REQUEST_GAP_MS: "1000"/);
+  const budget = /FUNCTION_BUDGET_MS:\s*"(\d+)"/.exec(workflow);
+  assert.ok(budget, "the nightly workflow sets FUNCTION_BUDGET_MS");
+  assert.ok(Number(budget[1]) >= 300000, "the nightly budget covers a paced cold scrape");
+});
+
 test("parseSearchResults and parseTimetable read the CM802/CM801 fixtures", async () => {
   const searchHtml = await fixture("timetable-search.html");
   const parsed = timetable.parseSearchResults(searchHtml);

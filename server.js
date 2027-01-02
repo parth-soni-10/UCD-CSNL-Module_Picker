@@ -26,6 +26,19 @@ const PORT = parseInt(process.env.PORT || "8787", 10) || 8787;
 // A request body is capped: the only body any endpoint here takes is a
 // suggestion form, and this server is trusted by the nightly harness.
 const MAX_BODY_BYTES = 64 * 1024;
+// Local Node has no edge timeout to protect. The deployed functions answer a
+// cold scrape with a fast snapshot ("warming" / "Timed out waiting for UCD")
+// and finish in the background, but a local request and the nightly harness
+// need the complete response. The budget is long enough for a full paced
+// scrape; FUNCTION_BUDGET_MS can lower it to mimic production.
+const LOCAL_FUNCTION_BUDGET_MS = 10 * 60 * 1000;
+function functionBudgetMs(env = process.env) {
+  const raw = env && env.FUNCTION_BUDGET_MS;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return LOCAL_FUNCTION_BUDGET_MS;
+  const ms = Number(raw);
+  return Number.isFinite(ms) && ms > 0 ? ms : LOCAL_FUNCTION_BUDGET_MS;
+}
+const FUNCTION_BUDGET_MS = functionBudgetMs(process.env);
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -67,6 +80,7 @@ const server = http.createServer(async (req, res) => {
       const event = {
         httpMethod: req.method,
         queryStringParameters: Object.fromEntries(url.searchParams.entries()),
+        __budgetMs: FUNCTION_BUDGET_MS,
         // `accept` travels too, because the suggestions endpoint answers a
         // navigation with a page and the app's fetch with JSON; dropping it
         // here would make the local server the one place a native submit looks
@@ -140,9 +154,13 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Module picker running at http://localhost:${PORT}`);
-  for (const route of site.ROUTES) {
-    console.log(`Function: http://localhost:${PORT}${route.path}`);
-  }
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Module picker running at http://localhost:${PORT}`);
+    for (const route of site.ROUTES) {
+      console.log(`Function: http://localhost:${PORT}${route.path}`);
+    }
+  });
+}
+
+module.exports = { functionBudgetMs, LOCAL_FUNCTION_BUDGET_MS };
