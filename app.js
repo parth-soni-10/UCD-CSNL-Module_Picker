@@ -2520,6 +2520,22 @@ function renderTimetable() {
         const bottom = top + wrapEl.clientHeight;
         const gap = 8;
         const pad = 2;
+        let viewTop = 0;
+        let viewBottom = window.innerHeight || document.documentElement.clientHeight;
+        const header = document.querySelector(".topbar");
+        if (header) {
+          const headerRect = header.getBoundingClientRect();
+          if (headerRect.height > 0 && headerRect.bottom > viewTop) viewTop = headerRect.bottom;
+        }
+        const mobileCta = document.querySelector(".studio-mobile-cta");
+        if (mobileCta) {
+          const ctaRect = mobileCta.getBoundingClientRect();
+          if (ctaRect.width > 0 && ctaRect.height > 0 && ctaRect.top > 0) {
+            viewBottom = Math.min(viewBottom, ctaRect.top);
+          }
+        }
+        const limitTop = Math.max(top, viewTop) + pad;
+        const limitBottom = Math.min(bottom, viewBottom) - pad;
         // Pin the width to its content so changing left cannot resize the
         // shrink-to-fit tooltip while it is being clamped.
         tip.style.width = "max-content";
@@ -2530,16 +2546,16 @@ function renderTimetable() {
           const h = tip.offsetHeight;
           const minLeft = left + pad;
           const maxLeft = Math.max(minLeft, right - pad - w);
-          const minTop = top + pad;
-          const maxTop = Math.max(minTop, bottom - pad - h);
+          const minTop = limitTop;
+          const maxTop = Math.max(minTop, limitBottom - h);
           let x = rect.left + rect.width / 2 - w / 2;
           x = Math.min(Math.max(x, minLeft), maxLeft);
           const below = rect.bottom + gap;
           const above = rect.top - gap - h;
           let y;
-          if (below + h <= bottom - pad) y = below;
-          else if (above >= top + pad) y = above;
-          else if (bottom - rect.bottom >= rect.top - top) y = below;
+          if (below + h <= limitBottom) y = below;
+          else if (above >= minTop) y = above;
+          else if (limitBottom - rect.bottom >= rect.top - limitTop) y = below;
           else y = above;
           y = Math.min(Math.max(y, minTop), maxTop);
           tip.style.left = Math.round(x - (rect.left + el.clientLeft)) + "px";
