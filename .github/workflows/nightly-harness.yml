@@ -36,6 +36,11 @@ jobs:
         # requests to one per second; the code reads this gap in _ucd.js.
         env:
           UCD_MIN_REQUEST_GAP_MS: "1000"
+          # At one request per second a cold assessment scrape takes about 70s
+          # and a 20-module timetable batch about 40s. Give the local server
+          # enough time to return the complete response instead of the
+          # production cold-response snapshot ("warming" / timeout).
+          FUNCTION_BUDGET_MS: "600000"
         run: |
           set -e
           node server.js &
