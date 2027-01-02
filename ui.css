@@ -4460,7 +4460,7 @@ body {
 .timetable-empty { position: sticky; left: 0; }
 .day-header { font-family: var(--font-sans); font-weight: 700; letter-spacing: 0.04em; color: var(--foreground); background: var(--secondary); border-bottom: 1px solid var(--border); }
 .grid-cell { border-top: 1px solid color-mix(in srgb, var(--border) 22%, transparent); border-right: 1px solid color-mix(in srgb, var(--border) 22%, transparent); }
-.timetable-event { border: var(--studio-outline-width) solid var(--studio-ink); border-radius: var(--radius-control); padding: var(--space-1) var(--space-2); background: var(--studio-blue-soft); color: var(--foreground); box-shadow: var(--studio-shadow-sm); overflow: hidden; }
+.timetable-event { border: var(--studio-outline-width) solid var(--studio-ink); border-radius: var(--radius-control); padding: var(--space-1) var(--space-2); background: var(--studio-blue-soft); color: var(--foreground); box-shadow: var(--studio-shadow-sm); overflow: visible; }
 .timetable-event.ev-lecture { background: var(--studio-blue-soft); }
 .timetable-event.ev-practical { background: var(--studio-mint); }
 .timetable-event.ev-practical-alt { background: var(--studio-peach); }

@@ -940,6 +940,21 @@ test("SwipeRow leaves presses on row controls alone so their click still fires",
   assert.match(guard, /^[^;]*\)\s*return;/, "a press on a control returns before capture");
 });
 
+test("Studio timetable events let the class-details tooltip escape the card", async () => {
+  const ui = await read("ui.css");
+  const app = await read("app.js");
+  const studioRules = [...ui.matchAll(/^\.timetable-event\s*\{([^}]*)\}/gm)];
+  assert.ok(studioRules.length >= 2, "ui.css keeps the base and Studio timetable-event rules");
+  const studio = studioRules[studioRules.length - 1][1];
+  assert.match(studio, /overflow:\s*visible;/, "the Studio event card must not clip its child tooltip");
+  assert.doesNotMatch(studio, /overflow:\s*hidden;/, "the Studio event card must not hide overflowing children");
+  assert.ok(app.includes('<div class="ev-tooltip"'), "events still render the class-details tooltip");
+  const placeTip = app.slice(app.indexOf("const placeTip = () => {"), app.indexOf("const showTip = () => {"));
+  assert.match(placeTip, /wrapEl\.clientWidth/, "placeTip keeps the tooltip inside the wrap width");
+  assert.match(placeTip, /tip\.offsetHeight/, "placeTip measures the real tooltip height");
+  assert.match(placeTip, /Math\.min\(Math\.max\(y, minTop\), maxTop\)/, "placeTip clamps the tooltip inside the wrap vertically");
+});
+
 // ---------------------------------------------------------------------------
 // Console silence: PSI Best Practices fails when browser errors are logged.
 // ---------------------------------------------------------------------------
