@@ -100,7 +100,7 @@
     "/switch-mode.css?v=cbe936680b",
     "/styles.css?v=aaca17e04a",
     "/pages.css?v=06087650dc",
-    "/ui.css?v=1b459ab0e7",
+    "/ui.css?v=88a021ec39",
     "/glide-select.js?v=4251602ddd",
     "/jelly-radio.js?v=fb1a4cf526",
     "/rubber-segment.js?v=5cf8e5c3a0",
