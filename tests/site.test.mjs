@@ -394,6 +394,19 @@ test("the eight phone/tablet side-tab and timetable controls keep a 44px hit are
   }
 });
 
+test("the Credit details disclosure keeps a 44px hit area", async () => {
+  const ui = await read("ui.css");
+  assert.match(ui, /\.studio-credit-more summary\s*\{[^}]*position:\s*relative;/, "summary anchors its hit area");
+  const hitArea = /\.studio-credit-more summary::after\s*\{([^}]*)\}/.exec(ui);
+  assert.ok(hitArea, "summary has a generated hit area");
+  assert.match(hitArea[1], /content:\s*"";/);
+  assert.match(hitArea[1], /position:\s*absolute;/);
+  assert.match(hitArea[1], /left:\s*0;[^]*right:\s*0;/);
+  assert.match(hitArea[1], /top:\s*50%;[^]*transform:\s*translateY\(-50%\);/);
+  const height = Number((/height:\s*([0-9.]+)px/.exec(hitArea[1]) || [])[1] || 0);
+  assert.ok(height >= 44, `summary hit area must be at least 44px high, got ${height}px`);
+});
+
 test("every page carries the links and alternates its page-list entry names", async () => {
   const routed = site.PAGES.filter((page) => page.path !== null);
   for (const page of routed) {

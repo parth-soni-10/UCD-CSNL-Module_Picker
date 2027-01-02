@@ -4160,11 +4160,22 @@ body {
 }
 
 .studio-credit-more summary {
+  position: relative;
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--accent);
+}
+
+.studio-credit-more summary::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
 }
 
 .studio-credit-more[open] summary {
