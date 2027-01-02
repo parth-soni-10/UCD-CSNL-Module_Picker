@@ -4444,12 +4444,12 @@ body {
 .studio-tt-sem { font-family: var(--font-sans); font-size: var(--text-lg); font-weight: 500; color: var(--muted-foreground); letter-spacing: -0.01em; }
 .tt-head-tools { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-left: auto; }
 .tt-view-selector { display: inline-flex; padding: var(--space-1); background: var(--card); border: var(--studio-outline-width) solid var(--studio-ink); border-radius: var(--radius-pill); box-shadow: var(--studio-shadow-sm); }
-.tt-view-btn { min-height: 34px; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--foreground); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+.tt-view-btn { min-height: 34px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--foreground); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
 .tt-view-btn.active { background: var(--foreground); color: var(--background); }
 .tt-day-pick { display: inline-flex; align-items: center; gap: var(--space-2); font-family: var(--font-sans); font-size: var(--text-sm); font-weight: 600; }
 .tt-day-pick.hidden { display: none; }
-.tt-day-pick .input { min-height: 36px; padding: var(--space-1) var(--space-2); }
-.tt-actions .btn { min-height: 36px; padding: var(--space-1) var(--space-3); font-size: var(--text-xs); box-shadow: none; }
+.tt-day-pick .input { min-height: 36px; padding: var(--space-1); }
+.tt-actions .btn { min-height: 36px; padding: var(--space-1) var(--space-2); font-size: var(--text-xs); box-shadow: none; }
 .sem-selector { padding: 0 var(--space-5) var(--space-3); }
 .sem-chip { border: var(--studio-outline-width) solid var(--studio-ink); border-radius: var(--radius-pill); background: var(--card); color: var(--foreground); font-family: var(--font-sans); font-weight: 600; }
 .sem-chip.active, .sem-chip[aria-pressed="true"] { background: var(--studio-blue-soft); color: var(--foreground); }

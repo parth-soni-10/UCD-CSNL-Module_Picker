@@ -534,3 +534,15 @@ test("the credit progress is a labelled usage meter with a readable value line",
   assert.match(css, /\.cp-fill\.zone-over\s*\{[^}]*background:\s*var\(--danger\);/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.cp-fill\s*\{[^}]*transition:\s*none;/);
 });
+
+test("Studio: Day view header has no repeated Day label and compact header controls", async () => {
+  const html = await read("index.html");
+  const css = await read("ui.css");
+  const wrapAt = html.indexOf('id="tt-day-pick-wrap"');
+  const label = html.slice(wrapAt, html.indexOf("</label>", wrapAt));
+  assert.ok(label.includes('<span class="sr-only">Day</span>'), "the day picker keeps its screen-reader label");
+  assert.doesNotMatch(label.replace(/<[^>]*>/g, "").trim(), /^Day\b/, "the day picker shows no visible Day label");
+  assert.match(css, /\.tt-view-btn\s*\{[^}]*padding:\s*var\(--space-1\) var\(--space-2\);/);
+  assert.match(css, /\.tt-day-pick \.input\s*\{[^}]*padding:\s*var\(--space-1\);/);
+  assert.match(css, /\.tt-actions \.btn\s*\{[^}]*padding:\s*var\(--space-1\) var\(--space-2\);/);
+});
