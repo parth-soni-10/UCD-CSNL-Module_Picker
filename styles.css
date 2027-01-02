@@ -81,6 +81,12 @@
   --cd-accent: var(--accent);
 }
 
+/* Each swipe wrapper keeps the full height of its row, so a full list scrolls
+   inside the max-height instead of shrinking the rows. */
+.summary-list > .sr-row {
+  flex: 0 0 auto;
+}
+
 /* The wrapper is now the last child, so the row that ends the list needs its
    hairline removed there instead. */
 .summary-list .sr-row:last-child .summary-item {

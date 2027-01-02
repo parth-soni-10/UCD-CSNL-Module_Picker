@@ -315,6 +315,15 @@ test("Studio: plan rule labels keep their column and long exam lists wrap", asyn
   assert.match(value, /overflow-wrap:\s*anywhere;/);
 });
 
+test("Studio: selected module rows keep their full height so the list scrolls", async () => {
+  const css = await read("styles.css");
+  const list = rule(css, ".summary-list");
+  assert.match(list, /display:\s*flex;/);
+  assert.match(list, /flex-direction:\s*column;/);
+  assert.match(list, /overflow-y:\s*auto;/);
+  assert.match(rule(css, ".summary-list > .sr-row"), /flex:\s*0 0 auto;/);
+});
+
 test("phone view keeps one filled primary and document pages have a header primary", async () => {
   const ui = await read("ui.css");
   const pages = await read("pages.css");

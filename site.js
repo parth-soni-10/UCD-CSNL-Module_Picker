@@ -98,7 +98,7 @@
     "/stepper.css?v=19605c2be2",
     "/inline-menu.css?v=6db27ccfcd",
     "/switch-mode.css?v=cbe936680b",
-    "/styles.css?v=bc584b3b87",
+    "/styles.css?v=aaca17e04a",
     "/pages.css?v=06087650dc",
     "/ui.css?v=40ff18f12f",
     "/glide-select.js?v=4251602ddd",
